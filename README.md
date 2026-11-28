@@ -12,8 +12,35 @@ The file exactly as shipped: the five little-endian `u32` header values
 a sample rate of 0 means no audio), the 64 KB of Huffman tables, then the
 chunks to the end of the file or an end-of-file command.
 
-The picture starts black and every frame is a whole picture. A frame that
-cannot be decoded is reported with `crc32` and `colours` `null`.
+Each chunk starts with a little-endian `u32` command. `1` means a new
+768-byte palette follows, `2` is the end-of-file command (parsing stops
+there and any trailing bytes are ignored), anything else is a plain frame.
+After the optional palette comes a `u32` frame size and the frame body: a
+`u32` pixel count followed by the Huffman bitstream. Frames carrying audio
+are followed by that frame's audio bytes.
+
+The picture starts black and every frame is a whole picture. Pixels are
+order-1 Huffman coded: 256 contexts, one per possible previous pixel value,
+with decoding starting in context 0. The context is the previous pixel and
+is *not* reset at row boundaries. Bits are read low bit first, and the
+trees are rebuilt with the smallest-count merge, ties taking the lowest
+node index. A frame that cannot be decoded is reported with `crc32` and
+`colours` `null`.
+
+### Palette
+
+A normal hardware palette stores six bits per channel (every byte ≤ 63);
+each channel is widened to eight bits by replicating its top two bits
+(`(c << 2) | (c >> 4)`, so 63 becomes 255). Files that instead store a full
+8-bit palette (any byte above 63) are used verbatim rather than shifted and
+wrapped, which would bleach the colours.
+
+### Audio
+
+The audio per video frame alternates, starting with the short chunk:
+`floor(rate / 14)` and `ceil(rate / 14)` sample groups respectively. Eight-bit
+audio is unsigned PCM centred on 128 and widened to 16 bits by shifting left
+eight (a scale of 256); 16-bit audio is read signed directly.
 
 ## Output
 
