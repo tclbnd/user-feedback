@@ -22,8 +22,8 @@ class Bits:
 def block(g, pic, w, x, y, size):
     op = g.get(2)
     if op == 0:
-        for j in range(size):
-            pic[(y + j) * w + x:(y + j) * w + x + size] = bytes(size)
+        # Unchanged block: the game's player leaves the previous frame
+        # untouched, so nothing is written here.
         return
     if op == 1:
         v = g.get(8)
@@ -31,10 +31,22 @@ def block(g, pic, w, x, y, size):
             pic[(y + j) * w + x:(y + j) * w + x + size] = bytes([v]) * size
     elif op == 2:
         v = (g.get(8), g.get(8))
-        rows = range(size)
-        for j in rows:
+        # The mask is streamed as one bit per pixel, but the player stores
+        # two-colour masks in reverse row order.  An 8x8 mask is flipped as a
+        # whole; the smaller masks (4x4 and 2x2) only exchange their two
+        # halves.  Read the bits first, then place them with that mapping.
+        n = size * size
+        mask = [g.get(1) for _ in range(n)]
+        if size == 8:
+            row_map = (7, 6, 5, 4, 3, 2, 1, 0)
+        else:
+            row_map = tuple((j + size // 2) % size for j in range(size))
+        for j in range(size):
+            sj = row_map[j]
+            base = (y + j) * w + x
+            src = sj * size
             for i in range(size):
-                pic[(y + j) * w + x + i] = v[g.get(1)]
+                pic[base + i] = v[mask[src + i]]
     else:
         if size == 2:
             for j in range(2):
@@ -74,25 +86,30 @@ def parse(data):
         vtype = pkt[4]
         p = 5
         ok = True
+        shown = False
         if vsize:
-            if vsize > len(pkt) - 5:
+            if vsize > len(pkt) - 5 or vtype not in (0, 1):
+                # Damaged video, or a packet that carries no picture (such as
+                # the audio packets flagged with type 2): leave the picture
+                # and palette alone and record the failed frame.
                 frames.append({"ok": False, "crc32": None})
                 continue
-            if vtype in (0, 1):
-                g = Bits(pkt[p:p + vsize])
-                for y in range(0, h, 8):
-                    for x in range(0, w, 8):
-                        block(g, pic, w, x, y, 8)
-                p += vsize
-            else:
-                frames.append({"ok": False, "crc32": None})
-                continue
+            g = Bits(pkt[p:p + vsize])
+            for y in range(0, h, 8):
+                for x in range(0, w, 8):
+                    block(g, pic, w, x, y, 8)
+            p += vsize
+            shown = True
+        # A video size of 0 means this packet only changes the palette, so
+        # the palette is parsed for every packet but no frame is shown for it.
         if len(pkt) - p >= 768:
             pal = []
             for k in range(256):
                 c = pkt[p + 3 * k:p + 3 * k + 3]
-                pal.append(tuple((v << 2) & 0xFF for v in c))
-        if True:
+                # 6-bit DAC values are widened to 8 bits by repeating the
+                # top two bits, the way the game's VGA palette does it.
+                pal.append(tuple((v << 2) | (v >> 4) for v in c))
+        if shown:
             rgb = b"".join(bytes(pal[v]) for v in pic)
             frames.append({"ok": ok, "crc32": "%08x" % zlib.crc32(rgb)})
     return {"width": w, "height": h, "frames": frames}
