@@ -55,12 +55,15 @@ class Decoder:
         blocks = (w >> 2) * (self.h >> 2)
         col = 0
         types = 0
+        slot = 0
         for blk in range(blocks):
             if not blk & 3:
                 if g.left() < 1:
                     return
                 types = g.u8()
-            kind = (types & 0x03) << 6
+                slot = 0
+            kind = ((types >> (6 - slot * 2)) & 0x03) << 6
+            slot += 1
             if kind == 0x00:
                 for y in range(4):
                     s = prev + y * w
@@ -90,8 +93,8 @@ class Decoder:
                     a, b = g.u8(), g.u8()
                     for y in range(4):
                         for x in range(4):
-                            self.frame[cur + x + y * w] = b if pat & 0x8000 else a
-                            pat = (pat << 1) & 0xFFFF
+                            self.frame[cur + x + y * w] = b if pat & 1 else a
+                            pat >>= 1
                 elif ptype in (1, 2):
                     if ptype == 1:
                         pat = ~pat & 0xFFFF
@@ -106,7 +109,6 @@ class Decoder:
                             pat >>= 1
                 else:
                     return
-            types >>= 2
             cur += 4
             prev += 4
             col += 1
@@ -117,7 +119,7 @@ class Decoder:
 
     def palette(self, g, size):
         start = g.u8()
-        n = g.u8() - 1
+        n = g.u8()
         for i in range(start, min(256, start + n)):
             self.pal[i] = (g.u8(), g.u8(), g.u8())
 
@@ -129,7 +131,7 @@ class Decoder:
         offset = 0
         if flags & 0x01:
             i, j = g.s16(), g.s16()
-            offset = 0
+            offset = i + j * self.w
         if flags & 0x08:
             size = g.u32()
             if size > g.left() + 4 or size < 4:
