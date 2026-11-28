@@ -13,18 +13,11 @@ class Dk3Error(ValueError):
     pass
 
 
-def _s16(v):
-    v &= 0xFFFF
-    return v - 0x10000 if v & 0x8000 else v
-
-
-def _clip(v):
-    return max(-32768, min(32767, v))
-
-
 class Channel:
-    def __init__(self, pred, index):
-        self.pred, self.index = pred, index
+    def __init__(self, index):
+        # Every DK3 block restarts both predictors from zero; only the step
+        # indices are carried in the block header.
+        self.pred, self.index = 0, max(0, min(88, index))
 
     def expand(self, nib):
         step = STEP[self.index]
@@ -34,14 +27,22 @@ class Channel:
         self.index = max(0, min(88, self.index + INDEX[nib]))
 
 
+# A block groups its coded frames in sets of 16.  Each set is 12 bytes
+# (24 nibbles): the first 8 frames code the sum (S) and difference (D)
+# channels together (16 nibbles), the next 8 frames code the sum only
+# (8 nibbles), with D held at its last predictor value.
+_GROUP_BYTES = 12
+
+
 def block(buf):
     """Decode one block; returns the left and right samples."""
-    frames = (len(buf) - 16) * 2 // 3
-    if frames <= 0:
+    if len(buf) < 16:
         return [], []
-    s = Channel(_s16(buf[0] | buf[1] << 8), buf[4])
-    d = Channel(_s16(buf[2] | buf[3] << 8), buf[5])
-    s.index, d.index = min(s.index, 88), min(d.index, 88)
+    # The block header repeats the container parameters in bytes 0..9 and
+    # carries a position stamp in 10..13.  The only codec state is the two
+    # IMA step indices at offsets 14 (sum) and 15 (difference).
+    s = Channel(buf[14])
+    d = Channel(buf[15])
     pos, top, last = 16, False, 0
 
     def nib():
@@ -55,14 +56,21 @@ def block(buf):
         return last >> 4
 
     left, right = [], []
-    while len(left) < frames:
-        s.expand(nib())
-        d.expand(nib())
-        left.append(_clip(s.pred - d.pred))
-        right.append(_clip(s.pred + d.pred))
-        s.expand(nib())
-        left.append(_clip(s.pred - d.pred))
-        right.append(_clip(s.pred + d.pred))
+    # Whole 16-frame groups only; a truncated final group (the last block may
+    # be shorter) does not contain enough nibbles and is skipped.
+    groups = (len(buf) - 16) // _GROUP_BYTES
+    for _ in range(groups):
+        # 8 frames with both sum and difference coded.
+        for _ in range(8):
+            s.expand(nib())
+            d.expand(nib())
+            left.append(max(-32768, min(32767, s.pred - d.pred)))
+            right.append(max(-32768, min(32767, s.pred + d.pred)))
+        # 8 frames coded on the sum channel alone; D keeps its predictor.
+        for _ in range(8):
+            s.expand(nib())
+            left.append(max(-32768, min(32767, s.pred - d.pred)))
+            right.append(max(-32768, min(32767, s.pred + d.pred)))
     return left, right
 
 
