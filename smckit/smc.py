@@ -36,6 +36,7 @@ class Decoder:
         self.pairs = bytearray(256 * 2)
         self.quads = bytearray(256 * 4)
         self.octets = bytearray(256 * 8)
+        self.pi = self.qi = self.oi = 0
 
     def frame(self, data):
         w = self.w
@@ -44,7 +45,6 @@ class Decoder:
             raise SmcError("frame header is truncated")
         total = (w // 4) * (self.h // 4)
         row = col = 0
-        pi = qi = oi = 0
         pix = self.pix
 
         def advance(n_left):
@@ -70,7 +70,7 @@ class Decoder:
                     pix[b + y * w + x] = pix[src + y * w + x]
 
         def count(op):
-            return r.byte() if op & 0x10 else 1 + (op & 0x0F)
+            return 1 + (r.byte() if op & 0x10 else op & 0x0F)
 
         while total:
             if row >= w * self.h:
@@ -81,7 +81,6 @@ class Decoder:
                 n = count(op)
                 while n:
                     n -= 1
-                    paint(lambda y, x: 0)
                     advance(n)
             elif kind in (0x20, 0x30):
                 n = count(op)
@@ -102,7 +101,7 @@ class Decoder:
                 flag = False
                 while n:
                     n -= 1
-                    copy(p1 if flag else p2)
+                    copy(p2 if flag else p1)
                     flag = not flag
                     advance(n)
             elif kind in (0x60, 0x70):
@@ -114,28 +113,45 @@ class Decoder:
                     advance(n)
             elif kind in (0x80, 0x90):
                 n = (op & 0x0F) + 1
-                base = pi * 2
-                self.pairs[base:base + 2] = bytes([r.byte(), r.byte()])
-                pi += 1
+                if op & 0x10:
+                    base = r.byte() * 2
+                else:
+                    base = self.pi * 2
+                    self.pairs[base:base + 2] = bytes([r.byte(), r.byte()])
+                    self.pi = (self.pi + 1) & 0xFF
                 while n:
                     n -= 1
                     f = r.be16()
-                    paint(lambda y, x: self.pairs[base + (f >> (y * 4 + x) & 1)])
+                    paint(lambda y, x: self.pairs[base + ((f >> (15 - (y * 4 + x))) & 1)])
                     advance(n)
             elif kind in (0xA0, 0xB0):
                 n = (op & 0x0F) + 1
-                base = qi * 4
-                self.quads[base:base + 4] = bytes(r.byte() for _ in range(4))
-                qi += 1
+                if op & 0x10:
+                    base = r.byte() * 4
+                else:
+                    base = self.qi * 4
+                    self.quads[base:base + 4] = bytes(r.byte() for _ in range(4))
+                    self.qi = (self.qi + 1) & 0xFF
                 while n:
                     n -= 1
                     f = r.be32()
-                    paint(lambda y, x: self.quads[base + (f >> (2 * (y * 4 + x)) & 3)])
+                    paint(lambda y, x: self.quads[base + ((f >> (30 - 2 * (y * 4 + x))) & 3)])
                     advance(n)
             elif kind in (0xC0, 0xD0):
-                raise SmcError("8-colour blocks are not supported")
-            else:
                 n = (op & 0x0F) + 1
+                if op & 0x10:
+                    base = r.byte() * 8
+                else:
+                    base = self.oi * 8
+                    self.octets[base:base + 8] = bytes(r.byte() for _ in range(8))
+                    self.oi = (self.oi + 1) & 0xFF
+                while n:
+                    n -= 1
+                    f = r.be32() << 16 | r.be16()
+                    paint(lambda y, x: self.octets[base + ((f >> (45 - 3 * (y * 4 + x))) & 7)])
+                    advance(n)
+            else:
+                n = count(op)
                 while n:
                     n -= 1
                     vals = [r.byte() for _ in range(16)]
