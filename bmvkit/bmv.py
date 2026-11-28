@@ -10,11 +10,11 @@ class BmvError(ValueError):
 
 
 def decode(src, buf, off):
-    """buf holds the picture."""
+    """buf holds the picture, with one spare row above the screen."""
     n = len(src)
     if n <= 0:
         raise BmvError("no picture data")
-    base = 0
+    base = W
     end = base + W * H
     fwd = off <= -W or off >= 0
     if fwd:
@@ -95,8 +95,7 @@ def decode(src, buf, off):
                 s -= ln
                 buf[d:d + ln] = src[s:s + ln]
         else:
-            v = src[s] if 0 <= s < n else 0
-            s += step
+            v = buf[d - 1] if fwd else buf[d]
             if fwd:
                 buf[d:d + ln] = bytes([v]) * ln
                 d += ln
@@ -113,7 +112,7 @@ def parse(data):
     w, h, count = struct.unpack_from("<HHH", data, 8)
     if (w, h) != (W, H):
         raise BmvError("BMV video is always 640 x 429")
-    buf = bytearray(W * H)
+    buf = bytearray(W * (H + 1))
     pal = [0] * 256
     pos = 14
     frames = []
@@ -129,17 +128,19 @@ def parse(data):
             t = pkt[0]
             p = 1
             if t & 0x20:
-                blobs = pkt[1] if n > 1 else 0
-                p += 1 + blobs * 64
+                blobs = pkt[p] if p < n else 0
+                p += 1 + blobs * 65
             if t & 0x10:
-                cs = 10
+                if p >= n:
+                    raise BmvError("command does not fit")
+                cs = 3 if pkt[p] == 0x80 else 10
                 if p + cs > n:
                     raise BmvError("command does not fit")
                 p += cs
             if t & 0x08:
                 if p > n - 768:
                     raise BmvError("palette does not fit")
-                pal = [pkt[p + 3 * k + 2] << 16 | pkt[p + 3 * k + 1] << 8 | pkt[p + 3 * k] for k in range(256)]
+                pal = [pkt[p + 3 * k] << 16 | pkt[p + 3 * k + 1] << 8 | pkt[p + 3 * k + 2] for k in range(256)]
                 p += 768
             if t & 0x04:
                 if p > n - 2:
@@ -147,12 +148,12 @@ def parse(data):
                 off = struct.unpack_from("<h", pkt, p)[0]
                 p += 2
             else:
-                off = 0
+                off = -W
             decode(pkt[p:], buf, off)
         except BmvError:
             frames.append({"state": "error", "crc32": None})
             continue
-        pic = bytes(buf)
+        pic = bytes(buf[W:])
         img = bytearray(3 * len(pic))
         for k, sh in enumerate((16, 8, 0)):
             img[k::3] = pic.translate(bytes(pal[c] >> sh & 0xFF for c in range(256)))
