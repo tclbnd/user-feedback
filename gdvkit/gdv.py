@@ -35,7 +35,10 @@ class Bits2:
 
     def get(self):
         if not self.fill:
-            self.q |= self.g.byte()
+            # The queue is fully consumed, so assign (not OR): an |= would mix
+            # the new byte with the shifted-out residue and corrupt the upper
+            # two tags of every tag byte after the first.
+            self.q = self.g.byte()
             self.fill = 8
         r = self.q & 3
         self.q >>= 2
@@ -63,13 +66,22 @@ class Bits32:
 class Gdv:
     def __init__(self, w, h):
         self.w, self.h = w, h
-        self.buf = bytearray(PRE + w * h)
-        self.pal = [(0, 0, 0)] * 256
+        # The whole decode buffer starts at 0xFF. The player keeps the
+        # preamble permanently at 0xFF: back references that reach in front of
+        # the picture therefore reproduce palette index 255 (white), never
+        # black.
+        self.buf = bytearray([0xFF]) * (PRE + w * h)
+        # Palette index 255 is the white the buffer is prefilled with.
+        self.pal = [(255, 255, 255)] * 256
 
     def copy(self, pos, off, n):
         src = pos - abs(off)
         n = min(n, len(self.buf) - pos)
-        self.buf[pos:pos + n] = self.buf[src:src + n]
+        if n > 0 and src >= 0:
+            # Byte-at-a-time so overlapping runs (off shorter than n) extend
+            # the run exactly as the player's byte copy does.
+            for k in range(n):
+                self.buf[pos + k] = self.buf[src + k]
         return pos + n
 
     def put(self, pos, v):
@@ -77,9 +89,9 @@ class Gdv:
             self.buf[pos] = v
         return pos + 1
 
-    def mode2(self, g):
+    def mode2(self, g, skip):
         bits = Bits2(g)
-        pos = PRE
+        pos = PRE + skip
         while pos < len(self.buf) and g.left() > 0:
             tag = bits.get()
             if tag == 0:
@@ -87,7 +99,8 @@ class Gdv:
             elif tag == 1:
                 b = g.byte()
                 n, top = (b & 15) + 3, b >> 4
-                off = (g.byte() << 4) + top - 4095
+                # The encoded pair is a 12-bit distance (0..4095) directly.
+                off = (g.byte() << 4) + top - 4096
                 pos = self.copy(pos, off, n)
             elif tag == 2:
                 pos += g.byte() + 2
@@ -99,14 +112,13 @@ class Gdv:
         pos = PRE + skip
         while pos < len(self.buf) and g.left() > 0:
             tag = bits.get()
-            if g.left() < 1:
-                raise GdvError("frame data ran out")
             if tag == 0:
                 pos = self.put(pos, g.byte())
             elif tag == 1:
                 b = g.byte()
                 n, top = (b & 15) + 3, b >> 4
-                off = (g.byte() << 4) + top - 4095
+                # Same 12-bit distance encoding as mode 2.
+                off = (g.byte() << 4) + top - 4096
                 pos = self.copy(pos, off, n)
             elif tag == 2:
                 pos += g.byte()
@@ -174,16 +186,29 @@ class Gdv:
         comp = flags & 15
         if flags & 0x30:
             raise GdvError("scaled frames are not supported")
+        # Bits 8 and up tell how many leading pixels keep their previous
+        # contents; the decoder starts writing after them rather than at the
+        # beginning of the picture.
+        skip = flags >> 8
         if comp < 2 and g.left() < 768:
             raise GdvError("palette is truncated")
         if comp < 2:
-            self.pal = [(g.byte(), g.byte(), g.byte()) for _ in range(256)]
+            # Each channel is six bits; shift it up to eight bits so the
+            # brightness matches the player (the raw 0..63 values would make
+            # every colour four times too dark).
+            self.pal = [
+                (g.byte() << 2, g.byte() << 2, g.byte() << 2)
+                for _ in range(256)
+            ]
         elif comp == 2:
-            self.mode2(g)
+            self.mode2(g, skip)
+        elif comp == 3:
+            # Repeat the previous frame: the buffer is left untouched.
+            return
         elif comp == 5:
-            self.mode5(g, 0)
+            self.mode5(g, skip)
         elif comp in (6, 8):
-            self.mode68(g, 0, comp == 8)
+            self.mode68(g, skip, comp == 8)
 
 
 def parse(data):
