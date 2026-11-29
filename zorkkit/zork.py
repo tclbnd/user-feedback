@@ -20,6 +20,26 @@ STEP_TABLE = (
 INDEX_TABLE = (-1, -1, -1, -1, 2, 4, 6, 8)
 
 
+def _decode_code(code: int, state: list) -> int:
+    """Decode one ADPCM_ZORK byte for a single channel state.
+
+    ``state`` is ``[predictor, step_index]``. The 7-bit magnitude uses the
+    standard IMA mid-riser quantiser (implicit ``+1``) with seven fractional
+    bits, and the high bit selects the sign.
+    """
+    predictor, step_index = state
+    step = STEP_TABLE[step_index]
+    mag = code & 0x7F
+    diff = (step * (2 * mag + 1)) >> 7
+    if code & 0x80:
+        diff = -diff
+    predictor = max(-32768, min(32767, predictor + diff))
+    step_index = max(0, min(88, step_index + INDEX_TABLE[code & 7]))
+    state[0] = predictor
+    state[1] = step_index
+    return predictor
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise ZorkError("input must be bytes")
@@ -27,7 +47,7 @@ def parse(data: bytes) -> dict:
     if len(buf) < 16 or buf[:4] != b"ZORK":
         raise ZorkError("invalid ZORK container header")
     channels, reset_flag, sample_rate, num_packets = struct.unpack_from("<HHII", buf, 4)
-    if channels not in (1, 2) or sample_rate == 0:
+    if channels not in (1, 2) or reset_flag not in (0, 1) or sample_rate == 0:
         raise ZorkError("invalid ZORK header parameters")
 
     pos = 16
@@ -35,24 +55,33 @@ def parse(data: bytes) -> dict:
     samples = []
     for _ in range(num_packets):
         if pos + 4 > len(buf):
-            raise ZorkError("truncated packet header")
+            raise ZorkError("truncated packet length header")
         plen = struct.unpack_from("<I", buf, pos)[0]
         pos += 4
+        if plen == 0:
+            raise ZorkError("empty packet")
+        if plen % channels != 0:
+            raise ZorkError(
+                "misaligned packet: payload size is not a multiple of channel count"
+            )
+        if pos + plen > len(buf):
+            raise ZorkError("truncated packet payload")
         pkt = buf[pos : pos + plen]
         pos += plen
+
+        if reset_flag:
+            for st in states:
+                st[0] = 0
+                st[1] = 0
+
         for i, code in enumerate(pkt):
             st = states[i % channels]
-            step = STEP_TABLE[st[1]]
-            mag = code & 0x7F
-            diff = (step * mag) >> 6
-            if code & 0x80:
-                diff = -diff
-            s = max(-32768, min(32767, st[0] + diff))
-            st[0] = s
-            st[1] = max(0, min(88, st[1] + INDEX_TABLE[code & 7]))
-            samples.append(s)
+            samples.append(_decode_code(code, st))
 
-    pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
+    if pos != len(buf):
+        raise ZorkError("trailing bytes after final packet")
+
+    pcm = struct.pack(f"<{len(samples)}h", *samples)
     samples_per_ch = len(samples) // channels
     peak = max((abs(s) for s in samples), default=0)
     return {
