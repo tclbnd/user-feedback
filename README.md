@@ -17,6 +17,19 @@ interleaved signed 16-bit PCM samples and prints one JSON summary per file.
 
 Channel state carries across packets. Stereo output is interleaved L/R.
 
+## Decoding notes
+
+- **MACE 3:1** splits each byte into 3/2/3-bit codes (table stages 0, 1, 0)
+  and expands them to three 16-bit samples.
+- **MACE 6:1** treats each byte as two 4-bit nibbles; every nibble yields a
+  real sample plus an interpolated midpoint, giving three samples per byte.
+- The per-channel table index is an 11-bit register (masked `0x7FF` before each
+  lookup) and every output sample is saturated to the signed 16-bit range.
+- Stereo packets group the left-channel bytes first and the right-channel
+  bytes second; an odd trailing byte is a left-channel remainder. The common
+  frames are interleaved L/R and any extra real samples of the longer channel
+  are appended at the tail rather than padded with silence.
+
 ## Output
 
 | field | meaning |
