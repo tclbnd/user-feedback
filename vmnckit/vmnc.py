@@ -57,8 +57,8 @@ class Reader:
         if bpp_bytes == 1:
             return self.u8()
         if bpp_bytes == 2:
-            return self.le16()
-        return self.le32()
+            return self.be16() if be else self.le16()
+        return self.be32() if be else self.le32()
 
 
 class Decoder:
@@ -92,79 +92,88 @@ class Decoder:
 
     def _decode_hextile(self, dx, dy, rw, rh, gb):
         bpp = self.bpp2
+        bg = fg = 0
         for j in range(0, rh, 16):
             bh = min(16, rh - j)
             for i in range(0, rw, 16):
                 if gb.left() <= 0:
                     raise VmncError("premature end of hextile data")
                 bw = min(16, rw - i)
-                bg = fg = 0
                 flags = gb.u8()
                 if flags & HT_RAW:
                     if gb.left() < bw * bh * bpp:
                         raise VmncError("premature end of raw tile")
                     self._paint_raw(dx + i, dy + j, bw, bh, gb)
-                else:
-                    if flags & HT_BKG:
-                        bg = gb.pixel(bpp, self.bigendian)
-                    if flags & HT_FG:
-                        fg = gb.pixel(bpp, self.bigendian)
-                    rects = gb.u8() if (flags & HT_SUB) else 0
-                    colored = bool(flags & HT_CLR)
+                    continue
+                if flags & HT_BKG:
+                    bg = gb.pixel(bpp, self.bigendian)
                     self._paint_rect(dx + i, dy + j, bw, bh, bg)
-                    if gb.left() < rects * ((bpp if colored else 0) + 2):
-                        raise VmncError("premature end of hextile subrects")
-                    for _ in range(rects):
-                        if colored:
-                            fg = gb.pixel(bpp, self.bigendian)
-                        xy = gb.u8()
-                        wh = gb.u8()
-                        rx = xy >> 4
-                        ry = xy & 0xF
-                        sw = wh >> 4
-                        sh = wh & 0xF
-                        if rx + sw > rw - i or ry + sh > rh - j:
-                            raise VmncError("subrect outside tile")
-                        self._paint_rect(dx + i + rx, dy + j + ry, sw, sh, fg)
+                if flags & HT_FG:
+                    fg = gb.pixel(bpp, self.bigendian)
+                rects = gb.u8() if (flags & HT_SUB) else 0
+                colored = bool(flags & HT_CLR)
+                if gb.left() < rects * ((bpp if colored else 0) + 2):
+                    raise VmncError("premature end of hextile subrects")
+                for _ in range(rects):
+                    if colored:
+                        fg = gb.pixel(bpp, self.bigendian)
+                    xy = gb.u8()
+                    wh = gb.u8()
+                    rx = xy >> 4
+                    ry = xy & 0xF
+                    sw = (wh >> 4) + 1
+                    sh = (wh & 0xF) + 1
+                    if rx + sw > bw or ry + sh > bh:
+                        raise VmncError("subrect outside tile")
+                    self._paint_rect(dx + i + rx, dy + j + ry, sw, sh, fg)
 
-    def _apply_cursor(self):
-        if self.curbits is None:
-            return
-        cw = min(self.cur_w, self.w - self.cur_x)
-        ch = min(self.cur_h, self.h - self.cur_y)
-        cx, cy = self.cur_x, self.cur_y
-        if cx < 0:
-            cw += cx
-            cx = 0
-        if cy < 0:
-            ch += cy
-            cy = 0
-        if cw > 0 and ch > 0:
-            for j in range(ch):
-                dst = (cy + j) * self.w + cx
-                srow = j * self.cur_w
-                for i in range(cw):
-                    self.pic[dst + i] = (self.pic[dst + i] & self.curbits[srow + i]) | self.curmask[srow + i]
+    def _pixel_to_rgb(self, v):
+        if self.bpp == 8:
+            return self.pal[v & 0xFF]
+        if self.bpp == 16:
+            r = (v >> 10) & 0x1F
+            g = (v >> 5) & 0x1F
+            b = v & 0x1F
+            return ((r << 3) | (r >> 2), (g << 3) | (g >> 2), (b << 3) | (b >> 2))
+        return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+
+    def _cursor_pixel(self, i, j):
+        bits = self.curbits[j * self.cur_w + i]
+        color = self.curmask[j * self.cur_w + i]
+        return bits, color
 
     def to_rgb(self):
-        bpp = self.bpp
-        if bpp == 8:
-            pal = self.pal
-            return b"".join(bytes(pal[v & 0xFF]) for v in self.pic)
-        out = bytearray(self.w * self.h * 3)
-        if bpp == 16:
-            for i, v in enumerate(self.pic):
-                r = (v >> 10) & 0x1F
-                g = (v >> 5) & 0x1F
-                b = v & 0x1F
-                out[3 * i] = (r << 3) | (r >> 2)
-                out[3 * i + 1] = (g << 3) | (g >> 2)
-                out[3 * i + 2] = (b << 3) | (b >> 2)
-            return bytes(out)
-        for i, v in enumerate(self.pic):
-            out[3 * i] = (v >> 16) & 0xFF
-            out[3 * i + 1] = (v >> 8) & 0xFF
-            out[3 * i + 2] = v & 0xFF
+        w, h = self.w, self.h
+        out = bytearray(w * h * 3)
+        for k, v in enumerate(self.pic):
+            r, g, b = self._pixel_to_rgb(v)
+            out[3 * k] = r
+            out[3 * k + 1] = g
+            out[3 * k + 2] = b
+        if self.curbits is not None:
+            # WMVf carries the hotspot position; subtract the WMVd hotspot
+            # (cur_hx/cur_hy) to get the cursor's top-left picture coordinate.
+            left = self.cur_x - self.cur_hx
+            top = self.cur_y - self.cur_hy
+            x0 = max(0, left)
+            y0 = max(0, top)
+            x1 = min(w, left + self.cur_w)
+            y1 = min(h, top + self.cur_h)
+            for j in range(y0, y1):
+                sj = j - top
+                for i in range(x0, x1):
+                    si = i - left
+                    bits, color = self._cursor_pixel(si, sj)
+                    if self.bpp == 8:
+                        idx = (self.pic[j * w + i] & bits) ^ color
+                        r, g, b = self.pal[idx & 0xFF]
+                    else:
+                        r, g, b = self._pixel_to_rgb(
+                            (self.pic[j * w + i] & bits) ^ color)
+                    k = 3 * (j * w + i)
+                    out[k] = r
+                    out[k + 1] = g
+                    out[k + 2] = b
         return bytes(out)
 
     def frame(self, pkt):
@@ -207,7 +216,12 @@ class Decoder:
             elif enc == MAGIC_WMVi:
                 if gb.left() < 16:
                     raise VmncError("truncated WMVi block")
-                gb.skip(16)
+                if self.bpp2 > 1:
+                    gb.skip(2)  # depth, bits-per-pixel
+                    self.bigendian = gb.u8()
+                    gb.skip(13)
+                else:
+                    gb.skip(16)
             elif enc == MAGIC_WMVj:
                 gb.skip(2)
             elif enc == 0:
@@ -218,7 +232,6 @@ class Decoder:
                 self._decode_hextile(dx, dy, rw, rh, gb)
             else:
                 break
-        self._apply_cursor()
         return "%08x" % zlib.crc32(self.to_rgb())
 
 
