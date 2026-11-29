@@ -4,6 +4,8 @@ import zlib
 
 MAGIC = b"WNV1SEQ0"
 
+# (symbol + 7, code length) pairs in canonical VLC order, matching the
+# WNV1 code table.  Symbol 8 is the escape (explicit magnitude) code.
 CODE_TAB = (
     (7, 1), (8, 3), (6, 3), (9, 4), (5, 4), (10, 5), (4, 5),
     (11, 6), (3, 6), (12, 7), (2, 7), (13, 8), (1, 8), (14, 9),
@@ -12,11 +14,18 @@ CODE_TAB = (
 
 
 def _build_vlc():
-    code = 0
+    """Build the canonical VLC table for a little-endian bitstream.
+
+    The canonical codes are assigned MSB-first and then bit-reversed
+    within each code length so they can be matched against a stream
+    consumed LSB-first.
+    """
     entries = []
+    code = 0
     for sym_p7, length in CODE_TAB:
-        raw = code >> (32 - length)
-        entries.append((raw, length, sym_p7 - 7))
+        msb = code >> (32 - length)
+        le = int(bin(msb)[2:].zfill(length)[::-1], 2)
+        entries.append((le, length, sym_p7 - 7))
         code += 1 << (32 - length)
     return entries
 
@@ -28,7 +37,9 @@ class WnvError(ValueError):
     pass
 
 
-class BeBits:
+class LeBits:
+    """Little-endian (LSB-first) bit reader over a bytes-like buffer."""
+
     def __init__(self, d):
         self.d = d
         self.p = 0
@@ -36,25 +47,28 @@ class BeBits:
 
     def get(self, n):
         v = 0
-        for _ in range(n):
-            bit = (self.d[self.p >> 3] >> (7 - (self.p & 7))) & 1 if self.p < self.total else 0
-            v = (v << 1) | bit
+        for k in range(n):
+            if self.p >= self.total:
+                raise WnvError("bitstream overrun: packet truncated")
+            v |= ((self.d[self.p >> 3] >> (self.p & 7)) & 1) << k
             self.p += 1
         return v
 
     def get_vlc(self):
         acc = 0
         for bits in range(1, 10):
-            acc = (acc << 1) | self.get(1)
+            acc |= self.get(1) << (bits - 1)
             for code, length, sym in VLC_ENTRIES:
                 if length == bits and code == acc:
                     return sym
-        return 0
+        raise WnvError("invalid VLC code")
 
 
 def _get_code(gb, shift, base):
+    """Decode one sample: delta from ``base`` or an explicit magnitude."""
     sym = gb.get_vlc()
     if sym == 8:
+        # Escape: an absolute magnitude, low ``shift`` bits are zero.
         return (gb.get(8 - shift) << shift) & 0xFF
     return (base + sym * (1 << shift)) & 0xFF
 
@@ -62,22 +76,35 @@ def _get_code(gb, shift, base):
 def decode_frame(pkt, w, h):
     if len(pkt) < 8:
         raise WnvError("WNV1 packet too small")
-    shift = max(1, min(4, 8 - (pkt[2] >> 4)))
-    gb = BeBits(pkt[8:])
+    quant = pkt[2] >> 4
+    if quant == 0:
+        raise WnvError("invalid quantisation nibble 0")
+    # Quantisation step is 2 ** (quant - 3); nibble 6 -> shift 3 etc.
+    shift = quant - 3
+    gb = LeBits(pkt[8:])
     y_plane = bytearray(w * h)
     u_plane = bytearray((w // 2) * h)
     v_plane = bytearray((w // 2) * h)
     half = w // 2
+    # Predictors are initialised once and carried across every row so the
+    # delta coding continues at line boundaries instead of resetting to 0.
+    prev_y = prev_u = prev_v = 0
     for j in range(h):
-        prev_y = prev_u = prev_v = 0
         y_off = j * w
         c_off = j * half
         for i in range(half):
             y0 = _get_code(gb, shift, prev_y)
             y_plane[y_off + i * 2] = y0
-            prev_u = u_plane[c_off + i] = _get_code(gb, shift, prev_u)
-            prev_y = y_plane[y_off + i * 2 + 1] = _get_code(gb, shift, prev_y)
-            prev_v = v_plane[c_off + i] = _get_code(gb, shift, prev_v)
+            prev_y = y0
+            u = _get_code(gb, shift, prev_u)
+            u_plane[c_off + i] = u
+            prev_u = u
+            y1 = _get_code(gb, shift, prev_y)
+            y_plane[y_off + i * 2 + 1] = y1
+            prev_y = y1
+            v = _get_code(gb, shift, prev_v)
+            v_plane[c_off + i] = v
+            prev_v = v
     return bytes(y_plane) + bytes(u_plane) + bytes(v_plane)
 
 
