@@ -24,6 +24,12 @@ Yamaha ADPCM (`ADPCM_YAMAHA`) and Sega Dreamcast AICA (`ADPCM_AICA`) 4-bit ADPCM
 
 Invalid headers, bad flags, empty/truncated/trailing payloads, or unaligned AICA packets raise `YadpcmError`.
 
+## Packet semantics
+
+- **Yamaha** (`ADPCM_YAMAHA`): bytes are consumed low nibble first. Mono uses both nibbles for the single channel; stereo maps the low nibble to channel 0 and the high nibble to channel 1. The predictor uses C-style truncating division by 8 and is clamped to the signed 16-bit range; the step is clamped to `127..24567` and a zero step re-primes to `127`.
+- **AICA** (`ADPCM_AICA`): each packet payload is split into `channels` equal planar blocks. Every block is decoded low nibble first using the standard IMA step/index tables (step index clamped to `0..88`).
+- Decoder state (predictor + step/index) carries across packets unless `reset_per_packet` is `1`, in which case every packet after the first restarts from the initial state.
+
 ## Layout
 
 - `yadpcmkit/yadpcm.py` — decoder implementation
