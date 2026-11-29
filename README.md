@@ -4,7 +4,9 @@ Brooktree 12-bit YUV 4:1:1 (`y41p` -> `YUV411P`) uncompressed video decoder.
 
 ## Container Framing (`.y41p`)
 
-12-byte little-endian header: `b"Y41P"` (4B), `width` (u16), `height` (u16), `num_frames` (u16), `reserved` (u16: `0`). Followed by `num_frames` frames each prefixed with LE u32 `frame_size`.
+12-byte little-endian header: `b"Y41P"` (4B), `width` (u16), `height` (u16), `num_frames` (u16), `reserved` (u16: must be `0`). Followed by `num_frames` frames each prefixed with LE u32 `frame_size`.
+
+Packed payload follows the FFmpeg `y41pdec` (Brooktree Bt848) convention: scan lines are stored **bottom-up**, and each 8-pixel macro group is 12 bytes `Y0 Y1 Y2 Y3 U0 V0 Y4 Y5 Y6 Y7 U1 V1` (U/V at 4:1:1). Rows are horizontally padded to a multiple of 8 pixels, so the minimum row stride is `ceil(width/8) * 12` bytes and a valid frame is exactly that stride times `height` bytes. Padding luma/chroma columns are cropped to the active `width` / `ceil(width/4)` on output.
 
 ## Output
 
