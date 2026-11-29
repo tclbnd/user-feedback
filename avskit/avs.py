@@ -2,11 +2,18 @@
 import zlib
 
 W, H = 318, 198
-SIZES = {0: (3, 3), 1: (3, 3), 2: (2, 2), 3: (3, 2)}
+# Block width and height in pixels for each video sub-type.  Change frames of
+# sub-type 3 are 2 pixels wide by 3 high (not the other way round).
+SIZES = {0: (3, 3), 1: (3, 3), 2: (2, 2), 3: (2, 3)}
 
 
 class AvsError(ValueError):
     pass
+
+
+def _component(c):
+    """Expand a 6-bit DAC value to 8 bits the way the game's player does."""
+    return (c << 2) | (c >> 4)
 
 
 class Decoder:
@@ -15,22 +22,28 @@ class Decoder:
         self.pal = [(0, 0, 0)] * 256
 
     def frame(self, buf):
-        if len(buf) < 4:
-            raise AvsError("block header is truncated")
-        sub, typ = buf[0], buf[1]
-        p = 4
-        if typ == 3:
+        p = 0
+        while True:
             if p + 4 > len(buf):
-                raise AvsError("palette header is truncated")
-            first = buf[p] | buf[p + 1] << 8
-            last = min(256, buf[p + 2] | buf[p + 3] << 8)
-            if len(buf) - p < 4 + 3 * max(0, last - first):
-                raise AvsError("palette block is damaged")
+                raise AvsError("block header is truncated")
+            sub, typ = buf[p], buf[p + 1]
             p += 4
-            for i in range(first, last):
-                self.pal[i] = tuple((c << 2) & 0xFF for c in buf[p:p + 3])
-                p += 3
-            typ = 1
+            if typ == 3:
+                if p + 4 > len(buf):
+                    raise AvsError("palette header is truncated")
+                first = buf[p] | buf[p + 1] << 8
+                count = buf[p + 2] | buf[p + 3] << 8
+                p += 4
+                if len(buf) - p < 3 * count:
+                    raise AvsError("palette block is damaged")
+                for i in range(count):
+                    if first + i >= 256:
+                        break
+                    off = p + 3 * i
+                    self.pal[first + i] = tuple(_component(c) for c in buf[off:off + 3])
+                p += 3 * count
+                continue
+            break
         if typ != 1:
             raise AvsError("not a video block")
         if sub not in SIZES:
@@ -41,29 +54,35 @@ class Decoder:
             raise AvsError("vector table is truncated")
         vec = buf[p:p + 256 * n]
         t = p + 256 * n
+        cols, rows = W // vw, H // vh
         bits = None
         if sub != 0:
-            row_bytes = (318 // vw + 7) // 8
-            size = row_bytes * (198 // vh)
+            # The change map has one bit per block, padded to whole bytes at
+            # the end of every block row, with the leftmost block in the high
+            # bit of each byte.
+            row_bytes = (cols + 7) // 8
+            size = row_bytes * rows
             if len(buf) - t < size:
                 raise AvsError("change map is truncated")
             bits = buf[t:t + size]
             t += size
-        bpos = 0
-        for y in range(0, H, vh):
-            for x in range(0, W, vw):
+        for by in range(rows):
+            y = by * vh
+            for bx in range(cols):
+                x = bx * vw
                 take = True
                 if bits is not None:
-                    take = bits[bpos >> 3] >> (bpos & 7) & 1
-                    bpos += 1
+                    bit = by * row_bytes + (bx >> 3)
+                    take = bits[bit] >> (7 - (bx & 7)) & 1
                 if take:
                     if t >= len(buf):
                         raise AvsError("vector indices are truncated")
                     v = vec[buf[t] * n:(buf[t] + 1) * n]
                     t += 1
-                    for j in range(vw):
-                        for r in range(vh):
-                            self.pic[(y + r) * W + x + j] = v[r * vw + j]
+                    for r in range(vh):
+                        dst = (y + r) * W + x
+                        for j in range(vw):
+                            self.pic[dst + j] = v[r * vw + j]
         return sub == 0
 
 

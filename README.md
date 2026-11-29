@@ -15,10 +15,18 @@ frame the way the game's player does and prints one JSON summary per file.
 Every block starts with a 4-byte header: sub-type, block type, and a 16-bit
 size. A palette block (type 3) gives the first colour number and the number
 of colours (`u16` little-endian each), then three 6-bit components per colour.
-A video block (type 1) codes the 318 × 198 picture as vectors: key frames
+Its components are scaled as `c << 2 | c >> 4`, matching the game's DAC. A
+video block (type 1) codes the 318 × 198 picture as vectors: key frames
 (sub-type 0) and one kind of change frame use 3 × 3 vectors, the other two
-kinds of change frame use 2 × 2 and 2 × 3 vectors. All frames are drawn onto
-one picture and one palette, both starting as all zero.
+kinds of change frame use 2 × 2 and 2 × 3 vectors (2 across, 3 down). After
+the 256-entry vector table a change frame carries a change map, and a key
+frame goes straight to the vector indices.
+
+The change map has one bit per block, the leftmost block of a row in the high
+bit; each row of blocks is padded to `(columns + 7) // 8` bytes and there are
+no bits stored for padding. A set bit means the block is updated and its
+vector index follows in reading order. All frames are drawn onto one picture
+and one palette, both starting as all zero.
 
 ## Output
 
