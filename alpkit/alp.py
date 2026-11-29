@@ -22,7 +22,7 @@ INDEX_TABLE = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
 
 def _expand(st, nib):
     step = STEP_TABLE[st[1]]
-    diff = ((2 * (nib & 7) + 1) * step) >> 3
+    diff = ((nib & 7) * step) >> 2
     pred = st[0] - diff if (nib & 8) else st[0] + diff
     st[0] = max(-32768, min(32767, pred))
     st[1] = max(0, min(88, st[1] + INDEX_TABLE[nib & 0x0F]))
@@ -33,26 +33,38 @@ def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise AlpError("input must be bytes")
     buf = bytes(data)
-    if len(buf) < 16 or buf[0:4] != b"ALP ":
+    if len(buf) < 8 or buf[0:4] != b"ALP ":
         raise AlpError("invalid ALP magic")
     hdr_size = struct.unpack_from("<I", buf, 4)[0]
-    if hdr_size not in (8, 12) or len(buf) < 8 + hdr_size:
+    if hdr_size not in (8, 12):
         raise AlpError("invalid ALP header")
+    if len(buf) < 8 + hdr_size:
+        raise AlpError("invalid ALP header")
+    if buf[8:13] != b"ADPCM":
+        raise AlpError("missing ADPCM marker")
     channels = buf[15]
     if channels not in (1, 2):
         raise AlpError("invalid channel count")
     variant = "tun" if hdr_size == 8 else "pcm"
     sample_rate = 22050 if hdr_size == 8 else struct.unpack_from("<I", buf, 16)[0]
+    if sample_rate == 0 or sample_rate > 44100:
+        raise AlpError("unsupported sample rate")
     payload = buf[8 + hdr_size :]
+    if channels == 2 and len(payload) % 2:
+        raise AlpError("misaligned stereo payload")
     st = [[0, 0] for _ in range(channels)]
     samples = []
-    for b in payload:
-        if channels == 1:
-            samples.append(_expand(st[0], b & 0x0F))
+    if channels == 1:
+        for b in payload:
             samples.append(_expand(st[0], b >> 4))
-        else:
             samples.append(_expand(st[0], b & 0x0F))
-            samples.append(_expand(st[1], b >> 4))
+    else:
+        for i in range(0, len(payload), 2):
+            left, right = payload[i], payload[i + 1]
+            samples.append(_expand(st[0], left >> 4))
+            samples.append(_expand(st[1], right >> 4))
+            samples.append(_expand(st[0], left & 0x0F))
+            samples.append(_expand(st[1], right & 0x0F))
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     samples_per_ch = len(samples) // channels
     return {
