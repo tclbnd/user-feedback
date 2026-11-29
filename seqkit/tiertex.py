@@ -26,7 +26,7 @@ class Bits:
 
     def sget(self, n):
         v = self.get(n)
-        return -v if v & (1 << (n - 1)) else v
+        return v - (1 << n) if v & (1 << (n - 1)) else v
 
 
 def rle_block(d, p, end):
@@ -58,7 +58,7 @@ def rle_block(d, p, end):
             p += c
         left -= n
     if left > 0:
-        raise SeqError("RLE block is short")
+        out += bytes(left)
     return bytes(out), p
 
 
@@ -79,7 +79,7 @@ class Decoder:
             if end - p < 768:
                 raise SeqError("palette is truncated")
             for k in range(256):
-                c = [d[p + j] << 2 & 0xFF for j in range(3)]
+                c = [d[p + j] << 2 | d[p + j] >> 4 for j in range(3)]
                 self.pal[k] = c[0] << 16 | c[1] << 8 | c[2]
                 p += 3
         if flags & 2:
@@ -89,23 +89,24 @@ class Decoder:
             p += 128
             for by in range(0, H, 8):
                 for bx in range(0, W, 8):
-                    op = ops.get(1) | ops.get(1) << 1
+                    op = ops.get(2)
                     if op == 1:
                         if end - p < 1:
                             raise SeqError("block data runs out")
                         n = d[p]
                         p += 1
                         if n & 0x80:
-                            if n & 3 == 1:
+                            mode = n & 3
+                            if mode == 1:
                                 blk, p = rle_block(d, p, end)
                                 for y in range(8):
                                     for x in range(8):
                                         self.put(bx, by, x, y, blk[y * 8 + x])
-                            else:
+                            elif mode == 2:
                                 blk, p = rle_block(d, p, end)
                                 for y in range(8):
                                     for x in range(8):
-                                        self.put(bx, by, x, y, blk[y * 8 + x])
+                                        self.put(bx, by, x, y, blk[x * 8 + y])
                         else:
                             if n <= 0:
                                 raise SeqError("empty colour table")
@@ -133,7 +134,7 @@ class Decoder:
                                 raise SeqError("pixel list runs out")
                             pos, v = d[p], d[p + 1]
                             p += 2
-                            self.put(bx, by, pos >> 3 & 7, pos & 7, v)
+                            self.put(bx, by, pos & 7, pos >> 3 & 7, v)
                             if pos & 0x80:
                                 break
 
