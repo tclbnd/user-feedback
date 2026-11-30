@@ -1,6 +1,17 @@
-"""RAD Game Tools ADPCM_IMA_RAD audio stream parser and decoder."""
+"""RAD Game Tools ADPCM_IMA_RAD audio stream parser and decoder.
+
+The block decoder mirrors the ``AV_CODEC_ID_ADPCM_IMA_RAD`` path of FFmpeg
+(``libavcodec/adpcm.c``): every block carries a 4-byte per-channel header
+(signed ``int8`` step index, one padding byte, ``int16`` little-endian
+predictor) followed by nibble-interleaved IMA ADPCM data.
+"""
 import struct
 import zlib
+
+MAGIC = b"RADADPCM"
+HEADER_SIZE = 16
+CHANNEL_HEADER_SIZE = 4
+MAX_STEP_INDEX = 88
 
 
 class RadAdpcmError(ValueError):
@@ -20,64 +31,107 @@ STEP_TABLE = (
 INDEX_TABLE = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
 
 
-def _expand(st: list, nibble: int) -> int:
-    step = STEP_TABLE[st[1]]
-    idx = max(0, min(88, st[1] + INDEX_TABLE[nibble & 0x0F]))
+def _expand(state: list, nibble: int) -> int:
+    """Decode one 4-bit nibble exactly like FFmpeg's RAD IMA expander."""
+    predictor, index = state
+    step = STEP_TABLE[index]
     diff = ((2 * (nibble & 7) + 1) * step) >> 3
-    pred = max(-32768, min(32767, st[0] - diff if (nibble & 8) else st[0] + diff))
-    st[0] = pred
-    st[1] = idx
-    return pred
+    if nibble & 8:
+        predictor -= diff
+    else:
+        predictor += diff
+    predictor = max(-32768, min(32767, predictor))
+    index += INDEX_TABLE[nibble & 0x0F]
+    index = max(0, min(MAX_STEP_INDEX, index))
+    state[0] = predictor
+    state[1] = index
+    return predictor
+
+
+def _read_channel_header(buf: bytes, pos: int) -> list:
+    """Read one 4-byte per-channel ADPCM_IMA_RAD header.
+
+    Layout (matching FFmpeg ``adpcm_decode_frame``): the step index is a
+    signed 8-bit value at offset 0, offset 1 is padding and the initial
+    predictor is a signed 16-bit little-endian value at offset 2.
+    Out-of-range indices are rejected instead of being silently clamped.
+    """
+    index = struct.unpack_from("<b", buf, pos)[0]
+    if index < 0 or index > MAX_STEP_INDEX:
+        raise RadAdpcmError("invalid ADPCM_IMA_RAD step index: %d" % index)
+    predictor = struct.unpack_from("<h", buf, pos + 2)[0]
+    return [predictor, index]
 
 
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
-        raise RadAdpcmError("input must be bytes")
+        raise RadAdpcmError("input must be bytes-like")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"RADADPCM":
+
+    if len(buf) < HEADER_SIZE or buf[:8] != MAGIC:
         raise RadAdpcmError("invalid RADADPCM header")
 
-    sample_rate, channels, _reserved, block_align, block_count = struct.unpack_from("<HBBHH", buf, 8)
-    if sample_rate == 0 or channels not in (1, 2):
-        raise RadAdpcmError("invalid RADADPCM parameters")
+    sample_rate, channels, reserved, block_align, block_count = \
+        struct.unpack_from("<HBBHH", buf, 8)
+    if sample_rate == 0:
+        raise RadAdpcmError("sample rate must be non-zero")
+    if channels not in (1, 2):
+        raise RadAdpcmError("unsupported channel count: %d" % channels)
+    if reserved != 0:
+        raise RadAdpcmError("reserved header byte must be zero")
 
-    hdr_bytes = 4 * channels
-    if block_align <= hdr_bytes or 16 + block_count * block_align > len(buf):
-        raise RadAdpcmError("invalid RADADPCM block layout")
+    header_bytes = CHANNEL_HEADER_SIZE * channels
+    # FFmpeg requires body data after the per-channel headers; the RAD
+    # container additionally demands that the body splits evenly across
+    # channels so stereo nibble pairs always line up on byte boundaries.
+    body_len = block_align - header_bytes
+    if body_len <= 0 or body_len % channels != 0:
+        raise RadAdpcmError("invalid block_align: %d" % block_align)
 
-    body_len = block_align - hdr_bytes
+    expected_size = HEADER_SIZE + block_count * block_align
+    if len(buf) != expected_size:
+        raise RadAdpcmError(
+            "truncated stream or trailing bytes: have %d, expected %d"
+            % (len(buf), expected_size))
+
     samples = []
-    pos = 16
+    pos = HEADER_SIZE
 
     for _ in range(block_count):
-        states = []
-        for _ch in range(channels):
-            pred, step_idx = struct.unpack_from("<hh", buf, pos)
-            pos += 4
-            states.append([pred, max(0, min(88, abs(step_idx) % 89))])
-        body = buf[pos : pos + body_len]
-        pos += body_len
-        if channels == 1:
-            st0 = states[0]
-            for b in body:
-                samples.append(_expand(st0, b >> 4))
-                samples.append(_expand(st0, b & 0x0F))
-        else:
-            st0, st1 = states[0], states[1]
-            for b in body:
-                samples.append(_expand(st0, b >> 4))
-                samples.append(_expand(st1, b & 0x0F))
+        states = [
+            _read_channel_header(buf, pos + ch * CHANNEL_HEADER_SIZE)
+            for ch in range(channels)
+        ]
+        pos += header_bytes
 
-    per_ch = len(samples) // channels
-    pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
+        body_end = pos + body_len
+        body = buf[pos:body_end]
+        pos = body_end
+
+        if channels == 1:
+            state = states[0]
+            for byte in body:
+                samples.append(_expand(state, byte >> 4))
+                samples.append(_expand(state, byte & 0x0F))
+        else:
+            # FFmpeg interleaves stereo nibbles per byte: high nibble ->
+            # left channel, low nibble -> right channel.
+            left, right = states
+            for byte in body:
+                samples.append(_expand(left, byte >> 4))
+                samples.append(_expand(right, byte & 0x0F))
+
+    samples_per_channel = len(samples) // channels
+    pcm = struct.pack("<%dh" % len(samples), *samples) if samples else b""
     return {
         "channels": channels,
         "sample_rate": sample_rate,
         "block_align": block_align,
         "blocks": block_count,
-        "samples": per_ch,
-        "duration": round(per_ch / sample_rate, 6),
-        "peak": max((abs(s) for s in samples), default=0),
+        "samples": samples_per_channel,
+        "duration": round(samples_per_channel / sample_rate, 6),
+        "peak": max((abs(sample) for sample in samples), default=0),
         "first_samples": samples[:8],
-        "crc32": f"{zlib.crc32(pcm) & 0xFFFFFFFF:08x}",
+        "crc32": "%08x" % (zlib.crc32(pcm) & 0xFFFFFFFF),
     }
+
