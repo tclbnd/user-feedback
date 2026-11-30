@@ -1,4 +1,21 @@
-"""Adobe Flash SWF ADPCM container parser and basic 4-bit mono decoder."""
+"""Adobe Flash SWF ADPCM (``AV_CODEC_ID_ADPCM_SWF``) container parser and decoder.
+
+The raw bitstream is the Adobe Flash SWF ADPCM payload documented in the SWF
+File Format Specification and decoded by FFmpeg's ``adpcm_swf`` codec:
+
+* a single 2-bit code-width selector (``bits = value + 2`` -> 2/3/4/5-bit);
+* one or more blocks, each beginning with a per-channel state header
+  (16-bit signed initial predictor + 6-bit step-index table position);
+* up to 4095 interleaved delta frames per block, each frame holding one
+  variable-width code per channel, MSB-first;
+* state is kept independently per channel and reset from the header of every
+  new block; the last block is naturally truncated when the bits run out.
+
+The ADPCM expansion is the generic IMA scheme used by FFmpeg: the top bit of
+every code is the sign and the remaining magnitude bits accumulate the IMA
+weights ``step/8, step/4, step/2, step, 2*step, ...`` according to the code
+width, with width-specific step-index tables.
+"""
 import struct
 import zlib
 
@@ -7,6 +24,7 @@ class SwfAdpcmError(ValueError):
     pass
 
 
+# IMA-ADPCM quantization step table (89 entries, valid indices 0..88).
 STEP_TABLE = (
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17,
     19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
@@ -19,10 +37,30 @@ STEP_TABLE = (
     15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767,
 )
 
-INDEX_4BIT = (-1, -1, -1, -1, 2, 4, 6, 8)
+# Per-width step-index adjustment tables (FFmpeg adpcm_data).
+# Indexed by the magnitude bits (code with the sign bit masked off), so each
+# table holds 2**(code_bits - 1) entries.
+INDEX_TABLE = {
+    2: (-1, 2),
+    3: (-1, -1, 1, 2),
+    4: (-1, -1, -1, -1, 2, 4, 6, 8),
+    5: (-1, -1, -1, -1, -1, -1, -1, -1,
+        1, 2, 4, 8, 16, 32, 64, 0),
+}
+
+# A block carries an initial sample per channel plus at most 4095 delta frames.
+MAX_DELTA_FRAMES = 4095
+
+# Per-channel state header: 16-bit signed predictor + 6-bit step index.
+STATE_HEADER_BITS = 22
+
+CONTAINER_HEADER_SIZE = 16
+MAGIC = b"SWFADPCM"
 
 
 class _BitReader:
+    """MSB-first bit reader over the raw SWF ADPCM bitstream."""
+
     def __init__(self, data: bytes):
         self.data = data
         self.total = len(data) * 8
@@ -32,6 +70,8 @@ class _BitReader:
         return self.total - self.pos
 
     def read_bits(self, n: int) -> int:
+        if n < 0 or self.pos + n > self.total:
+            raise SwfAdpcmError("truncated ADPCM bitstream")
         val = 0
         for _ in range(n):
             b = self.data[self.pos >> 3]
@@ -47,64 +87,111 @@ class _BitReader:
         return val
 
 
+def _expand_code(code: int, code_bits: int, predictor: int,
+                 step_index: int):
+    """Decode one variable-width IMA ADPCM code (FFmpeg adpcm_swf scheme).
+
+    Returns the new ``(predictor, step_index)`` pair.
+    """
+    step = STEP_TABLE[step_index]
+    # Base magnitude step/8 plus one IMA weight per magnitude bit, starting
+    # at step/8 for the lowest magnitude bit and doubling toward the sign.
+    diff = step >> 3
+    magnitude = code & ((1 << (code_bits - 1)) - 1)
+    weight = step >> 3
+    while magnitude:
+        if magnitude & 1:
+            diff += weight
+        magnitude >>= 1
+        weight <<= 1
+    if code & (1 << (code_bits - 1)):
+        predictor -= diff
+    else:
+        predictor += diff
+    predictor = max(-32768, min(32767, predictor))
+    step_index += INDEX_TABLE[code_bits][code & ((1 << (code_bits - 1)) - 1)]
+    step_index = max(0, min(88, step_index))
+    return predictor, step_index
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise SwfAdpcmError("input must be bytes")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"SWFADPCM":
+    if len(buf) < CONTAINER_HEADER_SIZE or buf[:8] != MAGIC:
         raise SwfAdpcmError("invalid SWFADPCM header")
 
-    sample_rate, channels, _flags, payload_size = struct.unpack_from("<HBBI", buf, 8)
+    sample_rate, channels, flags, payload_size = struct.unpack_from("<HBBI", buf, 8)
     if sample_rate == 0:
-        raise SwfAdpcmError("invalid sample rate")
+        raise SwfAdpcmError("invalid sample rate: must be greater than 0")
     if channels not in (1, 2):
-        raise SwfAdpcmError("invalid channel count")
-    if 16 + payload_size > len(buf) or payload_size < 3:
-        raise SwfAdpcmError("truncated payload")
+        raise SwfAdpcmError("invalid channel count: must be 1 or 2")
+    if flags != 0:
+        raise SwfAdpcmError("invalid flags: reserved field must be 0")
+    if payload_size != len(buf) - CONTAINER_HEADER_SIZE:
+        raise SwfAdpcmError(
+            "payload size mismatch: header declares %d bytes, stream has %d"
+            % (payload_size, len(buf) - CONTAINER_HEADER_SIZE)
+        )
+    if payload_size < 3:
+        raise SwfAdpcmError("truncated payload: no code-width selector")
 
-    payload = buf[16 : 16 + payload_size]
+    payload = buf[CONTAINER_HEADER_SIZE:CONTAINER_HEADER_SIZE + payload_size]
     br = _BitReader(payload)
-    nb_bits = br.read_bits(2) + 2
+
+    # The whole stream shares one 2-bit code-width selector.
+    code_bits = br.read_bits(2) + 2
+    frame_bits = code_bits * channels
 
     samples: list[int] = []
-    if br.left() < 22:
-        raise SwfAdpcmError("truncated block header")
+    blocks = 0
 
-    pred = br.read_sbits(16)
-    si = br.read_bits(6)
-    samples.append(pred)
-    if channels == 2 and br.left() >= 22:
-        samples.append(br.read_sbits(16))
-        br.read_bits(6)
+    while True:
+        # A new block needs a full per-channel state header.  Anything left
+        # over after the final block is natural byte-alignment padding.
+        if br.left() < STATE_HEADER_BITS * channels:
+            if blocks == 0:
+                raise SwfAdpcmError("truncated block header")
+            break
 
-    count = 0
-    while count < 4095 and br.left() >= 4 * channels:
-        for _ in range(channels):
-            delta = br.read_bits(4)
-            step = STEP_TABLE[si]
-            diff = step >> 3
-            if delta & 4:
-                diff += step
-            if delta & 2:
-                diff += step >> 1
-            if delta & 1:
-                diff += step >> 2
-            pred = pred - diff if (delta & 8) else pred + diff
-            pred = max(-32768, min(32767, pred))
-            si = max(0, min(88, si + INDEX_4BIT[delta & 7]))
-            samples.append(pred)
-        count += 1
+        blocks += 1
+        predictors = [0] * channels
+        step_indices = [0] * channels
+        for ch in range(channels):
+            predictor = br.read_sbits(16)
+            step_index = br.read_bits(6)
+            if step_index > 88:
+                raise SwfAdpcmError("invalid step index in block header")
+            predictors[ch] = predictor
+            step_indices[ch] = step_index
+            samples.append(predictor)
 
-    pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
-    per_ch = len(samples) // channels
+        frames = 0
+        while frames < MAX_DELTA_FRAMES and br.left() >= frame_bits:
+            for ch in range(channels):
+                code = br.read_bits(code_bits)
+                predictors[ch], step_indices[ch] = _expand_code(
+                    code, code_bits, predictors[ch], step_indices[ch]
+                )
+                samples.append(predictors[ch])
+            frames += 1
+
+        # A block only ends early on the natural (final) tail block, whose
+        # remaining bits cannot fill another interleaved frame; reaching the
+        # 4095-frame cap means this block is full and another header may follow.
+        if frames < MAX_DELTA_FRAMES:
+            break
+
+    pcm = struct.pack("<%dh" % len(samples), *samples) if samples else b""
+    per_channel = len(samples) // channels
     return {
         "channels": channels,
         "sample_rate": sample_rate,
-        "code_bits": nb_bits,
-        "blocks": 1,
-        "samples": per_ch,
-        "duration": round(per_ch / sample_rate, 6),
+        "code_bits": code_bits,
+        "blocks": blocks,
+        "samples": per_channel,
+        "duration": round(per_channel / sample_rate, 6),
         "peak": max((abs(s) for s in samples), default=0),
         "first_samples": samples[:8],
-        "crc32": f"{zlib.crc32(pcm) & 0xFFFFFFFF:08x}",
+        "crc32": "%08x" % (zlib.crc32(pcm) & 0xFFFFFFFF),
     }
