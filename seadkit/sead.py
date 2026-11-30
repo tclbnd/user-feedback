@@ -21,6 +21,14 @@ INDEX_TABLE = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
 
 
 def _expand(st: list, nibble: int) -> int:
+    """One ADPCM_IMA_EA_SEAD nibble, matching FFmpeg
+    adpcm_ima_ea_sead_expand_nibble() in libavcodec/adpcm.c.
+
+    ``st`` is the persistent channel state ``[predictor, step_index]``;
+    it is updated in place and must survive across packets for the whole
+    stream, exactly like FFmpeg's ADPCMChannelStatus in AVCodecContext priv
+    data (only the decoder init resets it to zero).
+    """
     nibble &= 0x0F
     step = STEP_TABLE[st[1]]
     idx = max(0, min(88, st[1] + INDEX_TABLE[nibble]))
@@ -31,6 +39,30 @@ def _expand(st: list, nibble: int) -> int:
     return pred
 
 
+def _decode_packet(pkt: bytes, channels: int, states: list, out: list) -> None:
+    """Decode one headerless FFmpeg ADPCM_IMA_EA_SEAD packet.
+
+    For stereo the packet is split in half: the first half carries the
+    left channel bytes and the second half the right channel bytes.
+    Each byte yields its low nibble first, then its high nibble, and the
+    two channels are interleaved frame-by-frame ([L0, R0, L1, R1, ...]),
+    matching adpcm_decode_frame()'s AV_CODEC_ID_ADPCM_IMA_EA_SEAD branch.
+    """
+    if channels == 2:
+        half = len(pkt) // 2
+        for i in range(half):
+            left = pkt[i]
+            right = pkt[half + i]
+            out.append(_expand(states[0], left & 0x0F))
+            out.append(_expand(states[1], right & 0x0F))
+            out.append(_expand(states[0], left >> 4))
+            out.append(_expand(states[1], right >> 4))
+    else:
+        for b in pkt:
+            out.append(_expand(states[0], b & 0x0F))
+            out.append(_expand(states[0], b >> 4))
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise SeadError("input must be bytes")
@@ -38,31 +70,44 @@ def parse(data: bytes) -> dict:
     if len(buf) < 16 or buf[:8] != b"SEADADPC":
         raise SeadError("invalid SEADADPC header")
 
-    sample_rate, channels, _reserved, packet_count = struct.unpack_from("<HBBI", buf, 8)
-    if sample_rate == 0 or channels not in (1, 2):
-        raise SeadError("invalid SEAD parameters")
+    sample_rate, channels, reserved, packet_count = struct.unpack_from("<HBBI", buf, 8)
+    if sample_rate == 0:
+        raise SeadError("invalid SEAD parameters: sample rate must be non-zero")
+    if channels not in (1, 2):
+        raise SeadError("invalid SEAD parameters: channels must be 1 or 2")
+    if reserved != 0:
+        raise SeadError("invalid SEAD parameters: reserved byte must be zero")
 
     samples = []
     per_ch_total = 0
     pos = 16
+
+    # FFmpeg creates the channel states once in the decoder init and keeps
+    # predictor/step_index running across every decoded packet; resetting
+    # them per packet would inject a regular jump at each packet boundary.
+    states = [[0, 0], [0, 0]]
 
     for _ in range(packet_count):
         if pos + 4 > len(buf):
             raise SeadError("truncated packet length")
         pkt_len = struct.unpack_from("<I", buf, pos)[0]
         pos += 4
+        if pkt_len == 0:
+            raise SeadError("empty packet")
         if pos + pkt_len > len(buf):
             raise SeadError("truncated packet payload")
+        if channels == 2 and pkt_len % 2 != 0:
+            # FFmpeg indexes pkt[half + i] for every left-half byte, so an
+            # odd length cannot be split into matched L/R byte pairs.
+            raise SeadError("stereo packet length must be even")
         pkt = buf[pos : pos + pkt_len]
         pos += pkt_len
 
-        states = [[0, 0], [0, 0]]
-        for i, b in enumerate(pkt):
-            ch = i % channels
-            samples.append(_expand(states[ch], b & 0x0F))
-            samples.append(_expand(states[ch], b >> 4))
-
+        _decode_packet(pkt, channels, states, samples)
         per_ch_total += pkt_len * 2 // channels
+
+    if pos != len(buf):
+        raise SeadError("trailing bytes after final packet")
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     return {
