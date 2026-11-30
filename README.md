@@ -12,6 +12,20 @@ Standard 11-byte XBIN header (`XBIN\x1a`, `width` cols `u16le`, `height` rows
 palette (`flags & 1`), optional `256 * font_height`-byte font (`flags & 2`),
 and either raw `(char, attr)` pairs or XBIN compressed packets (`flags & 4`).
 
+- Palette components are 6-bit VGA DAC values (`0-63`) and are scaled to 8-bit
+  RGB by multiplying by four.
+- A custom font is read at the declared `font_height`. Without one, the
+  built-in 16-pixel VGA font is used for a height of 16 and the built-in
+  8-pixel CGA font for every other height (so non-standard heights fall back
+  to CGA).
+- Compressed streams use four packet types selected by the top two bits of the
+  control byte, with the low six bits giving `count - 1`: type 0 = `count`
+  raw `(char, attr)` pairs, type 1 = one char + `count` attrs, type 2 = `count`
+  chars + one attr, type 3 = one `(char, attr)` pair repeated `count` times.
+  A truncated final packet is ignored, and packets may not overrun the grid.
+- Rendering uses the low nibble of each attribute as the 16-color foreground
+  index and the high nibble as the background index.
+
 ## Output
 
 | field | meaning |
