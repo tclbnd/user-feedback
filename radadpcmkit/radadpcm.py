@@ -2,6 +2,10 @@
 import struct
 import zlib
 
+MAGIC = b"RADADPCM"
+HEADER_SIZE = 16
+MAX_STEP_INDEX = 88
+
 
 class RadAdpcmError(ValueError):
     pass
@@ -20,53 +24,95 @@ STEP_TABLE = (
 INDEX_TABLE = (-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8)
 
 
-def _expand(st: list, nibble: int) -> int:
-    step = STEP_TABLE[st[1]]
-    idx = max(0, min(88, st[1] + INDEX_TABLE[nibble & 0x0F]))
-    diff = ((2 * (nibble & 7) + 1) * step) >> 3
-    pred = max(-32768, min(32767, st[0] - diff if (nibble & 8) else st[0] + diff))
-    st[0] = pred
-    st[1] = idx
-    return pred
+def _expand(state: list, nibble: int) -> int:
+    """Advance one channel's (predictor, step_index) state by one nibble.
+
+    Mirrors FFmpeg's ``adpcm_ima_expand_nibble``: the step size is taken from
+    the *current* index, the index is then advanced, and the predictor is
+    clamped to the signed 16-bit range.
+    """
+    step = STEP_TABLE[state[1]]
+    diff = ((2 * (nibble & 0x07) + 1) * step) >> 3
+    predictor = state[0] - diff if nibble & 0x08 else state[0] + diff
+    state[0] = max(-32768, min(32767, predictor))
+    state[1] = max(0, min(MAX_STEP_INDEX, state[1] + INDEX_TABLE[nibble & 0x0F]))
+    return state[0]
+
+
+def _decode_block(buf: bytes, pos: int, channels: int, block_align: int) -> list:
+    """Decode one ADPCM_IMA_RAD block into interleaved signed 16-bit samples.
+
+    Each block starts with a ``(u16 step_index, s16 predictor)`` pair per
+    channel, followed by the ADPCM nibbles. The nibble bytes are interleaved
+    per byte: byte ``i`` belongs to channel ``i % channels``, and within a byte
+    the low nibble is decoded before the high nibble (FFmpeg interleaves four
+    bytes per channel per group, which is equivalent to per-byte rotation).
+    """
+    states = []
+    for ch in range(channels):
+        step_index, predictor = struct.unpack_from("<Hh", buf, pos + 4 * ch)
+        if step_index > MAX_STEP_INDEX:
+            raise RadAdpcmError(
+                "invalid step index %d in channel %d" % (step_index, ch)
+            )
+        states.append([predictor, step_index])
+
+    body_start = pos + 4 * channels
+    body = buf[body_start : pos + block_align]
+
+    per_channel = [[] for _ in range(channels)]
+    for i, byte in enumerate(body):
+        state = states[i % channels]
+        out = per_channel[i % channels]
+        out.append(_expand(state, byte & 0x0F))
+        out.append(_expand(state, byte >> 4))
+
+    count = len(per_channel[0]) if per_channel else 0
+    interleaved = []
+    for i in range(count):
+        for ch in range(channels):
+            interleaved.append(per_channel[ch][i])
+    return interleaved
 
 
 def parse(data: bytes) -> dict:
+    """Parse a ``.rad`` container and decode its ``ADPCM_IMA_RAD`` blocks."""
     if not isinstance(data, (bytes, bytearray)):
         raise RadAdpcmError("input must be bytes")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"RADADPCM":
+    if len(buf) < HEADER_SIZE or buf[:8] != MAGIC:
         raise RadAdpcmError("invalid RADADPCM header")
 
-    sample_rate, channels, _reserved, block_align, block_count = struct.unpack_from("<HBBHH", buf, 8)
-    if sample_rate == 0 or channels not in (1, 2):
-        raise RadAdpcmError("invalid RADADPCM parameters")
+    sample_rate, channels, reserved, block_align, block_count = struct.unpack_from(
+        "<HBBHH", buf, 8
+    )
+    if sample_rate == 0:
+        raise RadAdpcmError("invalid sample rate")
+    if channels not in (1, 2):
+        raise RadAdpcmError("unsupported channel count %d" % channels)
+    if reserved != 0:
+        raise RadAdpcmError("invalid reserved byte %d" % reserved)
 
-    hdr_bytes = 4 * channels
-    if block_align <= hdr_bytes or 16 + block_count * block_align > len(buf):
-        raise RadAdpcmError("invalid RADADPCM block layout")
+    header_bytes = 4 * channels
+    if block_align <= header_bytes:
+        raise RadAdpcmError("invalid block_align %d" % block_align)
+    if (block_align - header_bytes) % channels != 0:
+        raise RadAdpcmError(
+            "block_align %d is not a multiple of the %d-byte header"
+            % (block_align, header_bytes)
+        )
 
-    body_len = block_align - hdr_bytes
+    expected = HEADER_SIZE + block_count * block_align
+    if expected > len(buf):
+        raise RadAdpcmError("truncated block data")
+    if expected < len(buf):
+        raise RadAdpcmError("trailing bytes after %d blocks" % block_count)
+
     samples = []
-    pos = 16
-
+    pos = HEADER_SIZE
     for _ in range(block_count):
-        states = []
-        for _ch in range(channels):
-            pred, step_idx = struct.unpack_from("<hh", buf, pos)
-            pos += 4
-            states.append([pred, max(0, min(88, abs(step_idx) % 89))])
-        body = buf[pos : pos + body_len]
-        pos += body_len
-        if channels == 1:
-            st0 = states[0]
-            for b in body:
-                samples.append(_expand(st0, b >> 4))
-                samples.append(_expand(st0, b & 0x0F))
-        else:
-            st0, st1 = states[0], states[1]
-            for b in body:
-                samples.append(_expand(st0, b >> 4))
-                samples.append(_expand(st1, b & 0x0F))
+        samples.extend(_decode_block(buf, pos, channels, block_align))
+        pos += block_align
 
     per_ch = len(samples) // channels
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
