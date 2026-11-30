@@ -18,14 +18,17 @@ def parse(data: bytes) -> dict:
     if len(buf) < 20 or buf[:8] != b"SDX2AUD0":
         raise Sdx2Error("invalid SDX2AUD0 header")
 
-    channels, _flags, sample_rate, packet_count = struct.unpack_from("<HHII", buf, 8)
+    channels, flags, sample_rate, packet_count = struct.unpack_from("<HHII", buf, 8)
     if channels not in (1, 2):
         raise Sdx2Error("invalid channel count")
+    if flags != 0:
+        raise Sdx2Error("invalid flags")
     if sample_rate == 0:
         raise Sdx2Error("invalid sample rate")
 
     pos = 20
     samples = []
+    prev = [0, 0]
 
     for _ in range(packet_count):
         if pos + 4 > len(buf):
@@ -37,21 +40,20 @@ def parse(data: bytes) -> dict:
         pkt = buf[pos : pos + pkt_size]
         pos += pkt_size
 
-        prev = [0, 0]
-        if channels == 1:
-            for b in pkt:
-                delta = (b - 128) * 128
-                prev[0] = _clip_s16(prev[0] + delta)
-                samples.append(prev[0])
-        else:
-            half = pkt_size // 2
-            left = pkt[:half]
-            right = pkt[half : half * 2]
-            for lb, rb in zip(left, right):
-                prev[0] = _clip_s16(prev[0] + (lb - 128) * 128)
-                prev[1] = _clip_s16(prev[1] + (rb - 128) * 128)
-                samples.append(prev[0])
-                samples.append(prev[1])
+        if channels == 2 and pkt_size % 2:
+            raise Sdx2Error("odd-sized stereo packet")
+
+        for i, b in enumerate(pkt):
+            ch = i % channels
+            delta = (b >> 1) * (b >> 1)
+            if b & 1:
+                prev[ch] = _clip_s16(prev[ch] + delta)
+            else:
+                prev[ch] = _clip_s16(prev[ch] - delta)
+            samples.append(prev[ch])
+
+    if pos != len(buf):
+        raise Sdx2Error("trailing bytes after last packet")
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     per_ch = len(samples) // channels
