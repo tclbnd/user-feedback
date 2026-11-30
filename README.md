@@ -20,7 +20,12 @@ Minimum header length is `2048` bytes. All multi-byte header fields and 32-bit p
 | `683` | `u8` | `sense` | Must be `0` (positive) |
 | `684..688` | `u32` | `eol_padding` | End-of-line padding bytes appended after each scanline |
 
-Trailing bytes after the declared scanline payload are ignored.
+Trailing bytes after the declared scanline payload are ignored. Scanlines are
+`width * 4 + eol_padding` bytes; the padding is skipped rather than decoded.
+Packing `5` stores each 10-bit value in the top bits (`>> 22`, `>> 12`, `>> 2`)
+while packing `6` uses the low bits (`>> 20`, `>> 10`, `>> 0`). All header
+integers are read with the byte order detected from the magic, so the same
+fields also apply to little-endian files.
 
 ## Output
 
@@ -40,6 +45,14 @@ Trailing bytes after the declared scanline payload are ignored.
 | `picture_crc32` | 8-char lowercase hex CRC-32 of rendered linear 8-bit `RGB24` bytes |
 
 For `transfer == "log"`, 10-bit Kodak printing-density codes are converted to scene-linear `[0.0, 1.0]` using standard Kodak Cineon Log-to-Lin parameters and quantized to 8-bit `RGB24` (no extra display gamma curve).
+
+The conversion is exposed as `cineonkit.cineon.log_to_linear(code)`:
+
+```
+linear = (10 ** ((code - 685) * 0.002 / 0.6) - 0.0108) / (1 - 0.0108)
+```
+
+Linear channels use `code / 1023`. Values are clamped to `[0, 1]` before the 8-bit quantization.
 
 Invalid headers, unknown magic, inconsistent channel descriptors, unsupported packing/flags, or truncated data raise `CineonError`.
 
