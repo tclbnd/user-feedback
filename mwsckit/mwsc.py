@@ -1,4 +1,15 @@
-"""MatchWare screen capture (MWSC) frames: zlib-compressed runs of BGR pixels."""
+"""MatchWare screen capture (MWSC) frames: zlib-compressed runs of BGR pixels.
+
+Run records in the inflated stream (records are written starting at the
+bottom row of the picture, moving upwards):
+
+* ``B G R`` followed by a run byte of 1..254: fill that many pixels with
+  the BGR colour.
+* ``B G R 0x00`` followed by a u32 little-endian count: a fill run longer
+  than 254 pixels (the count word is the next four bytes).
+* ``count(3 bytes, u24 LE) 0xFF``: copy that many pixels unchanged from
+  the previous frame, at the same positions.
+"""
 import struct
 import zlib
 
@@ -11,7 +22,10 @@ class Mwsc:
     def __init__(self, w, h):
         self.w, self.h = w, h
         self.stride = w * 3
-        self.prev = None
+        self.size = self.stride * h
+        # A fresh codec context holds an all-black frame, so copies in a
+        # first frame read zeros rather than failing.
+        self.prev = bytearray(self.size)
 
     def frame(self, pkt):
         d = zlib.decompressobj()
@@ -19,45 +33,46 @@ class Mwsc:
             data = d.decompress(pkt)
         except zlib.error:
             raise MwscError("inflate failed")
-        size = self.stride * self.h
-        cur = bytearray(size)
-        prev = self.prev if self.prev is not None else b""
+        cur = bytearray(self.size)
         p = 0
-        col = 0
         intra = True
         i = 0
         n = len(data)
 
-        def put(v):
-            nonlocal p
-            if 0 <= p and p + 3 <= size:
-                cur[p:p + 3] = v
-            p += 3
-
-        def wrap():
-            nonlocal p, col
-            if col == self.w:
-                col = 0
-
-
         while i < n:
-            fill = data[i:i + 3].ljust(3, b"\0")
-            i += 3
-            run = data[i] if i < n else 0
-            i += 1
+            if i + 4 > n:
+                raise MwscError("truncated run record")
+            b, g, r, run = data[i], data[i + 1], data[i + 2], data[i + 3]
+            i += 4
             if run == 255:
-                raise MwscError("copy records are not supported")
-            if run == 0:
-                for _ in range(256):
-                    wrap()
-                    put(fill)
-                    col += 1
+                # Copy record: the three "pixel" bytes carry the count.
+                count = b | (g << 8) | (r << 16)
+                length = count * 3
+                if p + length > self.size:
+                    raise MwscError("copy run overruns the picture")
+                cur[p:p + length] = self.prev[p:p + length]
+                p += length
+                intra = False
+            elif run == 0:
+                # Long fill: the run count follows as a u32 LE word.
+                if i + 4 > n:
+                    raise MwscError("truncated extended run record")
+                count, = struct.unpack_from("<I", data, i)
+                i += 4
+                length = count * 3
+                if p + length > self.size:
+                    raise MwscError("fill run overruns the picture")
+                cur[p:p + length] = bytes((b, g, r)) * count
+                p += length
             else:
-                for _ in range(run):
-                    wrap()
-                    put(fill)
-                    col += 1
-        self.prev = bytes(cur)
+                length = run * 3
+                if p + length > self.size:
+                    raise MwscError("fill run overruns the picture")
+                cur[p:p + length] = bytes((b, g, r)) * run
+                p += length
+        if p != self.size:
+            raise MwscError("frame does not fill the picture")
+        self.prev = cur
         return cur, intra
 
 
@@ -83,10 +98,14 @@ def parse(data):
         except MwscError:
             frames.append({"state": "error", "crc32": None})
             continue
-        rows = [cur[r * v.stride:(r + 1) * v.stride] for r in range(h)]
+        # Records fill the buffer from the bottom row upwards, and the
+        # stored bytes are BGR. Emit the picture top to bottom as RGB.
         img = bytearray()
-        for r in rows:
+        for row in range(h - 1, -1, -1):
+            base = row * v.stride
+            line = cur[base:base + v.stride]
             for x in range(w):
-                img += bytes(r[3 * x:3 * x + 3])
+                b, g, r = line[3 * x], line[3 * x + 1], line[3 * x + 2]
+                img += bytes((r, g, b))
         frames.append({"state": "decoded", "key": intra, "crc32": "%08x" % zlib.crc32(bytes(img))})
     return {"width": w, "height": h, "frames": frames}

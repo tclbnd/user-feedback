@@ -15,9 +15,18 @@ MWSC codec does and prints one JSON summary per file.
 | | for each frame its size (`u32` little-endian) and the frame exactly as stored in the AVI |
 
 Each frame is one zlib stream of run records: a 24-bit pixel (B, G, R) and a
-run byte. Most runs repeat the pixel; special run values extend the count
-or copy pixels unchanged from the previous frame. Pixels are written from
-the bottom row of the picture upwards.
+run byte. A run byte of 1..254 repeats the pixel that many times. The two
+special run values extend the encoding:
+
+| run byte | record | meaning |
+|---|---|---|
+| 1..254 | `B G R run` | fill `run` pixels with the colour |
+| 0 | `B G R 0x00` + u32 LE count | fill `count` pixels with the colour (runs longer than 254) |
+| 255 | `c0 c1 c2 0xFF` | copy `c0 + c1*256 + c2*65536` pixels unchanged from the previous frame, at the same positions |
+
+Pixels are written from the bottom row of the picture upwards; the CRC
+picture flips the rows back to top-to-bottom order and swaps the stored
+BGR bytes to RGB.
 
 ## Output
 
