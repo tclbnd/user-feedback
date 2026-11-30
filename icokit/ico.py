@@ -32,16 +32,20 @@ def dib(data, off, size):
             raise IcoError("palette is truncated")
         pal = [(data[p + 4 * k + 2], data[p + 4 * k + 1], data[p + 4 * k]) for k in range(n)]
         p += 4 * n
-    xr = (w * bpp + 7) // 8
-    mr = (w + 7) // 8
-    need = xr * h + (mr * h if bpp != 32 else 0)
-    if p + xr * h > len(data):
+    # Every DIB scan line (pixels and AND mask) is padded out to 4 bytes.
+    xr = _row((w * bpp + 7) // 8)
+    mr = _row((w + 7) // 8)
+    has_mask = bpp != 32
+    need = xr * h + (mr * h if has_mask else 0)
+    if p + need > len(data):
         raise IcoError("image data is truncated")
-    rows = []
+    pixels_at = p
     mask_at = p + xr * h
+    rows = []
+    # DIB scan lines are stored bottom-up; emit them top to bottom instead.
     for y in range(h):
-        src = p + y * xr
-        mrow = mask_at + y * mr
+        src = pixels_at + (h - 1 - y) * xr
+        mrow = mask_at + (h - 1 - y) * mr
         out = bytearray()
         for x in range(w):
             if bpp == 32:
@@ -50,10 +54,14 @@ def dib(data, off, size):
                 if bpp == 24:
                     b, g, r = data[src + 3 * x:src + 3 * x + 3]
                 else:
+                    # Packed pixels are numbered from the high bit of each
+                    # byte, e.g. two 4bpp pixels per byte: high nibble first.
                     bit = x * bpp
-                    v = (data[src + (bit >> 3)] >> (bit & 7)) & ((1 << bpp) - 1)
+                    v = (data[src + (bit >> 3)] >> (8 - (bit & 7) - bpp)) & ((1 << bpp) - 1)
                     r, g, b = pal[v] if v < len(pal) else (0, 0, 0)
-                a = 255
+                # A set bit in the AND mask marks a transparent pixel.
+                transparent = ((data[mrow + (x >> 3)] >> (7 - (x & 7))) & 1) == 1
+                a = 0 if transparent else 255
             out += bytes((r, g, b, a))
         rows.append(bytes(out))
     return w, h, bpp, rows
@@ -63,14 +71,17 @@ def parse(data):
     if len(data) < 6:
         raise IcoError("directory is truncated")
     res, kind, count = struct.unpack_from("<HHH", data, 0)
-    if res != 0 or kind != 1:
-        raise IcoError("not an icon file")
+    if res != 0 or kind not in (1, 2):
+        raise IcoError("not an icon or cursor file")
     if 6 + 16 * count > len(data):
         raise IcoError("directory entries are truncated")
     images = []
     for k in range(count):
         dw, dh, ncol, _, f1, f2, size, off = struct.unpack_from("<BBBBHHII", data, 6 + 16 * k)
         img = {"width": dw or 256, "height": dh or 256}
+        # In cursor entries the two plan/size words hold the hotspot.
+        if kind == 2:
+            img["hotspot"] = [f1, f2]
         if off + size > len(data):
             raise IcoError("image %d lies outside the file" % k)
         if data[off:off + 8] == b"\x89PNG\r\n\x1a\n":
