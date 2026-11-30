@@ -1,6 +1,26 @@
-"""Capcom MT Framework IMA ADPCM container parser and audio decoder."""
+"""Capcom MT Framework IMA ADPCM container parser and audio decoder.
+
+Implements the raw ``ADPCM_IMA_MTF`` nibble stream as handled by FFmpeg's
+``libavcodec/adpcm.c`` (``AV_CODEC_ID_ADPCM_IMA_MTF``).  Compared with plain
+IMA WAV data the MT Framework variant differs in two framing details:
+
+* every byte is decoded **high nibble first** (IMA WAV consumes the low
+  nibble first);
+* stereo streams group whole bytes per channel: even-indexed bytes carry the
+  two left-channel nibbles and odd-indexed bytes the two right-channel
+  nibbles, each pair yielding the interleaved frame ``[L, L, R, R]``.
+
+The predictor / step-index update itself is the standard IMA expansion shared
+with ``ff_adpcm_ima_expand_nibble``.  Decoder state lives for the whole stream
+and is carried across packets (empty packets included), matching the codec
+instance state FFmpeg keeps between frames.
+"""
 import struct
 import zlib
+
+HEADER_SIZE = 16
+PACKET_HDR_SIZE = 4
+MAGIC = b"MTFADPCM"
 
 ADPCM_STEP_TABLE = (
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17,
@@ -28,7 +48,13 @@ def _clip_s16(v: int) -> int:
     return max(-32768, min(32767, v))
 
 
-def _expand_nibble(state: list[int], nibble: int) -> int:
+def _expand_nibble(state: list, nibble: int) -> int:
+    """Decode one IMA nibble with MTF predictor state.
+
+    ``state`` is ``[predictor, step_index]`` and is updated in place, exactly
+    like FFmpeg's ``ff_adpcm_ima_expand_nibble`` used by the MTF decoder:
+    the step-index table and the ``[0, 88]`` clamp are the standard IMA ones.
+    """
     step = ADPCM_STEP_TABLE[state[1]]
     diff = step >> 3
     if nibble & 4:
@@ -43,41 +69,74 @@ def _expand_nibble(state: list[int], nibble: int) -> int:
     return state[0]
 
 
+def _decode_packet(pkt: bytes, channels: int, states: list, out: list) -> None:
+    """Append decoded interleaved PCM samples for one packet.
+
+    MTF reads each byte high nibble first.  For mono both nibbles feed the
+    single channel.  For stereo whole bytes are dedicated to one channel
+    (even byte -> left, odd byte -> right); each byte pair emits the
+    interleaved frame ``[L, L, R, R]``.  ``states`` is mutated so the
+    predictor and step index survive into the next packet.
+    """
+    if channels == 1:
+        state = states[0]
+        for byte in pkt:
+            out.append(_expand_nibble(state, byte >> 4))
+            out.append(_expand_nibble(state, byte & 0x0F))
+        return
+
+    left, right = states[0], states[1]
+    i = 0
+    n = len(pkt)
+    while i + 1 < n:
+        lb = pkt[i]
+        rb = pkt[i + 1]
+        out.append(_expand_nibble(left, lb >> 4))
+        out.append(_expand_nibble(left, lb & 0x0F))
+        out.append(_expand_nibble(right, rb >> 4))
+        out.append(_expand_nibble(right, rb & 0x0F))
+        i += 2
+    if i < n:  # pragma: no cover - guarded earlier for stereo, kept for safety
+        raise MtfError("stereo packet must have an even byte length")
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
-        raise MtfError("input must be bytes")
+        raise MtfError("input must be bytes-like")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"MTFADPCM":
+    if len(buf) < HEADER_SIZE or buf[:8] != MAGIC:
         raise MtfError("invalid MTFADPCM header")
 
-    sample_rate, channels, _flags, packet_count = struct.unpack_from("<HBBI", buf, 8)
+    sample_rate, channels, flags, packet_count = struct.unpack_from("<HBBI", buf, 8)
     if sample_rate == 0:
-        raise MtfError("invalid sample rate")
+        raise MtfError("invalid sample rate: must be greater than zero")
     if channels not in (1, 2):
-        raise MtfError("invalid channel count")
+        raise MtfError(f"invalid channel count: {channels} (expected 1 or 2)")
+    if flags != 0:
+        raise MtfError(f"invalid flags: 0x{flags:02x} (reserved, must be 0)")
 
-    samples: list[int] = []
-    pos = 16
+    # One continuous decoder state per channel for the whole container, so
+    # predictor and step index persist across every packet boundary.
+    states = [[0, 0] for _ in range(channels)]
+    samples: list = []
+    pos = HEADER_SIZE
 
     for _ in range(packet_count):
-        if pos + 4 > len(buf):
+        if pos + PACKET_HDR_SIZE > len(buf):
             raise MtfError("truncated packet header")
         pkt_size = struct.unpack_from("<I", buf, pos)[0]
-        pos += 4
-        if pos + pkt_size > len(buf):
+        pos += PACKET_HDR_SIZE
+        if pkt_size > len(buf) - pos:
             raise MtfError("truncated packet payload")
+        if channels == 2 and pkt_size & 1:
+            raise MtfError("stereo packet must have an even byte length")
         pkt = buf[pos : pos + pkt_size]
         pos += pkt_size
+        # Empty packets are legal: they simply leave the state untouched.
+        _decode_packet(pkt, channels, states, samples)
 
-        states = [[0, 0] for _ in range(channels)]
-        if channels == 1:
-            for b in pkt:
-                samples.append(_expand_nibble(states[0], b & 0x0F))
-                samples.append(_expand_nibble(states[0], b >> 4))
-        else:
-            for b in pkt:
-                samples.append(_expand_nibble(states[0], b >> 4))
-                samples.append(_expand_nibble(states[1], b & 0x0F))
+    if pos != len(buf):
+        raise MtfError("trailing bytes after last packet")
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     per_ch = len(samples) // channels
