@@ -1,4 +1,4 @@
-"""Miro VideoXL streams (.vixl): YUV411P delta decoding."""
+"""Miro VideoXL streams (.vixl): word-swapped dword unpacking, YUV411P delta decoding."""
 import struct
 import zlib
 
@@ -30,25 +30,34 @@ def decode_frame(pkt, w, h):
         yo = i * w
         co = i * q
         for j in range(0, w, 4):
+            # value is stored in a LE dword with the 16-bit words swapped
             val = struct.unpack_from("<I", pkt, ptr)[0]
             ptr += 4
-            y0 = y3 + XL_TABLE[val & 0x1F]
+            val = ((val >> 16) & 0xFFFF) | ((val & 0xFFFF) << 16)
+            if j == 0:
+                # first group of a line starts from an absolute level
+                y0 = (val & 0x1F) << 2
+            else:
+                y0 = y3 + XL_TABLE[val & 0x1F]
             val >>= 5
             y1 = y0 + XL_TABLE[val & 0x1F]
             val >>= 5
             y2 = y1 + XL_TABLE[val & 0x1F]
             val >>= 5
-            y3 = y2 + XL_TABLE[val & 0x1F]
+            if w % 4:
+                y3 = y2 + XL_TABLE[val & 0x1F]
+            else:
+                y3 = y0 + XL_TABLE[val & 0x1F]
             val >>= 5
             c0 += XL_TABLE[val & 0x1F]
             val >>= 5
             c1 += XL_TABLE[val & 0x1F]
-            y_plane[yo + j] = y0 & 0xFF
-            y_plane[yo + j + 1] = y1 & 0xFF
-            y_plane[yo + j + 2] = y2 & 0xFF
-            y_plane[yo + j + 3] = y3 & 0xFF
-            u_plane[co + (j >> 2)] = c0 & 0xFF
-            v_plane[co + (j >> 2)] = c1 & 0xFF
+            y_plane[yo + j] = (y0 << 1) & 0xFF
+            y_plane[yo + j + 1] = (y1 << 1) & 0xFF
+            y_plane[yo + j + 2] = (y2 << 1) & 0xFF
+            y_plane[yo + j + 3] = (y3 << 1) & 0xFF
+            u_plane[co + (j >> 2)] = (c0 << 1) & 0xFF
+            v_plane[co + (j >> 2)] = (c1 << 1) & 0xFF
         base += w
     return bytes(y_plane) + bytes(u_plane) + bytes(v_plane)
 
