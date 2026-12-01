@@ -2,6 +2,12 @@
 import struct
 import zlib
 
+MAGIC = b"EACSADPC"
+HEADER_SIZE = 16
+MAX_STEP_INDEX = 88
+MIN_PREDICTOR = -32768
+MAX_PREDICTOR = 32767
+
 
 class EacsError(ValueError):
     pass
@@ -31,54 +37,105 @@ def _expand(st: list, nibble: int) -> int:
     return pred
 
 
+def _load_mono_state(pkt: bytes) -> tuple:
+    coded, step_idx, predictor = struct.unpack_from("<iii", pkt, 0)
+    if not 0 <= step_idx <= MAX_STEP_INDEX:
+        raise EacsError("invalid initial step index")
+    if not MIN_PREDICTOR <= predictor <= MAX_PREDICTOR:
+        raise EacsError("invalid initial predictor")
+    return coded, [predictor, step_idx]
+
+
+def _load_stereo_state(pkt: bytes) -> tuple:
+    coded, step_l, step_r, pred_l, pred_r = struct.unpack_from("<5i", pkt, 0)
+    if not 0 <= step_l <= MAX_STEP_INDEX or not 0 <= step_r <= MAX_STEP_INDEX:
+        raise EacsError("invalid initial step index")
+    if not (MIN_PREDICTOR <= pred_l <= MAX_PREDICTOR
+            and MIN_PREDICTOR <= pred_r <= MAX_PREDICTOR):
+        raise EacsError("invalid initial predictor")
+    return coded, [pred_l, step_l], [pred_r, step_r]
+
+
+def _decode_mono_packet(pkt: bytes) -> list:
+    """Decode one mono packet, trimmed to its declared valid sample count."""
+    coded, state = _load_mono_state(pkt)
+    capacity = (len(pkt) - 12) * 2
+    if not 1 <= coded <= capacity:
+        raise EacsError("invalid packet sample count")
+    decoded = []
+    for byte in pkt[12:]:
+        decoded.append(_expand(state, byte >> 4))
+        if len(decoded) == coded:
+            break
+        decoded.append(_expand(state, byte & 0x0F))
+        if len(decoded) == coded:
+            break
+    return decoded
+
+
+def _decode_stereo_packet(pkt: bytes) -> list:
+    """Decode one stereo packet into interleaved L/R frame samples."""
+    coded, state_l, state_r = _load_stereo_state(pkt)
+    capacity = len(pkt) - 20
+    if not 1 <= coded <= capacity:
+        raise EacsError("invalid packet sample count")
+    decoded = []
+    for frame, byte in enumerate(pkt[20:]):
+        if frame == coded:
+            break
+        decoded.append(_expand(state_l, byte >> 4))
+        decoded.append(_expand(state_r, byte & 0x0F))
+    return decoded
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise EacsError("input must be bytes")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"EACSADPC":
+    if len(buf) < HEADER_SIZE or buf[:8] != MAGIC:
         raise EacsError("invalid EACSADPC header")
 
-    sample_rate, channels, _reserved, packet_count = struct.unpack_from("<HBBI", buf, 8)
-    if sample_rate == 0 or channels not in (1, 2):
-        raise EacsError("invalid EACS parameters")
+    sample_rate, channels, reserved, packet_count = struct.unpack_from("<HBBI", buf, 8)
+    if sample_rate == 0:
+        raise EacsError("zero sample rate")
+    if channels not in (1, 2):
+        raise EacsError("unsupported channel count")
+    if reserved != 0:
+        raise EacsError("non-zero reserved byte")
+
+    decode_packet = _decode_mono_packet if channels == 1 else _decode_stereo_packet
+    header_len = 4 + 8 * channels
 
     samples = []
-    per_ch_total = 0
-    pos = 16
+    per_channel_total = 0
+    pos = HEADER_SIZE
 
     for _ in range(packet_count):
         if pos + 4 > len(buf):
-            raise EacsError("truncated packet")
+            raise EacsError("truncated packet length prefix")
         pkt_len = struct.unpack_from("<I", buf, pos)[0]
         pos += 4
+        if pkt_len < header_len:
+            raise EacsError("undersized packet")
         if pos + pkt_len > len(buf):
             raise EacsError("truncated packet body")
-        pkt = buf[pos : pos + pkt_len]
+        pkt = buf[pos:pos + pkt_len]
         pos += pkt_len
 
-        hdr_len = 4 + 8 * channels
-        if pkt_len < hdr_len:
-            raise EacsError("short packet")
+        decoded = decode_packet(pkt)
+        samples.extend(decoded)
+        per_channel_total += len(decoded) // channels
 
-        if channels == 1:
-            _coded, step_idx, pred = struct.unpack_from("<iii", pkt, 0)
-            st = [max(-32768, min(32767, pred)), max(0, min(88, step_idx))]
-            for b in pkt[12:]:
-                samples.append(_expand(st, b >> 4))
-                samples.append(_expand(st, b & 0x0F))
-            per_ch_total += (pkt_len - 12) * 2
-        else:
-            count = pkt_len - hdr_len
-            samples.extend([0] * (count * 2))
-            per_ch_total += count
+    if pos != len(buf):
+        raise EacsError("trailing bytes after final packet")
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     return {
         "channels": channels,
         "sample_rate": sample_rate,
         "packets": packet_count,
-        "samples": per_ch_total,
-        "duration": round(per_ch_total / sample_rate, 6),
+        "samples": per_channel_total,
+        "duration": round(per_channel_total / sample_rate, 6),
         "peak": max((abs(s) for s in samples), default=0),
         "first_samples": samples[:8],
         "crc32": f"{zlib.crc32(pcm) & 0xFFFFFFFF:08x}",
