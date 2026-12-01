@@ -29,38 +29,79 @@ class Reader:
         return out
 
 
+def _signed(v):
+    return v - 256 if v >= 128 else v
+
+
 def _decode_intra(gb, w, h):
-    dst = bytearray(w * h)
-    pos = 0
     end = w * h
+    dst = bytearray(end)
+    pos = 0
     while gb.left() > 0 and pos < end:
         code = gb.byte()
-        run = copy = 0
         if code == 0xFC:
             break
+        # Every QPEG count is inclusive: the stored field N renders N + 1 pixels.
         if code >= 0xF8:
-            c0, c1 = gb.byte(), gb.byte()
-            run = ((code & 7) << 16) + (c0 << 8) + c1 + 1
+            cnt = ((code & 7) << 16) + (gb.byte() << 8) + gb.byte()
+            run = True
         elif code >= 0xF0:
-            c0 = gb.byte()
-            run = ((code & 0xF) << 8) + c0 + 1
+            cnt = ((code & 0xF) << 8) + gb.byte()
+            run = True
         elif code >= 0xE0:
-            run = (code & 0x1F) + 1
+            cnt = code & 0x1F
+            run = True
         elif code >= 0xC0:
-            c0, c1 = gb.byte(), gb.byte()
-            copy = ((code & 0x3F) << 16) + (c0 << 8) + c1
+            cnt = ((code & 0x3F) << 16) + (gb.byte() << 8) + gb.byte()
+            run = False
         elif code >= 0x80:
-            c0 = gb.byte()
-            copy = ((code & 0x7F) << 8) + c0
+            cnt = ((code & 0x7F) << 8) + gb.byte()
+            run = False
         else:
-            copy = code + 1
+            cnt = code
+            run = False
+        cnt += 1
+        step = min(cnt, end - pos)
         if run:
             p = gb.byte()
-            step = min(run, end - pos)
             dst[pos:pos + step] = bytes([p]) * step
-            pos += step
         else:
-            step = min(copy, gb.left(), end - pos)
+            step = min(step, gb.left())
+            dst[pos:pos + step] = gb.take(step)
+        pos += step
+    # The coded stream stores rows bottom to top; emit the picture top to bottom.
+    return b"".join(bytes(dst[r * w:(r + 1) * w]) for r in range(h - 1, -1, -1))
+
+
+def _decode_inter(gb, w, h, prev):
+    end = w * h
+    ref = prev if prev is not None else bytes(end)
+    dst = bytearray(ref)
+    pos = 0
+    while gb.left() > 0 and pos < end:
+        code = gb.byte()
+        if code == 0xFC:
+            # End of line: move the cursor to the start of the next row.
+            pos = ((pos // w) + 1) * w
+            continue
+        if code & 0x80:
+            # Motion compensation: (code & 0x7F) + 1 pixels copied from the
+            # reference frame through a signed (dx, dy) displacement.
+            cnt = (code & 0x7F) + 1
+            dx = _signed(gb.byte())
+            dy = _signed(gb.byte())
+            for _ in range(cnt):
+                if pos >= end:
+                    break
+                tx, ty = pos % w, pos // w
+                sx = min(max(tx + dx, 0), w - 1)
+                sy = min(max(ty + dy, 0), h - 1)
+                dst[pos] = ref[sy * w + sx]
+                pos += 1
+        else:
+            # Raw copy of code + 1 coded pixels.
+            cnt = code + 1
+            step = min(cnt, end - pos, gb.left())
             dst[pos:pos + step] = gb.take(step)
             pos += step
     return dst
@@ -75,6 +116,7 @@ def parse(data):
     pal = [(data[14 + 3 * i], data[14 + 3 * i + 1], data[14 + 3 * i + 2]) for i in range(256)]
     pos = 14 + 768
     frames = []
+    prev = None
     for _ in range(count):
         if pos + 4 > len(data):
             raise QpegError("frame table truncated")
@@ -84,13 +126,19 @@ def parse(data):
             raise QpegError("frame payload truncated")
         pkt = data[pos:pos + n]
         pos += n
-        if len(pkt) < 0x86:
+        if len(pkt) <= 0x86:
             frames.append({"ok": False, "kind": None, "crc32": None})
+            prev = None
             continue
         delta = pkt[133]
-        if delta != 0x10:
-            raise QpegError("inter frames are not supported")
-        pic = _decode_intra(Reader(pkt, 134), w, h)
+        gb = Reader(pkt, 134)
+        if delta == 0x10:
+            pic = _decode_intra(gb, w, h)
+            kind = "intra"
+        else:
+            pic = _decode_inter(gb, w, h, prev)
+            kind = "inter"
+        prev = pic
         rgb = b"".join(bytes(pal[v]) for v in pic)
-        frames.append({"ok": True, "kind": "intra", "crc32": "%08x" % zlib.crc32(rgb)})
+        frames.append({"ok": True, "kind": kind, "crc32": "%08x" % zlib.crc32(rgb)})
     return {"width": w, "height": h, "frames": frames}
