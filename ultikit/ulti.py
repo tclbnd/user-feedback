@@ -44,8 +44,13 @@ def _put_yuv(planes, width, x, y, luma, chroma):
     yp, p1, p2 = planes
     cw = width // 4
     cidx = (y // 4) * cw + (x // 4)
-    p1[cidx] = ULTI_CHROMAS[chroma & 0xF]
-    p2[cidx] = ULTI_CHROMAS[(chroma >> 4) & 0xF]
+    # A chroma byte packs the two 4-bit chroma indices in stream order:
+    # the high nibble is the first chroma plane (U / Cb, plane 1) and the
+    # low nibble is the second plane (V / Cr, plane 2).  The decoder used
+    # to assign the nibbles the other way round, swapping the two colour
+    # planes of every block.
+    p1[cidx] = ULTI_CHROMAS[(chroma >> 4) & 0xF]
+    p2[cidx] = ULTI_CHROMAS[chroma & 0xF]
     for i in range(16):
         yp[(y + (i >> 2)) * width + x + (i & 3)] = ULTI_LUMAS[luma[i] & 0x3F]
 
@@ -53,17 +58,25 @@ def _put_yuv(planes, width, x, y, luma, chroma):
 def _put_grad(planes, width, x, y, y4, chroma, angle):
     yv = list(y4)
     angle &= 7
-    pat = GRAD_PATTERNS[angle]
+    # The stream's angle numbering runs opposite to the row order of
+    # GRAD_PATTERNS (angle 0 selects the horizontal layout that the
+    # table stores last in the rotated sequence), so reflect the index.
+    pat = GRAD_PATTERNS[7 - angle]
     luma = [yv[idx] for idx in pat]
     _put_yuv(planes, width, x, y, luma, chroma)
 
 
 def _put_pattern(planes, width, x, y, f0, f1, y0, y1, chroma):
     luma = [0] * 16
+    # Each mask byte supplies eight bits of the 4x4 bitmap, read in the
+    # same big-endian / MSB-first order as every other packed field: bit
+    # 7 is the first pixel of the group.  (Mask bytes that are
+    # bit-symmetric are unaffected, which is why the demo fixtures hid
+    # the swapped bit order.)
     for i in range(8):
-        luma[i] = y1 if (f0 & (1 << i)) else y0
+        luma[i] = y1 if (f0 & (0x80 >> i)) else y0
     for i in range(8):
-        luma[8 + i] = y1 if (f1 & (1 << i)) else y0
+        luma[8 + i] = y1 if (f1 & (0x80 >> i)) else y0
     _put_yuv(planes, width, x, y, luma, chroma)
 
 
@@ -173,6 +186,12 @@ def decode_frame(pkt, width, height, planes):
                             _put_grad(planes, width, tx, ty, y4, chroma, angle)
                         else:
                             _put_pattern(planes, width, tx, ty, b0, b1, b2 & 0x3F, b3 & 0x3F, chroma)
+            # 0x71 is a one-shot "independent chroma for this 8x8
+            # superblock" marker: its per-4x4-subblock chroma bytes only
+            # apply to the header just decoded.  Leaving `uniq` latched
+            # made every later superblock consume an extra chroma byte per
+            # sub-block and desynchronised the whole packet stream.
+            uniq = 0
             blocks += 1
             x += 8
             if x >= width:
