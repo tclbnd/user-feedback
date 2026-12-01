@@ -12,8 +12,13 @@ ADAPTATION_TABLE = (
     768, 614, 512, 409, 307, 230, 230, 230,
 )
 
+#: Predictor coefficient pairs from the Microsoft ADPCM specification.
 ADAPT_COEFF1 = (64, 128, 0, 48, 60, 115, 98)
 ADAPT_COEFF2 = (0, -64, 0, 16, 0, -52, -58)
+
+PREDICTOR_COUNT = len(ADAPT_COEFF1)
+MIN_DELTA = 16
+HEADER_BYTES_PER_CHANNEL = 7
 
 
 def _clip_s16(v: int) -> int:
@@ -21,14 +26,21 @@ def _clip_s16(v: int) -> int:
 
 
 def _expand_nibble(st: list, nibble: int) -> int:
-    pred = (st[3] * st[0] + st[4] * st[1]) >> 6
-    snib = nibble - 8
-    pred += snib * st[2]
+    # Nibbles are two's-complement: 0..7 are non-negative, 8..15 are negative.
+    snib = nibble - 16 if nibble & 0x08 else nibble
+    pred = ((st[3] * st[0] + st[4] * st[1]) >> 6) + snib * st[2]
     sample = _clip_s16(pred)
     st[4] = st[3]
     st[3] = sample
-    st[2] = max(1, (ADAPTATION_TABLE[nibble] * st[2]) >> 8)
+    st[2] = max(MIN_DELTA, (ADAPTATION_TABLE[nibble] * st[2]) >> 8)
     return sample
+
+
+def _check_predictor(predictor: int) -> int:
+    """Reject out-of-range predictor indices instead of silently wrapping them."""
+    if predictor >= PREDICTOR_COUNT:
+        raise MsAdpcmError(f"invalid block predictor {predictor}")
+    return predictor
 
 
 def parse(data: bytes) -> dict:
@@ -41,8 +53,11 @@ def parse(data: bytes) -> dict:
     channels, block_align, sample_rate, data_size = struct.unpack_from("<HHII", buf, 8)
     if channels not in (1, 2):
         raise MsAdpcmError("invalid channel count")
-    if sample_rate == 0 or block_align == 0:
+    if sample_rate == 0:
         raise MsAdpcmError("invalid stream parameters")
+    hdr_bytes = HEADER_BYTES_PER_CHANNEL * channels
+    if block_align < hdr_bytes:
+        raise MsAdpcmError("invalid block_align")
     if 20 + data_size != len(buf):
         raise MsAdpcmError("payload size mismatch")
 
@@ -50,37 +65,40 @@ def parse(data: bytes) -> dict:
     samples = []
     block_count = 0
     pos = 0
-    hdr_bytes = 7 * channels
     while pos < data_size:
         end = min(pos + block_align, data_size)
         blk = payload[pos:end]
         pos = end
         if len(blk) < hdr_bytes:
-            continue
+            raise MsAdpcmError("truncated trailing block header")
 
         if channels == 1:
-            p0 = blk[0] % 7
+            p0 = _check_predictor(blk[0])
             d0, s1_0, s2_0 = struct.unpack_from("<hhh", blk, 1)
             st0 = [ADAPT_COEFF1[p0], ADAPT_COEFF2[p0], d0, s1_0, s2_0]
-            samples.append(s1_0)
+            # sample2 precedes sample1 in time, so it is emitted first.
             samples.append(s2_0)
-            for b in blk[7:]:
-                samples.append(_expand_nibble(st0, b & 0x0F))
+            samples.append(s1_0)
+            for b in blk[HEADER_BYTES_PER_CHANNEL:]:
                 samples.append(_expand_nibble(st0, b >> 4))
+                samples.append(_expand_nibble(st0, b & 0x0F))
         else:
-            p0 = blk[0] % 7
-            d0, s1_0, s2_0 = struct.unpack_from("<hhh", blk, 1)
-            p1 = blk[7] % 7
-            d1, s1_1, s2_1 = struct.unpack_from("<hhh", blk, 8)
+            # Stereo headers are field-major: predictors, deltas, sample1s, sample2s.
+            p0 = _check_predictor(blk[0])
+            p1 = _check_predictor(blk[1])
+            d0, d1 = struct.unpack_from("<hh", blk, 2)
+            s1_0, s1_1 = struct.unpack_from("<hh", blk, 6)
+            s2_0, s2_1 = struct.unpack_from("<hh", blk, 10)
             st0 = [ADAPT_COEFF1[p0], ADAPT_COEFF2[p0], d0, s1_0, s2_0]
             st1 = [ADAPT_COEFF1[p1], ADAPT_COEFF2[p1], d1, s1_1, s2_1]
-            samples.append(s1_0)
-            samples.append(s1_1)
             samples.append(s2_0)
             samples.append(s2_1)
-            for b in blk[14:]:
-                samples.append(_expand_nibble(st0, b & 0x0F))
-                samples.append(_expand_nibble(st1, b >> 4))
+            samples.append(s1_0)
+            samples.append(s1_1)
+            for b in blk[HEADER_BYTES_PER_CHANNEL * 2:]:
+                # High nibble carries the left channel, low nibble the right.
+                samples.append(_expand_nibble(st0, b >> 4))
+                samples.append(_expand_nibble(st1, b & 0x0F))
         block_count += 1
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
