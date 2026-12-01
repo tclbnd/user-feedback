@@ -1,4 +1,6 @@
 """Duck Corp ADPCM_IMA_DK4 audio container parser and decoder."""
+from __future__ import annotations
+
 import struct
 import zlib
 
@@ -18,6 +20,11 @@ IMA_INDEX_TABLE = (
     -1, -1, -1, -1, 2, 4, 6, 8,
     -1, -1, -1, -1, 2, 4, 6, 8,
 )
+
+DK4_MAGIC = b"DK4AUDIO"
+CONTAINER_HEADER_SIZE = 16
+CHANNEL_HEADER_SIZE = 4
+MAX_STEP_INDEX = 88
 
 
 class Dk4Error(ValueError):
@@ -43,55 +50,104 @@ def _expand_nibble(state: list[int], nibble: int) -> int:
     return state[0]
 
 
+def _read_channel_states(block: bytes, channels: int) -> tuple[list[list[int]], int]:
+    """Parse the per-channel ``(int16 predictor, int16 step_index)`` headers.
+
+    Each DK4 channel header is four bytes: a little-endian signed 16-bit
+    initial predictor followed by a little-endian signed 16-bit IMA step
+    index (valid range ``0..88``).  The predictor doubles as the block's
+    first decoded PCM sample.
+    """
+    states: list[list[int]] = []
+    off = 0
+    for _ in range(channels):
+        predictor = struct.unpack_from("<h", block, off)[0]
+        step_index = struct.unpack_from("<h", block, off + 2)[0]
+        if not 0 <= step_index <= MAX_STEP_INDEX:
+            raise Dk4Error("step index out of range")
+        states.append([predictor, step_index])
+        off += CHANNEL_HEADER_SIZE
+    return states, off
+
+
+def _decode_block(block: bytes, channels: int, samples: list[int]) -> None:
+    """Decode one raw ``ADPCM_IMA_DK4`` block into interleaved PCM.
+
+    Layout follows FFmpeg ``AV_CODEC_ID_ADPCM_IMA_DK4``:
+
+    * ``4 * channels`` header bytes (per-channel predictor + step index);
+    * mono: every byte holds two nibbles for the single channel, low nibble
+      first, high nibble second;
+    * stereo: every byte holds one nibble per channel -- the low nibble is
+      the left channel and the high nibble the right channel;
+    * the header predictors are emitted as the block's first interleaved
+      frame(s) so block boundaries never lose the anchor sample.
+    """
+    if len(block) < CHANNEL_HEADER_SIZE * channels:
+        raise Dk4Error("block shorter than channel headers")
+
+    states, payload_off = _read_channel_states(block, channels)
+
+    # The stored predictors are the first PCM frame of this block.
+    for state in states:
+        samples.append(state[0])
+
+    payload = block[payload_off:]
+    if channels == 1:
+        state = states[0]
+        for byte in payload:
+            samples.append(_expand_nibble(state, byte & 0x0F))
+            samples.append(_expand_nibble(state, byte >> 4))
+    else:
+        left, right = states
+        for byte in payload:
+            samples.append(_expand_nibble(left, byte & 0x0F))
+            samples.append(_expand_nibble(right, byte >> 4))
+
+
 def parse(data: bytes) -> dict:
     if not isinstance(data, (bytes, bytearray)):
         raise Dk4Error("input must be bytes")
     buf = bytes(data)
-    if len(buf) < 16 or buf[:8] != b"DK4AUDIO":
+    if len(buf) < CONTAINER_HEADER_SIZE or buf[: len(DK4_MAGIC)] != DK4_MAGIC:
         raise Dk4Error("invalid DK4AUDIO header")
 
-    sample_rate, channels, _flags, block_align, block_count = struct.unpack_from("<HBBHH", buf, 8)
+    sample_rate, channels, flags, block_align, block_count = struct.unpack_from(
+        "<HBBHH", buf, 8
+    )
     if sample_rate == 0:
         raise Dk4Error("invalid sample rate")
     if channels not in (1, 2):
         raise Dk4Error("unsupported channel count")
+    if flags != 0:
+        raise Dk4Error("reserved header flags must be zero")
+    if block_align != 0 and block_align < CHANNEL_HEADER_SIZE * channels:
+        raise Dk4Error("invalid block_align")
 
     samples: list[int] = []
-    pos = 16
+    pos = CONTAINER_HEADER_SIZE
 
     for _ in range(block_count):
         if pos + 4 > len(buf):
             raise Dk4Error("truncated block length")
         pkt_size = struct.unpack_from("<I", buf, pos)[0]
         pos += 4
-        if pos + pkt_size > len(buf):
+
+        if pkt_size > len(buf) - pos:
             raise Dk4Error("truncated block payload")
         pkt = buf[pos : pos + pkt_size]
         pos += pkt_size
-        if len(pkt) < 4 * channels:
+
+        if len(pkt) < CHANNEL_HEADER_SIZE * channels:
             raise Dk4Error("block shorter than channel headers")
 
-        states = []
-        hdr_off = 0
-        for _ch in range(channels):
-            pred = struct.unpack_from("<h", pkt, hdr_off)[0]
-            idx = max(0, min(88, pkt[hdr_off + 2]))
-            hdr_off += 4
-            states.append([pred, idx])
+        # block_align caps the number of block bytes fed to the decoder;
+        # 0 means the whole declared packet is decoded.
+        decode_len = len(pkt) if block_align == 0 else min(len(pkt), block_align)
+        _decode_block(pkt[:decode_len], channels, samples)
 
-        payload = pkt[hdr_off:]
-        if channels == 1:
-            for byte in payload:
-                samples.append(_expand_nibble(states[0], byte & 0x0F))
-                samples.append(_expand_nibble(states[0], byte >> 4))
-        else:
-            for i in range(0, len(payload) - (len(payload) & 1), 2):
-                bl, br = payload[i], payload[i + 1]
-                l0 = _expand_nibble(states[0], bl & 0x0F)
-                l1 = _expand_nibble(states[0], bl >> 4)
-                r0 = _expand_nibble(states[1], br & 0x0F)
-                r1 = _expand_nibble(states[1], br >> 4)
-                samples.extend((l0, r0, l1, r1))
+    if pos != len(buf):
+        raise Dk4Error("trailing bytes after final block")
 
     pcm = struct.pack(f"<{len(samples)}h", *samples) if samples else b""
     per_ch = len(samples) // channels
