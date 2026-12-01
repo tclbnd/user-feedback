@@ -32,14 +32,20 @@ class Reader:
 class Bits:
     def __init__(self, r):
         self.r = r
-        self.bits, self.buf = 8, 0
+        self.bits, self.buf = 0, 0
 
     def get(self):
-        if self.bits == 8:
-            self.buf, self.bits = self.r.byte(), 0
-        v = self.buf >> self.bits & 1
-        self.bits += 1
-        return v
+        # KMVC control bits are stored most-significant bit first.
+        if not self.bits:
+            self.buf, self.bits = self.r.byte(), 8
+        self.bits -= 1
+        return self.buf >> self.bits & 1
+
+
+def motion(v):
+    # Both motion components are signed four-bit values.
+    mx, my = v & 0xF, v >> 4
+    return mx - (16 if mx & 8 else 0), my - (16 if my & 8 else 0)
 
 
 def idx(x, y):
@@ -81,11 +87,11 @@ def decode_blocks(cur, prev, r, w, h, inter):
                     else:
                         v = r.byte()
                         if inter:
-                            mx, my = v & 0xF, v >> 4
+                            mx, my = motion(v)
                             for j in range(16):
                                 cur[idx(x0 + (j & 3), y0 + (j >> 2))] = prev[idx(x0 + (j & 3) + mx, y0 + (j >> 2) + my)]
                         else:
-                            mx, my = v & 0xF, v >> 4
+                            mx, my = motion(v)
                             for j in range(16):
                                 cur[idx(x0 + (j & 3), y0 + (j >> 2))] = cur[idx(x0 + (j & 3) + mx, y0 + (j >> 2) + my)]
                     continue
@@ -100,10 +106,10 @@ def decode_blocks(cur, prev, r, w, h, inter):
                         else:
                             v = r.byte()
                             if inter:
-                                mx, my = v & 0xF, v >> 4
+                                mx, my = motion(v)
                                 src = prev
                             else:
-                                mx, my = v & 0xF, v >> 4
+                                mx, my = motion(v)
                                 src = cur
                             for dy in (0, 1):
                                 for dx in (0, 1):
@@ -125,8 +131,9 @@ class Decoder:
         header = r.byte()
         if header & 0x40:
             for i in range(0, self.palsize):
-                c = r.byte() << 16 | r.byte() << 8 | r.byte()
-                self.pal[i] = (c >> 16, c >> 8 & 0xFF, c & 0xFF)
+                # Palette triplets use the AVI byte order: blue, green, red.
+                b, g, red = r.byte(), r.byte(), r.byte()
+                self.pal[i] = (red, g, b)
         bs = r.byte()
         if bs not in (8, 127):
             raise KmvcError("bad block size")
@@ -134,7 +141,9 @@ class Decoder:
         if method not in (0, 1, 3, 4):
             raise KmvcError("unknown method")
         cur = self.cur
-        cur[:] = bytes(BUF)
+        # Methods 0 and 1 carry no picture data; every frame starts from the
+        # previous picture so palette-only frames leave the image unchanged.
+        cur[:] = self.prev
         if method in (3, 4):
             try:
                 decode_blocks(cur, self.prev, r, self.w, self.h, method == 4)
