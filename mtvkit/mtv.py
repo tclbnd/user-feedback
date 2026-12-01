@@ -8,6 +8,8 @@ class MtvError(ValueError):
 
 
 HEADER_SIZE = 512
+# Each audio subsegment is one fixed-size 256-byte MP3 block.
+AUDIO_BLOCK_SIZE = 256
 
 
 def parse(data: bytes) -> dict:
@@ -24,11 +26,27 @@ def parse(data: bytes) -> dict:
     bpp = buf[51]
     width, height, img_seg_size = struct.unpack_from("<HHH", buf, 52)
     audio_subsegments = struct.unpack_from("<H", buf, 62)[0]
-    if width == 0 or height == 0 or audio_subsegments == 0:
+    if bpp == 0 or height == 0 or img_seg_size == 0 or audio_subsegments == 0:
         raise MtvError("invalid MTV dimensions or audio subsegments")
 
-    video_fps = audio_br // audio_subsegments
-    full_seg = audio_subsegments * 512 + img_seg_size
+    # Width is optional: when absent it is inferred from the frame payload size.
+    if width == 0:
+        inferred = (img_seg_size * 8) // bpp // height
+        if inferred == 0 or inferred * height * bpp // 8 != img_seg_size:
+            raise MtvError("invalid MTV dimensions or audio subsegments")
+        width = inferred
+
+    pixel_bytes = width * height * bpp // 8
+    if pixel_bytes != img_seg_size:
+        raise MtvError("invalid MTV dimensions or audio subsegments")
+
+    # Each frame carries `audio_subsegments` blocks of audio; 8 kbps of stream
+    # budget per block yields the integer frame rate.
+    video_fps = audio_br // (8 * audio_subsegments)
+    if video_fps == 0:
+        raise MtvError("invalid MTV dimensions or audio subsegments")
+
+    full_seg = audio_subsegments * AUDIO_BLOCK_SIZE + img_seg_size
     pos = HEADER_SIZE
     audio_buf = bytearray()
     video_buf = bytearray()
@@ -36,15 +54,20 @@ def parse(data: bytes) -> dict:
     video_frames = 0
     audio_chunks = 0
 
+    # All declared segments must be fully present; a residual partial segment
+    # past the final complete one (e.g. a trailing capture fragment) is ignored.
+    if len(buf) - pos < declared_segments * full_seg:
+        raise MtvError("truncated MTV segment")
+
     while pos + full_seg <= len(buf):
         for _ in range(audio_subsegments):
-            audio_buf.extend(buf[pos : pos + 512])
+            audio_buf.extend(buf[pos : pos + AUDIO_BLOCK_SIZE])
             audio_chunks += 1
-            pos += 512
+            pos += AUDIO_BLOCK_SIZE
         raw_frame = buf[pos : pos + img_seg_size]
         pos += img_seg_size
         frame_rgb = bytearray()
-        for i in range(0, min(len(raw_frame), width * height * 2), 2):
+        for i in range(0, pixel_bytes, 2):
             px = struct.unpack_from("<H", raw_frame, i)[0]
             r5 = (px >> 11) & 0x1F
             g6 = (px >> 5) & 0x3F
