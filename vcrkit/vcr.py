@@ -10,10 +10,16 @@ class VcrError(ValueError):
 
 
 def decode_frame(pkt, w, h):
+    # Packet layout: 16 reserved bytes, 16-byte nibble delta table, then per
+    # row group: 4 line-start offsets every 4th row, then 4-byte blocks.
+    # Rows with (y & 3) == 0 use [Cb, Cr, Y01, Y23] blocks; other rows pack
+    # 8 luma nibbles as [Y01, Y23, Y45, Y67].  Each line's accumulator is
+    # pre-charged with offset - delta[first nibble] so the leftmost pixel
+    # lands exactly on the line-start offset.
     need = 32 + h + (w * h * 5) // 8
     if len(pkt) < need:
         raise VcrError("VCR1 packet too small")
-    delta = list(pkt[:16])
+    delta = list(pkt[16:32])
     p = 32
     y_plane = bytearray(w * h)
     u_plane = bytearray((w // 4) * (h // 4))
@@ -26,22 +32,22 @@ def decode_frame(pkt, w, h):
             offsets = [pkt[p], pkt[p + 1], pkt[p + 2], pkt[p + 3]]
             p += 4
             co = (y >> 2) * cw
-            off = offsets[0]
+            off = offsets[0] - delta[pkt[p + 2] & 0xF]
             for x in range(0, w, 4):
                 b0, b1, b2, b3 = pkt[p], pkt[p + 1], pkt[p + 2], pkt[p + 3]
                 p += 4
-                off += delta[b0 & 0xF]
-                y_plane[yo + x] = off & 0xFF
-                off += delta[b0 >> 4]
-                y_plane[yo + x + 1] = off & 0xFF
                 off += delta[b2 & 0xF]
-                y_plane[yo + x + 2] = off & 0xFF
+                y_plane[yo + x] = off & 0xFF
                 off += delta[b2 >> 4]
+                y_plane[yo + x + 1] = off & 0xFF
+                off += delta[b3 & 0xF]
+                y_plane[yo + x + 2] = off & 0xFF
+                off += delta[b3 >> 4]
                 y_plane[yo + x + 3] = off & 0xFF
-                u_plane[co + (x >> 2)] = b1
-                v_plane[co + (x >> 2)] = b3
+                u_plane[co + (x >> 2)] = b0
+                v_plane[co + (x >> 2)] = b1
         else:
-            off = offsets[y & 3]
+            off = offsets[y & 3] - delta[pkt[p] & 0xF]
             for x in range(0, w, 8):
                 b0, b1, b2, b3 = pkt[p], pkt[p + 1], pkt[p + 2], pkt[p + 3]
                 p += 4
