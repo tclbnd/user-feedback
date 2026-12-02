@@ -13,6 +13,7 @@ Zero-dependency Python 3.9 JWS/JWT compact serialization and unencoded payload p
 
 ```bash
 python3 -B jwt_verify.py fixtures/basic_session.json [more_cases.json ...]
+python3 -B -m unittest discover -s tests -v
 ```
 
 Prints a JSON array (one report object per input file, in argument order) to `stdout`. Exits `0` after writing reports, or `2` when invoked with no arguments.
@@ -50,7 +51,7 @@ Each input JSON file is a session object:
 - `now` (required finite number, non-bool): Current Unix timestamp in seconds.
 - `keys` (required `object`): Map of `kid -> {"alg": "HS256"|"HS384"|"HS512" (optional), "secret_b64": "<standard Base64>"}`.
 - `policy` (required `object`):
-  - `allowed_algs` (optional `[str]`, default `["HS256"]`): Non-empty whitelist subset of `HS256`/`HS384`/`HS512`. `"none"` (any case) and unsupported algorithms are forbidden.
+  - `allowed_algs` (optional `[str]`, default `["HS256"]`): Non-empty whitelist subset of `HS256`/`HS384`/`HS512`. Any other name — including `"none"` in any case — is a configuration error.
   - `issuer` (optional `str`): Exact required `iss`.
   - `subject` (optional `str`): Exact required `sub`.
   - `audiences` (optional non-empty `[str]`): Expected audiences; JWT `aud` (string or array of strings) must contain at least one expected audience.
@@ -68,8 +69,8 @@ Each input JSON file is a session object:
 2. **Header, Algorithms & HMAC (RFC 7515)**: Strict UTF-8 JSON object without duplicate keys or `NaN`/`Infinity`. Require `alg` in `policy.allowed_algs` (block `"none"` / case variants) and non-empty `kid` matching `keys[kid]` (and `keys[kid].alg` when declared). Verify HMAC with constant-time `hmac.compare_digest`.
 3. **Unencoded Payload & `crit` (RFC 7797 & RFC 7515 §4.1.11)**:
    - `crit` must be a non-empty array of unique non-empty strings, must not include standard JWS header names (`alg`, `jku`, `jwk`, `kid`, `x5u`, `x5c`, `x5t`, `x5t#S256`, `typ`, `cty`, `crit`), every listed name must be in `policy.supported_crit` and present in the protected header.
-   - `b64`, if present, must be a strict JSON boolean. When `b64` is `false`, `"b64"` must appear in `crit`, and the raw payload (containing no `.`) is signed directly as `header_b64 + "." + raw_payload` (UTF-8 bytes).
-4. **JWT Claims (RFC 7519, when `mode == "jwt"`)**: Strict JSON object payload without duplicate keys. NumericDates (`exp`, `nbf`, `iat`) must be finite numbers (never `bool` or string): `now - leeway < exp`, `now + leeway >= nbf`, `iat <= now + leeway`, plus `max_age`, `iss`, `sub`, `aud`, and `jti` replay rules.
+   - `b64`, if present, must be a strict JSON boolean. When `b64` is `false`, `"b64"` must appear in `crit`, and the raw payload (containing no `.`) is signed directly as `header_b64 + "." + raw_payload` (UTF-8 bytes). A `crit` extension name that is listed but absent from the header, or unsupported by policy, fails verification.
+4. **JWT Claims (RFC 7519, when `mode == "jwt"`)**: Strict JSON object payload without duplicate keys. NumericDates (`exp`, `nbf`, `iat`) must be finite numbers (never `bool` or string): `now - leeway < exp`, `now + leeway >= nbf`, `iat <= now + leeway`, plus `max_age`, `iss`, `sub`, `aud`, and `jti` replay rules. `aud` comparison is exact (StringOrURI), never a substring test. `jti` must be a string when present, and `replay_protection` implies `jti` is required.
 
 ## Output Contract
 
