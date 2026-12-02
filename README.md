@@ -18,7 +18,7 @@ Prints a JSON array (argument order) to `stdout`; exits `0` if all cases are val
 Case object fields:
 - `name` (optional `str`, defaults to file stem).
 - `operations` (`list`):
-  - `parse`: `{"op": "parse", "field_type": "list"|"dictionary"|"item", "raw": str}` or `"lines": [str, ...]` (mutually exclusive; `lines` are joined with `", "`, and `[]` equals `""`).
+  - `parse`: `{"op": "parse", "field_type": "list"|"dictionary"|"item", "raw": str}` or `"lines": [str, ...]` (mutually exclusive; `lines` are joined with `", "`, and `[]` equals `""`). Supplying neither, or both, is an error.
   - `serialize`: `{"op": "serialize", "field_type": "list"|"dictionary"|"item", "value": <AST>}`.
   - `roundtrip`: `{"op": "roundtrip", "field_type": "list"|"dictionary"|"item", "raw": str}` (or `"lines": [str, ...]`). Parses, canonically serializes, re-parses, and verifies AST & canonical string idempotence.
 
@@ -42,7 +42,7 @@ Case object fields:
 
 ## RFC 8941 / RFC 9651 Rules Summary
 
-- **ASCII & whitespace**: Only ASCII input (`<= 0x7F`). Top-level allows leading/trailing SP (`0x20`) only (rejects leading/trailing `\t`, trailing commas, empty elements, and extra trailing text). Empty/SP-only input is empty for `list`/`dictionary` and invalid for `item`. List/dictionary commas allow OWS (SP/`\t`) around `,`; inner lists and `;` parameters allow SP only (reject `\t`); `=` forbids surrounding whitespace.
+- **ASCII & whitespace**: Only ASCII input (`<= 0x7F`). Top-level allows leading/trailing SP (`0x20`) only (rejects leading/trailing `\t`, trailing commas, empty elements, and extra trailing text). Empty/SP-only input is empty for `list`/`dictionary` and invalid for `item`. List/dictionary commas allow OWS (SP/`\t`) around `,`; inner lists and `;` parameters allow SP only (reject `\t`); `=` forbids surrounding whitespace. Quoted strings and display strings are scanned character by character, so commas and semicolons inside them never split members.
 - **Keys & canonicalization**: Keys start with `a-z / "*"` and continue with `a-z / 0-9 / "_" / "-" / "." / "*"` (uppercase rejected). Duplicate keys in dictionaries and parameters overwrite existing values in place while keeping first-seen order (both in `parse` and `serialize`). Canonical serialization omits `=?1` for boolean `true` parameter values (`;k`) and bare boolean `true` dictionary members (`k` or `k;p=1`), while retaining `?1` for top-level items and inner-list items.
 
 ## Output Contract
