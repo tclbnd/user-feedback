@@ -1,0 +1,36 @@
+{
+  "name": "basic_tool_call",
+  "schema": {
+    "type": "object",
+    "required": [
+      "tool",
+      "retries"
+    ],
+    "properties": {
+      "tool": {
+        "type": "string",
+        "minLength": 2
+      },
+      "retries": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5
+      }
+    }
+  },
+  "instances": [
+    {
+      "id": "ok_call",
+      "data": {
+        "tool": "search",
+        "retries": 2
+      }
+    },
+    {
+      "id": "missing_tool",
+      "data": {
+        "retries": 1
+      }
+    }
+  ]
+}

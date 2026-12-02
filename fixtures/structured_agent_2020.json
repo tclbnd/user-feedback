@@ -1,0 +1,148 @@
+{
+  "name": "structured_agent_2020",
+  "registry": {
+    "https://agent.local/base-node": {
+      "$id": "https://agent.local/base-node",
+      "$dynamicAnchor": "node",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "plan",
+            "call"
+          ]
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$dynamicRef": "#node"
+          }
+        }
+      }
+    }
+  },
+  "schema": {
+    "$id": "https://agent.local/strict-node",
+    "$dynamicAnchor": "node",
+    "$ref": "https://agent.local/base-node",
+    "anyOf": [
+      {
+        "properties": {
+          "kind": {
+            "const": "plan"
+          },
+          "steps": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              }
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "steps"
+        ]
+      },
+      {
+        "properties": {
+          "kind": {
+            "const": "call"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "timeout": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tool"
+        ]
+      }
+    ],
+    "dependentRequired": {
+      "timeout": [
+        "tool"
+      ]
+    },
+    "unevaluatedProperties": false
+  },
+  "instances": [
+    {
+      "id": "valid_tree",
+      "data": {
+        "kind": "plan",
+        "priority": 2.0,
+        "steps": [
+          "init",
+          1,
+          2
+        ],
+        "children": [
+          {
+            "kind": "call",
+            "tool": "web",
+            "timeout": 3.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "bool_not_int",
+      "data": {
+        "kind": "call",
+        "tool": "web",
+        "priority": true
+      }
+    },
+    {
+      "id": "child_extra_prop_via_dynamicRef",
+      "data": {
+        "kind": "plan",
+        "steps": [
+          "s1"
+        ],
+        "children": [
+          {
+            "kind": "call",
+            "tool": "web",
+            "rogue": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed_anyof_branch_prop_not_evaluated",
+      "data": {
+        "kind": "plan",
+        "steps": [
+          "s1"
+        ],
+        "tool": "leaked_from_failed_branch"
+      }
+    },
+    {
+      "id": "unique_1_vs_1_point_0",
+      "data": {
+        "kind": "plan",
+        "steps": [
+          "s1",
+          1,
+          1.0
+        ]
+      }
+    }
+  ]
+}
