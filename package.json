@@ -3,5 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency Node.js RFC 9449 DPoP and RFC 7638 JWK Thumbprint resource gateway verifier."
+  "description": "Zero-dependency Node.js RFC 9449 DPoP and RFC 7638 JWK Thumbprint resource gateway verifier.",
+  "scripts": {
+    "test": "node --test tests/test_dpop.mjs",
+    "check:fixture": "node bin/dpop-check.mjs fixtures/gateway_replay_flow.json"
+  }
 }
