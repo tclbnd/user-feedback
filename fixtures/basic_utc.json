@@ -1,0 +1,7 @@
+{
+  "name": "basic_utc",
+  "expression": "0 */15 9-10 * * ?",
+  "timezone": "UTC",
+  "after": "2026-01-15T09:00:00Z",
+  "count": 4
+}

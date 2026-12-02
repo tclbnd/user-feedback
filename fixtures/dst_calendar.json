@@ -1,0 +1,7 @@
+{
+  "name": "dst_calendar",
+  "expression": "0 30 2 1W,LW * ? 2026-2028",
+  "timezone": "America/New_York",
+  "after": "2026-02-27T00:00:00Z",
+  "count": 6
+}

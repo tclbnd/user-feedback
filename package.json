@@ -1,0 +1,7 @@
+{
+  "name": "quartzplan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js Quartz 7-field Cron parser and IANA DST schedule planner."
+}
