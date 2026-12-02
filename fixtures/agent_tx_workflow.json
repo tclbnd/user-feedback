@@ -1,0 +1,44 @@
+{
+  "name": "agent_tx_workflow",
+  "initial_state": {
+    "": "root-empty-key",
+    "a/b": 1,
+    "~1": "tilde-one",
+    "m~n": "tilde-char",
+    "plan": ["fetch", "summarize"],
+    "scratch": { "nested": { "count": 1, "flags": [true, false] } },
+    "meta": { "stale": "drop-me", "tags": ["v1", "beta"] }
+  },
+  "transactions": [
+    {
+      "id": "tx-rfc6901-6902",
+      "mode": "json_patch",
+      "patch": [
+        { "op": "test", "path": "/a~1b", "value": 1.0 },
+        { "op": "test", "path": "/~01", "value": "tilde-one" },
+        { "op": "test", "path": "/", "value": "root-empty-key" },
+        { "op": "add", "path": "/plan/1", "value": "verify" },
+        { "op": "add", "path": "/plan/-", "value": "publish" },
+        { "op": "copy", "from": "/scratch/nested", "path": "/backup" },
+        { "op": "replace", "path": "/scratch/nested/count", "value": 9 },
+        { "op": "move", "from": "/m~0n", "path": "/moved_tilde" }
+      ]
+    },
+    {
+      "id": "tx-atomic-rollback",
+      "mode": "json_patch",
+      "patch": [
+        { "op": "replace", "path": "/a~1b", "value": 999 },
+        { "op": "test", "path": "/scratch/nested/flags/0", "value": 1 }
+      ]
+    },
+    {
+      "id": "tx-merge-7396",
+      "mode": "merge_patch",
+      "patch": {
+        "meta": { "stale": null, "tags": ["v2"], "verified": true },
+        "extra": { "nested_null": null, "ok": 1 }
+      }
+    }
+  ]
+}

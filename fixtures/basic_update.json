@@ -1,0 +1,22 @@
+{
+  "name": "basic_update",
+  "initial_state": {
+    "status": "idle",
+    "step": 1,
+    "owner": "planner"
+  },
+  "transactions": [
+    {
+      "id": "tx-1",
+      "mode": "json_patch",
+      "patch": [
+        { "op": "replace", "path": "/status", "value": "running" }
+      ]
+    },
+    {
+      "id": "tx-2",
+      "mode": "merge_patch",
+      "patch": { "step": 2, "owner": "executor" }
+    }
+  ]
+}
