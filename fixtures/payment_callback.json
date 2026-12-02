@@ -1,0 +1,48 @@
+{
+  "name": "payment_callback",
+  "now": 1700000120,
+  "keys": {
+    "partner-k2": {
+      "alg": "hmac-sha256",
+      "secret_b64": "cGFydG5lcl9wYXlfaG1hY19zZWNyZXRfOWE4Yjdj"
+    },
+    "gw-edge-1": {
+      "alg": "hmac-sha256",
+      "secret_b64": "ZWRnZV9nYXRld2F5X2F0dGVzdGF0aW9uXzRkNWU2Zg=="
+    }
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://PAY.Example.COM:443/v2/callbacks/settle?channel=alipay&memo=order+paid",
+    "headers": [
+      [
+        "Host",
+        "PAY.Example.COM:443"
+      ],
+      [
+        "Date",
+        "Tue, 14 Nov 2023 22:15:00 GMT"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Trace-Hop",
+        "  edge-sz-01 "
+      ],
+      [
+        "X-Trace-Hop",
+        "core-pay-02"
+      ],
+      [
+        "Signature-Input",
+        "partner=(\"@method\" \"@authority\" \"@path\" \"content-type\" \"x-trace-hop\");created=1700000100;keyid=\"partner-k2\";alg=\"hmac-sha256\";nonce=\"cb-90812\", gateway=(\"@target-uri\" \"date\");created=1700000105;keyid=\"gw-edge-1\";tag=\"payment-ingress\""
+      ],
+      [
+        "Signature",
+        "partner=:4uruVJUhV/HnANtglsP/OEt+5IqQcPUmO30MmE8PbpI=:, gateway=:yTZW2lGsUTTYsfi6wV6Gej3aSsH3oRZ1D0Jk3QABRmI=:"
+      ]
+    ]
+  }
+}

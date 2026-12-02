@@ -1,0 +1,36 @@
+{
+  "name": "webhook_post",
+  "now": 1700000030,
+  "keys": {
+    "webhook-k1": {
+      "alg": "hmac-sha256",
+      "secret_b64": "d2hzZWNfcHJvZF9vcmRlcl8yMDI2X2tleV8wMQ=="
+    }
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://api.example.com/v1/webhooks/order",
+    "headers": [
+      [
+        "Host",
+        "api.example.com"
+      ],
+      [
+        "Date",
+        "Tue, 14 Nov 2023 22:13:20 GMT"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "Signature-Input",
+        "sig1=(\"@method\" \"content-type\" \"date\");created=1700000000;keyid=\"webhook-k1\";alg=\"hmac-sha256\""
+      ],
+      [
+        "Signature",
+        "sig1=:tto+drDCiUv8rCNv2RaWEPQwOBbDFbQo6kuj2limzzQ=:"
+      ]
+    ]
+  }
+}
