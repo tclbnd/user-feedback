@@ -1,5 +1,23 @@
 """HTTP/2 HPACK server-side header block decoder and dynamic table gateway."""
 
-from .codec import HpackDecoder, HpackError, decode_session
+from .codec import (
+    STATIC_TABLE,
+    HpackDecoder,
+    HpackError,
+    HuffmanDecoder,
+    HUFFMAN_DECODER,
+    decode_int,
+    decode_session,
+    decode_string,
+)
 
-__all__ = ["HpackDecoder", "HpackError", "decode_session"]
+__all__ = [
+    "STATIC_TABLE",
+    "HpackDecoder",
+    "HpackError",
+    "HuffmanDecoder",
+    "HUFFMAN_DECODER",
+    "decode_int",
+    "decode_session",
+    "decode_string",
+]
