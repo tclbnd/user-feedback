@@ -16,10 +16,19 @@ def main(argv=None):
     outputs = []
     for raw_path in args:
         path = Path(raw_path)
-        case = json.loads(path.read_text(encoding="utf-8"))
-        if not case.get("name"):
-            case["name"] = path.stem
-        outputs.append(verify_case(case))
+        try:
+            case = json.loads(path.read_text(encoding="utf-8"))
+            if not case.get("name"):
+                case["name"] = path.stem
+            outputs.append(verify_case(case))
+        except Exception as exc:  # noqa: BLE001 - keep the JSON array contract
+            outputs.append({
+                "name": path.stem,
+                "target": None,
+                "valid": False,
+                "error": "%s: %s" % (type(exc).__name__, exc),
+                "results": [],
+            })
     sys.stdout.write(json.dumps(outputs, ensure_ascii=False, indent=2) + "\n")
     return 0
 

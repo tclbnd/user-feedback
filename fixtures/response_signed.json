@@ -1,0 +1,57 @@
+{
+  "name": "response_signed",
+  "now": 1700000500,
+  "keys": {
+    "resp-k1": {
+      "alg": "hmac-sha256",
+      "secret_b64": "cmVzcF9nYXRld2F5X2htYWNfc2VjcmV0XzIwMjRfYTFiMmMz"
+    },
+    "edge-k2": {
+      "alg": "hmac-sha256",
+      "secret_b64": "ZWRnZV9yZXNwb25zZV9hdHRlc3RhdGlvbl83ZjhlOWQwYw=="
+    }
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://api.partner.example.com/v1/orders/7?include=items",
+    "headers": [
+      [
+        "Host",
+        "api.partner.example.com"
+      ],
+      [
+        "X-Request-Id",
+        "req-abc"
+      ]
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Response-Id",
+        "resp-xyz"
+      ],
+      [
+        "Content-Digest",
+        "sha-256=:j8MJXLTEXi5q+wqui/rXR8nFSKlBgKwTmE3GxIqdDkE=:"
+      ],
+      [
+        "Date",
+        "Tue, 14 Nov 2023 22:20:00 GMT"
+      ],
+      [
+        "Signature-Input",
+        "resp1=(\"@status\" \"content-type\" \"x-response-id\" \"content-digest\";sf \"x-request-id\";req);created=1700000400;keyid=\"resp-k1\";alg=\"hmac-sha256\";nonce=\"resp-nonce-001\", edge2=(\"@status\" \"@method\" \"@target-uri\" \"date\");created=1700000401;keyid=\"edge-k2\";alg=\"hmac-sha256\";tag=\"response-edge\""
+      ],
+      [
+        "Signature",
+        "resp1=:vki6f9MMhzAS2dJoAhtft8MFHGVBAJxWl5Vnq6NOyvU=:, edge2=:o/J53e+QN6x3MkXbCP27/F91mZoajyqgT9Zn4LWLM1Y=:"
+      ]
+    ]
+  }
+}
