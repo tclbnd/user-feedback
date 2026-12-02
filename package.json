@@ -1,0 +1,7 @@
+{
+  "name": "qpackmux",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js RFC 9204 HTTP/3 QPACK decoder and encoder-stream state engine."
+}
