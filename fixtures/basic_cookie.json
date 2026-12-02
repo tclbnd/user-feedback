@@ -1,0 +1,31 @@
+{
+  "name": "basic_cookie",
+  "operations": [
+    {
+      "op": "receive",
+      "url": "https://api.example.com/v1/login",
+      "now": 1700000000,
+      "set_cookie": "session=tok_01; Path=/v1; Max-Age=3600; Secure; HttpOnly"
+    },
+    {
+      "op": "receive",
+      "url": "https://api.example.com/v1/login",
+      "now": 1700000000,
+      "set_cookie": "theme=dark; Domain=example.com; Path=/; Max-Age=7200"
+    },
+    {
+      "op": "send",
+      "url": "https://api.example.com/v1/orders",
+      "now": 1700000100
+    },
+    {
+      "op": "send",
+      "url": "https://web.example.com/home",
+      "now": 1700000100
+    },
+    {
+      "op": "snapshot",
+      "now": 1700000100
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "name": "security_jar",
+  "public_suffixes": ["co.uk", "github.io"],
+  "operations": [
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000000,
+      "set_cookie": "bare_flag_v1; Path=/app"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000000,
+      "set_cookie": "bad=1\u0007; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000001,
+      "set_cookie": "prefs=v1; Expires=Mon, 01-Jan-35 00:00:00 GMT; Max-Age=600; Domain=.example.com; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000002,
+      "set_cookie": "legacy=v1; Expires=Wed, 15-May-30 08:09:10 GMT; Max-Age=invalid; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://shop.co.uk/cart",
+      "now": 1700000003,
+      "set_cookie": "psl_leak=1; Domain=co.uk; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000003,
+      "set_cookie": "trail=1; Domain=example.com.; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://192.168.1.10/status",
+      "now": 1700000003,
+      "set_cookie": "ipbad=1; Domain=168.1.10; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://192.168.1.10/status",
+      "now": 1700000003,
+      "set_cookie": "ipok=1; Domain=192.168.1.10; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000004,
+      "set_cookie": "scoped=1"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/login",
+      "now": 1700000005,
+      "set_cookie": "__Host-sid=missing_path; Secure"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/login",
+      "now": 1700000005,
+      "set_cookie": "__Host-sid=h1; Secure; Path=/; HttpOnly; SameSite=Strict"
+    },
+    {
+      "op": "receive",
+      "url": "http://app.example.com/login",
+      "now": 1700000006,
+      "set_cookie": "__Host-sid=evil; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/login",
+      "now": 1700000006,
+      "set_cookie": "__Secure-xs=x1; Secure; SameSite=None; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/login",
+      "now": 1700000006,
+      "set_cookie": "badnone=1; SameSite=None; Path=/"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000020,
+      "set_cookie": "prefs=v2; Domain=.example.com; Path=/; Max-Age=600"
+    },
+    {
+      "op": "send",
+      "url": "https://app.example.com/apple",
+      "now": 1700000030
+    },
+    {
+      "op": "send",
+      "url": "https://app.example.com/app/v2",
+      "now": 1700000030,
+      "method": "GET",
+      "site_context": "cross-site",
+      "top_level": true
+    },
+    {
+      "op": "send",
+      "url": "https://app.example.com/app/v2",
+      "now": 1700000030,
+      "method": "POST",
+      "site_context": "cross-site",
+      "top_level": false
+    },
+    {
+      "op": "send",
+      "url": "https://app.example.com/app/v2",
+      "now": 1700000030,
+      "api": "script"
+    },
+    {
+      "op": "receive",
+      "url": "https://app.example.com/app/dashboard",
+      "now": 1700000040,
+      "set_cookie": "legacy=bye; Path=/; Max-Age=0"
+    },
+    {
+      "op": "snapshot",
+      "now": 1700000050
+    }
+  ]
+}
