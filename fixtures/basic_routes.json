@@ -1,0 +1,26 @@
+{
+  "name": "basic_routes",
+  "variables": {
+    "tenant": "acme_corp",
+    "order_id": "ord-2026-01",
+    "tag": "v1.0~beta"
+  },
+  "operations": [
+    {
+      "op": "expand",
+      "template": "https://api.example.com/v1/tenants/{tenant}/orders/{order_id}"
+    },
+    {
+      "op": "inspect",
+      "template": "https://api.example.com/v1/tenants/{tenant}/orders/{order_id}"
+    },
+    {
+      "op": "expand_batch",
+      "template": "https://api.example.com/v1/releases/{tag}/items/{item_id}",
+      "items": [
+        {"item_id": "alpha"},
+        {"item_id": "beta_2"}
+      ]
+    }
+  ]
+}

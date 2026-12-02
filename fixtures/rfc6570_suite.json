@@ -1,0 +1,41 @@
+{
+  "name": "rfc6570_suite",
+  "variables": {
+    "base": "https://api.example.com/v2/",
+    "path": "/teams/core/docs",
+    "segments": ["2026", "12", "report"],
+    "dom": ["api", "example", "com"],
+    "hello": "Hello World!",
+    "half": "50%",
+    "encoded": "a%20b%2Fc",
+    "cjk": "路由🚀测试",
+    "empty": "",
+    "undef": null,
+    "empty_list": [],
+    "null_list": [null, null],
+    "filters": {"status": "open", "tag": "a/b", "skip": null, "flag": ""},
+    "tags": ["red", null, "green", "blue"]
+  },
+  "operations": [
+    {
+      "op": "expand",
+      "template": "{+base}resources{+path}{/segments*}{;empty,undef,filters*}{?tags*,empty,undef,empty_list,null_list}{&hello:5,cjk:3}{#half,encoded}"
+    },
+    {
+      "op": "expand",
+      "template": "https://cdn{.dom*}/search/{cjk:2}{?filters}"
+    },
+    {
+      "op": "inspect",
+      "template": "{+base}items{/segments*}{?tags,cjk:3}"
+    },
+    {
+      "op": "expand_batch",
+      "template": "https://api.example.com/v2{/segments*}{?q,page}",
+      "items": [
+        {"q": "a+b", "page": 1},
+        {"q": "", "page": null, "segments": ["archive", "q4"]}
+      ]
+    }
+  ]
+}
