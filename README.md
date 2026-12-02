@@ -13,7 +13,7 @@ Zero-dependency Python 3.9 JSON Schema Draft 2020-12 validator for LLM structure
 python3 -B schema_check.py fixtures/basic_tool_call.json [more_cases.json ...]
 ```
 
-Prints a JSON array (argument order) to `stdout`; exits `0` if all schemas are valid, `1` on schema/structure error, `2` if no args.
+Prints a JSON array (argument order) to `stdout`; exits `0` if every schema is valid and all instances pass, `1` on a schema/structure error or any invalid instance, `2` if no args.
 
 Case object fields:
 - `name` (optional, default stem), `schema` (Draft 2020-12 object or boolean), `registry` (optional `{uri: schema}` external resources), `instances` (`[{"id": str, "data": <json>}]`).

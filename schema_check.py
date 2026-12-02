@@ -22,7 +22,7 @@ def main(argv):
             continue
         rep = evaluate_case(data, default_name=p.stem)
         reports.append(rep)
-        if not rep["schema_valid"]:
+        if not rep["schema_valid"] or rep["valid_count"] != rep["total"]:
             all_ok = False
     print(json.dumps(reports, ensure_ascii=False, indent=2))
     return 0 if all_ok else 1
