@@ -1,0 +1,7 @@
+{
+  "name": "msgpackrpc",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js MessagePack full-format & Timestamp(-1) decoder, validator, and minimal canonicalizer."
+}
