@@ -1,0 +1,33 @@
+{
+  "name": "basic_session",
+  "now": 1700000100,
+  "keys": {
+    "k-prod-1": {
+      "alg": "HS256",
+      "secret_b64": "cHJvZC1zZXNzaW9uLWhtYWMtc2VjcmV0LWtleS0yMDI2"
+    }
+  },
+  "policy": {
+    "allowed_algs": [
+      "HS256"
+    ],
+    "issuer": "auth.example.com",
+    "audiences": [
+      "orders-api"
+    ],
+    "leeway": 5,
+    "require_exp": true
+  },
+  "tokens": [
+    {
+      "id": "t1",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImstcHJvZC0xIn0.eyJpc3MiOiJhdXRoLmV4YW1wbGUuY29tIiwic3ViIjoidXNlci00MiIsImF1ZCI6Im9yZGVycy1hcGkiLCJpYXQiOjE3MDAwMDAwMDAsIm5iZiI6MTcwMDAwMDAwMCwiZXhwIjoxNzAwMDAzNzAwLCJqdGkiOiJzZXNzLTAwMSJ9.jSYAJAUX9zjeR-W9lbRWTCOwm4lI0RYdwhomB2fw2Fk",
+      "mode": "jwt"
+    },
+    {
+      "id": "t2",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImstcHJvZC0xIn0.eyJpc3MiOiJhdXRoLmV4YW1wbGUuY29tIiwic3ViIjoidXNlci05OSIsImF1ZCI6WyJiaWxsaW5nLWFwaSIsIm9yZGVycy1hcGkiXSwiaWF0IjoxNzAwMDAwMDUwLCJleHAiOjE3MDAwMDEwMDAsImp0aSI6InNlc3MtMDAyIn0.KD_uScwp_uEbw7-_X6B3DpyzoZCZaRmZchEP2Faf54c",
+      "mode": "jwt"
+    }
+  ]
+}
