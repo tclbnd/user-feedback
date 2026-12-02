@@ -1,0 +1,1666 @@
+{
+  "name": "unigram_multilingual",
+  "model": {
+    "options": {
+      "nfkc": true,
+      "add_dummy_prefix": true,
+      "remove_extra_whitespaces": true,
+      "byte_fallback": true,
+      "unk_surface": " ⁇ "
+    },
+    "pieces": [
+      {
+        "id": 0,
+        "piece": "<unk>",
+        "score": 0,
+        "type": "UNKNOWN"
+      },
+      {
+        "id": 1,
+        "piece": "<s>",
+        "score": 0,
+        "type": "CONTROL"
+      },
+      {
+        "id": 2,
+        "piece": "</s>",
+        "score": 0,
+        "type": "CONTROL"
+      },
+      {
+        "id": 3,
+        "piece": "[SYS PROMPT]",
+        "score": 0,
+        "type": "USER_DEFINED"
+      },
+      {
+        "id": 4,
+        "piece": "▁abc",
+        "score": -4.5,
+        "type": "NORMAL"
+      },
+      {
+        "id": 5,
+        "piece": "d",
+        "score": -4,
+        "type": "NORMAL"
+      },
+      {
+        "id": 6,
+        "piece": "▁ab",
+        "score": -1.25,
+        "type": "NORMAL"
+      },
+      {
+        "id": 7,
+        "piece": "cd",
+        "score": -1.5,
+        "type": "NORMAL"
+      },
+      {
+        "id": 8,
+        "piece": "▁",
+        "score": -2,
+        "type": "NORMAL"
+      },
+      {
+        "id": 9,
+        "piece": "▁a",
+        "score": -2.5,
+        "type": "NORMAL"
+      },
+      {
+        "id": 10,
+        "piece": "b",
+        "score": -2.5,
+        "type": "NORMAL"
+      },
+      {
+        "id": 11,
+        "piece": "c",
+        "score": -2.5,
+        "type": "NORMAL"
+      },
+      {
+        "id": 12,
+        "piece": "unused_tok",
+        "score": -0.1,
+        "type": "UNUSED"
+      },
+      {
+        "id": 100,
+        "piece": "<0x00>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 101,
+        "piece": "<0x01>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 102,
+        "piece": "<0x02>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 103,
+        "piece": "<0x03>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 104,
+        "piece": "<0x04>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 105,
+        "piece": "<0x05>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 106,
+        "piece": "<0x06>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 107,
+        "piece": "<0x07>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 108,
+        "piece": "<0x08>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 109,
+        "piece": "<0x09>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 110,
+        "piece": "<0x0A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 111,
+        "piece": "<0x0B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 112,
+        "piece": "<0x0C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 113,
+        "piece": "<0x0D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 114,
+        "piece": "<0x0E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 115,
+        "piece": "<0x0F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 116,
+        "piece": "<0x10>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 117,
+        "piece": "<0x11>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 118,
+        "piece": "<0x12>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 119,
+        "piece": "<0x13>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 120,
+        "piece": "<0x14>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 121,
+        "piece": "<0x15>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 122,
+        "piece": "<0x16>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 123,
+        "piece": "<0x17>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 124,
+        "piece": "<0x18>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 125,
+        "piece": "<0x19>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 126,
+        "piece": "<0x1A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 127,
+        "piece": "<0x1B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 128,
+        "piece": "<0x1C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 129,
+        "piece": "<0x1D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 130,
+        "piece": "<0x1E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 131,
+        "piece": "<0x1F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 132,
+        "piece": "<0x20>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 133,
+        "piece": "<0x21>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 134,
+        "piece": "<0x22>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 135,
+        "piece": "<0x23>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 136,
+        "piece": "<0x24>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 137,
+        "piece": "<0x25>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 138,
+        "piece": "<0x26>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 139,
+        "piece": "<0x27>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 140,
+        "piece": "<0x28>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 141,
+        "piece": "<0x29>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 142,
+        "piece": "<0x2A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 143,
+        "piece": "<0x2B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 144,
+        "piece": "<0x2C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 145,
+        "piece": "<0x2D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 146,
+        "piece": "<0x2E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 147,
+        "piece": "<0x2F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 148,
+        "piece": "<0x30>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 149,
+        "piece": "<0x31>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 150,
+        "piece": "<0x32>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 151,
+        "piece": "<0x33>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 152,
+        "piece": "<0x34>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 153,
+        "piece": "<0x35>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 154,
+        "piece": "<0x36>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 155,
+        "piece": "<0x37>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 156,
+        "piece": "<0x38>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 157,
+        "piece": "<0x39>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 158,
+        "piece": "<0x3A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 159,
+        "piece": "<0x3B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 160,
+        "piece": "<0x3C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 161,
+        "piece": "<0x3D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 162,
+        "piece": "<0x3E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 163,
+        "piece": "<0x3F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 164,
+        "piece": "<0x40>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 165,
+        "piece": "<0x41>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 166,
+        "piece": "<0x42>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 167,
+        "piece": "<0x43>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 168,
+        "piece": "<0x44>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 169,
+        "piece": "<0x45>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 170,
+        "piece": "<0x46>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 171,
+        "piece": "<0x47>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 172,
+        "piece": "<0x48>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 173,
+        "piece": "<0x49>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 174,
+        "piece": "<0x4A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 175,
+        "piece": "<0x4B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 176,
+        "piece": "<0x4C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 177,
+        "piece": "<0x4D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 178,
+        "piece": "<0x4E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 179,
+        "piece": "<0x4F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 180,
+        "piece": "<0x50>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 181,
+        "piece": "<0x51>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 182,
+        "piece": "<0x52>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 183,
+        "piece": "<0x53>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 184,
+        "piece": "<0x54>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 185,
+        "piece": "<0x55>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 186,
+        "piece": "<0x56>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 187,
+        "piece": "<0x57>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 188,
+        "piece": "<0x58>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 189,
+        "piece": "<0x59>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 190,
+        "piece": "<0x5A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 191,
+        "piece": "<0x5B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 192,
+        "piece": "<0x5C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 193,
+        "piece": "<0x5D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 194,
+        "piece": "<0x5E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 195,
+        "piece": "<0x5F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 196,
+        "piece": "<0x60>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 197,
+        "piece": "<0x61>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 198,
+        "piece": "<0x62>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 199,
+        "piece": "<0x63>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 200,
+        "piece": "<0x64>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 201,
+        "piece": "<0x65>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 202,
+        "piece": "<0x66>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 203,
+        "piece": "<0x67>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 204,
+        "piece": "<0x68>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 205,
+        "piece": "<0x69>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 206,
+        "piece": "<0x6A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 207,
+        "piece": "<0x6B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 208,
+        "piece": "<0x6C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 209,
+        "piece": "<0x6D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 210,
+        "piece": "<0x6E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 211,
+        "piece": "<0x6F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 212,
+        "piece": "<0x70>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 213,
+        "piece": "<0x71>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 214,
+        "piece": "<0x72>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 215,
+        "piece": "<0x73>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 216,
+        "piece": "<0x74>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 217,
+        "piece": "<0x75>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 218,
+        "piece": "<0x76>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 219,
+        "piece": "<0x77>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 220,
+        "piece": "<0x78>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 221,
+        "piece": "<0x79>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 222,
+        "piece": "<0x7A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 223,
+        "piece": "<0x7B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 224,
+        "piece": "<0x7C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 225,
+        "piece": "<0x7D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 226,
+        "piece": "<0x7E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 227,
+        "piece": "<0x7F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 228,
+        "piece": "<0x80>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 229,
+        "piece": "<0x81>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 230,
+        "piece": "<0x82>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 231,
+        "piece": "<0x83>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 232,
+        "piece": "<0x84>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 233,
+        "piece": "<0x85>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 234,
+        "piece": "<0x86>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 235,
+        "piece": "<0x87>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 236,
+        "piece": "<0x88>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 237,
+        "piece": "<0x89>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 238,
+        "piece": "<0x8A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 239,
+        "piece": "<0x8B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 240,
+        "piece": "<0x8C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 241,
+        "piece": "<0x8D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 242,
+        "piece": "<0x8E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 243,
+        "piece": "<0x8F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 244,
+        "piece": "<0x90>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 245,
+        "piece": "<0x91>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 246,
+        "piece": "<0x92>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 247,
+        "piece": "<0x93>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 248,
+        "piece": "<0x94>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 249,
+        "piece": "<0x95>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 250,
+        "piece": "<0x96>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 251,
+        "piece": "<0x97>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 252,
+        "piece": "<0x98>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 253,
+        "piece": "<0x99>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 254,
+        "piece": "<0x9A>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 255,
+        "piece": "<0x9B>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 256,
+        "piece": "<0x9C>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 257,
+        "piece": "<0x9D>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 258,
+        "piece": "<0x9E>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 259,
+        "piece": "<0x9F>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 260,
+        "piece": "<0xA0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 261,
+        "piece": "<0xA1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 262,
+        "piece": "<0xA2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 263,
+        "piece": "<0xA3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 264,
+        "piece": "<0xA4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 265,
+        "piece": "<0xA5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 266,
+        "piece": "<0xA6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 267,
+        "piece": "<0xA7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 268,
+        "piece": "<0xA8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 269,
+        "piece": "<0xA9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 270,
+        "piece": "<0xAA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 271,
+        "piece": "<0xAB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 272,
+        "piece": "<0xAC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 273,
+        "piece": "<0xAD>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 274,
+        "piece": "<0xAE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 275,
+        "piece": "<0xAF>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 276,
+        "piece": "<0xB0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 277,
+        "piece": "<0xB1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 278,
+        "piece": "<0xB2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 279,
+        "piece": "<0xB3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 280,
+        "piece": "<0xB4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 281,
+        "piece": "<0xB5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 282,
+        "piece": "<0xB6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 283,
+        "piece": "<0xB7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 284,
+        "piece": "<0xB8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 285,
+        "piece": "<0xB9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 286,
+        "piece": "<0xBA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 287,
+        "piece": "<0xBB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 288,
+        "piece": "<0xBC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 289,
+        "piece": "<0xBD>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 290,
+        "piece": "<0xBE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 291,
+        "piece": "<0xBF>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 292,
+        "piece": "<0xC0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 293,
+        "piece": "<0xC1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 294,
+        "piece": "<0xC2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 295,
+        "piece": "<0xC3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 296,
+        "piece": "<0xC4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 297,
+        "piece": "<0xC5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 298,
+        "piece": "<0xC6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 299,
+        "piece": "<0xC7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 300,
+        "piece": "<0xC8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 301,
+        "piece": "<0xC9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 302,
+        "piece": "<0xCA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 303,
+        "piece": "<0xCB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 304,
+        "piece": "<0xCC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 305,
+        "piece": "<0xCD>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 306,
+        "piece": "<0xCE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 307,
+        "piece": "<0xCF>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 308,
+        "piece": "<0xD0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 309,
+        "piece": "<0xD1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 310,
+        "piece": "<0xD2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 311,
+        "piece": "<0xD3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 312,
+        "piece": "<0xD4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 313,
+        "piece": "<0xD5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 314,
+        "piece": "<0xD6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 315,
+        "piece": "<0xD7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 316,
+        "piece": "<0xD8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 317,
+        "piece": "<0xD9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 318,
+        "piece": "<0xDA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 319,
+        "piece": "<0xDB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 320,
+        "piece": "<0xDC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 321,
+        "piece": "<0xDD>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 322,
+        "piece": "<0xDE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 323,
+        "piece": "<0xDF>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 324,
+        "piece": "<0xE0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 325,
+        "piece": "<0xE1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 326,
+        "piece": "<0xE2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 327,
+        "piece": "<0xE3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 328,
+        "piece": "<0xE4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 329,
+        "piece": "<0xE5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 330,
+        "piece": "<0xE6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 331,
+        "piece": "<0xE7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 332,
+        "piece": "<0xE8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 333,
+        "piece": "<0xE9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 334,
+        "piece": "<0xEA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 335,
+        "piece": "<0xEB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 336,
+        "piece": "<0xEC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 337,
+        "piece": "<0xED>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 338,
+        "piece": "<0xEE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 339,
+        "piece": "<0xEF>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 340,
+        "piece": "<0xF0>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 341,
+        "piece": "<0xF1>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 342,
+        "piece": "<0xF2>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 343,
+        "piece": "<0xF3>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 344,
+        "piece": "<0xF4>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 345,
+        "piece": "<0xF5>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 346,
+        "piece": "<0xF6>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 347,
+        "piece": "<0xF7>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 348,
+        "piece": "<0xF8>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 349,
+        "piece": "<0xF9>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 350,
+        "piece": "<0xFA>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 351,
+        "piece": "<0xFB>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 352,
+        "piece": "<0xFC>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 353,
+        "piece": "<0xFD>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 354,
+        "piece": "<0xFE>",
+        "score": 0,
+        "type": "BYTE"
+      },
+      {
+        "id": 355,
+        "piece": "<0xFF>",
+        "score": 0,
+        "type": "BYTE"
+      }
+    ]
+  },
+  "operations": [
+    {
+      "op": "normalize",
+      "text": "  ａｂｃｄ　　[SYS PROMPT]  中🚀  "
+    },
+    {
+      "op": "encode",
+      "text": "  ａｂｃｄ　　[SYS PROMPT]  中🚀  ",
+      "add_bos": true,
+      "add_eos": true
+    },
+    {
+      "op": "decode",
+      "ids": [
+        1,
+        6,
+        7,
+        8,
+        3,
+        8,
+        328,
+        284,
+        273,
+        340,
+        259,
+        254,
+        228,
+        2
+      ]
+    },
+    {
+      "op": "decode",
+      "ids": [
+        328,
+        284
+      ]
+    }
+  ]
+}

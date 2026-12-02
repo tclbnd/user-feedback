@@ -1,0 +1,7 @@
+{
+  "name": "spmunigram",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js SentencePiece Unigram LM tokenizer."
+}
