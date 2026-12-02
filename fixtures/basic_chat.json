@@ -1,0 +1,14 @@
+{
+  "name": "basic_chat",
+  "mode": "llm_stream",
+  "chunks": [
+    "data: {\"id\": \"chatcmpl-01\", \"model\": \"gpt-4o-mini\", \"choices\": [{\"index\": 0, \"delta\": {\"role\": \"assistant\", \"content\": \"Checking weather.\"}}]}\n\n",
+    "data: {\"id\": \"chatcmpl-01\", \"model\": \"gpt-4o-mini\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"id\": \"call_weather_1\", \"type\": \"function\", \"function\": {\"name\": \"get_weather\", \"arguments\": \"{\\\"city\\\":\"}}]}}]}\n\n",
+    "data: {\"id\": \"chatcmpl-01\", \"model\": \"gpt-4o-mini\", \"choices\": [{\"index\": 0, \"delta\": {\"tool_calls\": [{\"index\": 0, \"function\": {\"arguments\": \"\\\"Tokyo\\\"}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 120, \"completion_tokens\": 44, \"total_tokens\": 164}}\n\n",
+    "data: [DONE]\n\n"
+  ],
+  "pricing": {
+    "input_per_m": 250000,
+    "output_per_m": 1000000
+  }
+}
