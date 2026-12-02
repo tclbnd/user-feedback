@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency sandboxed Node.js Jinja2 Chat Template engine."
+  "description": "Zero-dependency sandboxed Node.js Jinja2 Chat Template engine.",
+  "scripts": {
+    "test": "node --test tests/"
+  }
 }
