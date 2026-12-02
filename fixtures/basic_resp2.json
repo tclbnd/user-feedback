@@ -1,0 +1,4 @@
+{
+  "name": "basic_resp2",
+  "raw": "+OK\r\n-ERR unknown command\r\n:42\r\n$5\r\nhello\r\n$-1\r\n*2\r\n$3\r\nGET\r\n$3\r\nkey\r\n"
+}

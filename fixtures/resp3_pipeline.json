@@ -1,0 +1,4 @@
+{
+  "name": "resp3_pipeline",
+  "raw": "SET greeting \"hello\\nworld\" 'raw\\''\r\n>3\r\n+message\r\n$6\r\nevents\r\n$4\r\nping\r\n|1\r\n+key-popularity\r\n%1\r\n$1\r\na\r\n,0.25\r\n*2\r\n#t\r\n|1\r\n+ttl\r\n:3600\r\n(99999999999999999999999999\r\n$?\r\n;5\r\nHello\r\n;6\r\n RESP3\r\n;0\r\n%?\r\n+fmt\r\n=11\r\nmkd:# Title\r\n+tags\r\n~?\r\n+a\r\n_\r\n.\r\n.\r\n!16\r\nSYNTAX bad\ninput\r\n"
+}
