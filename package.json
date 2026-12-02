@@ -1,0 +1,7 @@
+{
+  "name": "mcprouter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js MCP 2025-03-26 lifecycle router and JSON-RPC 2.0 session auditor."
+}

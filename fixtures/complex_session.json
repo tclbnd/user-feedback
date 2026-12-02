@@ -1,0 +1,80 @@
+{
+  "session_id": "sess-complex-audit",
+  "server": {
+    "name": "audit-gateway",
+    "version": "2.0.0",
+    "supported_versions": ["2025-03-26", "2024-11-05"],
+    "capabilities": {
+      "tools": { "listChanged": true }
+    },
+    "tools": [
+      {
+        "name": "run_query",
+        "description": "Async analytics query",
+        "inputSchema": { "type": "object" },
+        "mode": "pending"
+      },
+      {
+        "name": "charge_card",
+        "description": "Charge customer payment method",
+        "inputSchema": { "type": "object" },
+        "mode": "tool_error",
+        "output": "insufficient funds"
+      }
+    ],
+    "resources": [
+      { "uri": "file:///etc/policy.json", "name": "policy", "mimeType": "application/json", "text": "{}" }
+    ]
+  },
+  "events": [
+    { "type": "client_message", "payload": { "jsonrpc": "2.0", "id": 1, "method": "ping" } },
+    { "type": "client_message", "payload": { "jsonrpc": "2.0", "id": "1", "method": "tools/list" } },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-03-26",
+          "capabilities": {},
+          "clientInfo": { "name": "client-a", "version": "1.0" }
+        }
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": { "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 2, "reason": "abort init" } }
+    },
+    { "type": "client_message", "payload": { "jsonrpc": "2.0", "method": "notifications/initialized" } },
+    { "type": "client_message", "payload": [] },
+    {
+      "type": "client_message",
+      "payload": [
+        { "jsonrpc": "2.0", "method": "notifications/progress", "params": { "progress": 1 } },
+        { "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1, "reason": "late cancel" } }
+      ]
+    },
+    { "type": "client_message", "payload": { "jsonrpc": "2.0", "id": null, "method": "ping" } },
+    {
+      "type": "client_message",
+      "payload": [
+        { "jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": { "name": "run_query", "arguments": {} } },
+        { "jsonrpc": "2.0", "id": "10", "method": "tools/call", "params": { "name": "charge_card", "arguments": {} } },
+        { "jsonrpc": "2.0", "id": 11, "method": "resources/read", "params": { "uri": "file:///etc/policy.json" } }
+      ]
+    },
+    {
+      "type": "client_message",
+      "payload": { "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 10, "reason": "timeout" } }
+    },
+    {
+      "type": "backend_response",
+      "response": { "jsonrpc": "2.0", "id": 10, "result": { "content": [{ "type": "text", "text": "stale rows" }], "isError": false } }
+    },
+    {
+      "type": "backend_response",
+      "response": { "jsonrpc": "2.0", "id": 99, "result": {}, "error": { "code": -32603, "message": "conflict" } }
+    }
+  ]
+}
