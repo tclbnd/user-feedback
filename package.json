@@ -1,0 +1,7 @@
+{
+  "name": "chattpl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency sandboxed Node.js Jinja2 Chat Template engine."
+}
