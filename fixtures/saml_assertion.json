@@ -1,0 +1,7 @@
+{
+  "name": "saml_assertion",
+  "target_id": "_assert_a16",
+  "inclusive_prefixes": ["xsd"],
+  "with_comments": false,
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<!DOCTYPE samlp:Response SYSTEM \"saml.dtd\">\r\n<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:saml=\"urn:oasis:names:tc:SAML:2.0:assertion\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xml:lang=\"en\" xml:space=\"preserve\">\r\n  <saml:Assertion ID=\"_assert_a16\" Version=\"2.0\" xmlns:unused=\"http://unused.example/ns\" xmlns=\"urn:example:def\">\r\n    <!-- strip me -->\r\n    <saml:AttributeValue xsi:type='xsd:string' z='1' a:k='2' xmlns:a='http://b.example/ns' xmlns:b='http://a.example/ns' b:k='3'>line1&#xD;\r\n<![CDATA[a<b&c>d]]></saml:AttributeValue>\r\n    <Empty xmlns=\"\"/>\r\n  </saml:Assertion>\r\n</samlp:Response>"
+}

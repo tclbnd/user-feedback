@@ -1,0 +1,4 @@
+{
+  "name": "basic_doc",
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<doc b='2' a=\"1\"><item/></doc>"
+}

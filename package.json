@@ -1,0 +1,7 @@
+{
+  "name": "c14nsaml",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js W3C Exclusive XML Canonicalization 1.0 (RFC 3741) engine for SAML 2.0 assertions."
+}
