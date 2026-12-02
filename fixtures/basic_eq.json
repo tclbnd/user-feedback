@@ -1,0 +1,20 @@
+{
+  "name": "basic_eq",
+  "filter": "(cn=Alice Lin)",
+  "entries": [
+    {
+      "dn": "cn=Alice Lin,ou=Eng,dc=corp",
+      "attrs": {
+        "cn": ["Alice Lin"],
+        "department": ["Eng"]
+      }
+    },
+    {
+      "dn": "cn=Bob Wu,ou=Ops,dc=corp",
+      "attrs": {
+        "cn": ["Bob Wu"],
+        "department": ["Ops"]
+      }
+    }
+  ]
+}
