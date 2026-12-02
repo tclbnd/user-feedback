@@ -1,0 +1,21 @@
+{
+  "name": "empty_target",
+  "resource": {
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    "id": "u-404",
+    "userName": "dmoore",
+    "emails": [{ "value": "d@corp.example", "type": "work", "primary": true }]
+  },
+  "schema": {
+    "userName": { "mutability": "readWrite", "required": true },
+    "emails": { "multiValued": true }
+  },
+  "patch": {
+    "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    "Operations": [
+      { "op": "replace", "path": "displayName", "value": "Dana Moore" },
+      { "op": "remove", "path": "emails[type eq \"mobile\"]" }
+    ]
+  },
+  "filters": []
+}

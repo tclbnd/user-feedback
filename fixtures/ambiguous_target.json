@@ -1,0 +1,23 @@
+{
+  "name": "ambiguous_target",
+  "resource": {
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    "id": "u-505",
+    "userName": "eross",
+    "emails": [
+      { "value": "e1@corp.example", "type": "work", "primary": true },
+      { "value": "e2@corp.example", "type": "work", "primary": false }
+    ]
+  },
+  "schema": {
+    "userName": { "mutability": "readWrite", "required": true },
+    "emails": { "multiValued": true }
+  },
+  "patch": {
+    "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    "Operations": [
+      { "op": "replace", "path": "emails[type eq \"work\"]", "value": { "type": "work", "value": "merged@corp.example" } }
+    ]
+  },
+  "filters": []
+}

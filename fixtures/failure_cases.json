@@ -1,0 +1,26 @@
+{
+  "name": "failure_cases",
+  "resource": {
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    "id": "u-303",
+    "userName": "clee",
+    "nickName": "C",
+    "emails": [
+      { "value": "c@corp.example", "type": "work", "primary": true },
+      { "value": "c@home.example", "type": "home", "primary": false }
+    ]
+  },
+  "schema": {
+    "userName": { "mutability": "readWrite", "required": true },
+    "nickName": { "mutability": "readOnly" },
+    "emails": { "multiValued": true }
+  },
+  "patch": {
+    "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    "Operations": [
+      { "op": "replace", "path": "displayName", "value": "Cathy Lee" },
+      { "op": "replace", "path": "id", "value": "hijacked" }
+    ]
+  },
+  "filters": ["userName pr"]
+}
