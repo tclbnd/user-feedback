@@ -33,5 +33,5 @@ Valid report:
 }
 ```
 
-- `fenced_code` adds `"language"`; `table` adds `"table": {"headers", "alignments", "rows"}` (also in chunk `"tables"`).
+- `fenced_code` adds `"language"`; `indented_code` marks a 4-space indented block; `table` adds `"table": {"headers", "alignments", "rows"}` (also in chunk `"tables"`). All offsets are byte spans into the unmodified input, so a block/chunk larger than `max_bytes` (a single block is never split) still round-trips via `raw_bytes[byte_start:byte_end].decode("utf-8") == text` under any line ending.
 - Invalid report: `{"file": "...", "valid": false, "error": "<message>"}`.
