@@ -5,7 +5,24 @@ Zero-dependency Python 3.9 RFC 6570 URI Template (Level 1–4) parser, validator
 ## Layout
 
 - `uritempl/__init__.py`, `uritempl/engine.py`: Exports `UriTemplate`, `TemplateError`, `expand`, `evaluate_case`.
+  Internally: a scanner that splits literals from expressions (`_parse_template`), an
+  expression/varspec parser with strict validation (`_parse_expression`, `_parse_varspec`),
+  a per-expression level classifier (`_expression_level`), and the operator-driven
+  expansion core (`_expand_scalar` / `_expand_list` / `_expand_map`).
 - `uri_expand.py`: CLI entry point; `fixtures/`: JSON cases; `tests/test_uritempl.py`: `unittest` suite.
+
+## Tests
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+The suite covers every expansion example in RFC 6570 §3.2 (all eight operators,
+lists/maps with and without explode, prefix truncation including Unicode code points),
+encoding edge cases (mixed-case-free uppercase UTF-8 output, stray `%`, preserved
+`%HH` and reserved characters), undefined-vs-empty semantics, level classification,
+and rejection of malformed templates (nested braces, reserved operators, bad
+var-names, bad prefix lengths, prefix+explode combos) plus CLI exit codes `0`/`1`/`2`.
 
 ## CLI & Input JSON
 
