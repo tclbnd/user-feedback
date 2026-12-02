@@ -1,0 +1,13 @@
+{
+  "name": "mtls_strict",
+  "cert_der_b64": "MIIBEjCB+aADAgECAgUAgPHi0zANBgkqhkiG9w0BAQsFADAXMRUwEwYDVQQDDAxFZGdlIG1UTFMgQ0EwIBcNMjYwMTAxMDAwMDAwWhgPMjA1MDA2MDEwMDAwMDBaMBoxGDAWBgNVBAMMDyouZWRnZS5pbnRlcm5hbDAUMA0GCSqGSIb3DQEBAQUAAwMAMACjbzBtMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgWgMCwGA1UdEQQlMCOCDyouZWRnZS5pbnRlcm5hbIcQIAENuAAAAAAAAAAAAAAAATAfBggqhkiG9w1jAQEB/wQQBA5jb3JwLXBvbGljeS12MjANBgkqhkiG9w0BAQsFAAMFAKq7zN0=",
+  "now": "2026-06-01T00:00:00Z",
+  "policy": {
+    "hostname": "a.b.edge.internal",
+    "require_key_usage": [
+      "digitalSignature",
+      "keyEncipherment"
+    ],
+    "allow_ca": false
+  }
+}

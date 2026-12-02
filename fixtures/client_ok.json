@@ -1,0 +1,9 @@
+{
+  "name": "client_ok",
+  "cert_der_b64": "MIH3MIHeoAMCAQICAxorPDANBgkqhkiG9w0BAQsFADAvMRkwFwYDVQQDDBBJbnRlcm5hbCBSb290IENBMRIwEAYDVQQKDAlBY21lIENvcnAwHhcNMjYwMTAxMDAwMDAwWhcNMjcwMTAxMDAwMDAwWjAyMRwwGgYDVQQDDBNvcmRlcnMuc3ZjLmludGVybmFsMRIwEAYDVQQKDAlBY21lIENvcnAwFDANBgkqhkiG9w0BAQEFAAMDADAAoygwJjAkBgNVHREEHTAbghNvcmRlcnMuc3ZjLmludGVybmFshwQKFB4oMA0GCSqGSIb3DQEBCwUAAwUAqrvM3Q==",
+  "now": "2026-06-01T00:00:00Z",
+  "policy": {
+    "hostname": "orders.svc.internal",
+    "ip": "10.20.30.40"
+  }
+}

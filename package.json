@@ -1,0 +1,7 @@
+{
+  "name": "x509guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js ASN.1 DER and X.509 v3 mTLS certificate inspector and policy gate."
+}
