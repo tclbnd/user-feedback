@@ -1,0 +1,7 @@
+{
+  "name": "amqpframer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js AMQP 0-9-1 frame parser and compliance auditor."
+}
