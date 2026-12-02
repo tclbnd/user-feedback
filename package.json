@@ -1,0 +1,7 @@
+{
+  "name": "dpopgate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js RFC 9449 DPoP and RFC 7638 JWK Thumbprint resource gateway verifier."
+}

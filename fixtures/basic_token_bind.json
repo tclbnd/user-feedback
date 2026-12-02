@@ -1,0 +1,40 @@
+{
+  "name": "basic_token_bind",
+  "policy": {
+    "allowed_algs": [
+      "ES256",
+      "RS256"
+    ],
+    "max_age": 300,
+    "clock_skew": 60
+  },
+  "tokens": {
+    "at_basic_ec_001.demo.token": {
+      "active": true,
+      "sub": "acct-1001",
+      "cnf": {
+        "jkt": "ISOSjsLSA4O8u0-D15GCgj9SFMaZGYPfiTTmSJRF2M4"
+      },
+      "nbf": 1700000000,
+      "exp": 1700003600
+    }
+  },
+  "requests": [
+    {
+      "id": "r1",
+      "now": 1700000100,
+      "method": "GET",
+      "url": "https://api.example.com/v1/orders",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_basic_ec_001.demo.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsInkiOiI3LUxWdUFuNGtvZTdHcFJycURjeEJUeV85VjVzelUwSGJoT0NhdlpuQnNjIn19.eyJqdGkiOiJqdGktYmFzaWMtMDAxIiwiaHRtIjoiR0VUIiwiaHR1IjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20vdjEvb3JkZXJzIiwiaWF0IjoxNzAwMDAwMDk1LCJhdGgiOiI4WTRJWHBSOEE4T21sYk9QTXBNN1h1TU5zaEZNT2VyQXA2a3UyclUydlZrIn0.XL_JmvdgORlw_7rYrdLDO4CjmX0feL0VgSIcZiIJkKp6DlDoof39ghpWqdZdDWLKdQxIiMK3CQ3jWK2rws4TAg"
+        ]
+      ]
+    }
+  ]
+}

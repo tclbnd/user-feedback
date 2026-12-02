@@ -1,0 +1,139 @@
+{
+  "name": "gateway_replay_flow",
+  "policy": {
+    "allowed_algs": [
+      "ES256",
+      "RS256"
+    ],
+    "max_age": 300,
+    "clock_skew": 60,
+    "jti_ttl": 300,
+    "require_nonce": true,
+    "nonces": [
+      "srv-nonce-v1"
+    ]
+  },
+  "tokens": {
+    "at_gw_ec_7788.prod.token": {
+      "active": true,
+      "sub": "svc-ec",
+      "cnf": {
+        "jkt": "ISOSjsLSA4O8u0-D15GCgj9SFMaZGYPfiTTmSJRF2M4"
+      },
+      "nbf": 1700000000,
+      "exp": 1700003600
+    },
+    "at_gw_rsa_9900.prod.token": {
+      "active": true,
+      "sub": "svc-rsa",
+      "cnf": {
+        "jkt": "fD5ZKY_3zN6gehW0jaBVaJF120Kout01nzJC_MJvSB0"
+      },
+      "nbf": 1700000000,
+      "exp": 1700003600
+    }
+  },
+  "requests": [
+    {
+      "id": "r1_norm_ok",
+      "now": 1700000105,
+      "method": "GET",
+      "url": "HTTPS://API.Example.COM:443/v2/ledger?limit=20#summary",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_ec_7788.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7Imt0eSI6IkVDIiwieSI6IjctTFZ1QW40a29lN0dwUnJxRGN4QlR5XzlWNXN6VTBIYmhPQ2F2Wm5Cc2MiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsImNydiI6IlAtMjU2Iiwia2lkIjoiY2xpLWVjLTEiLCJ1c2UiOiJzaWcifX0.eyJqdGkiOiJqdGktZ3ctMDEiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMDAsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MSJ9.1m0ptOpsjpWgepBHvd4EFD1gbgHJWrK8XK2ipNXr1bFs9F6aUNlCMtSqQo-0Z6dO1JZMIA37FD92S01c87HHrQ"
+        ]
+      ]
+    },
+    {
+      "id": "r2_rs256_ok",
+      "now": 1700000110,
+      "method": "POST",
+      "url": "https://API.Example.COM:8443/v2/transfers?dry_run=1",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_rsa_9900.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IlJTMjU2IiwiandrIjp7Imt0eSI6IlJTQSIsIm4iOiJzYjVFMzNlVHR0SVBocFJINVY1WHhYcElmbDE0b3M5Y3MwTmhDb1FhekZZNnV6TGZYNGhYb1V1dm9HOGIxUWFuYW5UN3RoTG5RYWJ5ZV9jakRwZ0IxQld6Q2k3OG44ZzZ6LWZ6Mlp0NUFtRzl4QS1CRUktcm5ya09keHpoalRxbXotcE1Cb2p0MHB2NXpFcmhsb0E4VDVLVHlSYmU3TXlGLWpCSG1CZWlkVXo4bHVkVWh4Vzc5eVJ5ZTl1RWQ3YjdhNnFldXBLM1pOcjJxUzVLVzhLT1c1dUQ2RXhzRTk3Y0lKSkZyRmp1SnlWS2JydU1FQlRxNWZiSWxqc3lBOGRTRkUyd3ZSUWpic215Wk9SZWJGcGdvZmlaZkE4S204TVJJSmlPSE1lbUExeHdHMVhVMWpXWWpoYllCUkYtVFYwTjB0WXpxLW5ha0tZMUFBdHFuZVhnMHciLCJlIjoiQVFBQiIsImtpZCI6ImNsaS1yc2EtMSIsImFsZyI6IlJTMjU2In19.eyJqdGkiOiJqdGktZ3ctMDIiLCJodG0iOiJQT1NUIiwiaHR1IjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb206ODQ0My92Mi90cmFuc2ZlcnMiLCJpYXQiOjE3MDAwMDAxMDUsImF0aCI6InowVHhYX2NxNkh0TWFDXzV5ZjRtZ0lFMnR2c05ZSnlXUHNrQ04tOWVNUnMiLCJub25jZSI6InNydi1ub25jZS12MSJ9.Xd7KhQlyqOtsVfRyjez_YAQ0BVaxrjetEKEPUf524_7KzPSrBXBWit2fOXeL_V3WY1aBH9akgNMqVIh_H0c76tdW7yciqGqJZDKGKzonB-ec_xrGugi98Loj5VtJtFHvS6K7sD_-avT43hCIiMpK2j_MEkaLz3GiauGRlXxaf09vbtYD0soRAYleYmC0_jT_5Lu8OB5z3W0WbzwEeuYH1uXGZMiOE9VJmdQT0cZCpYvqErRQxfQvQEvaHasTm6MecLXF39UnMuRTDBwGVgXqIU6oVKVJAcsXe3HMtbSVM-NvfFAfWBRM6UH_yQpHYhMvk9V4fIHx0GEBymUZyeNYXg"
+        ]
+      ]
+    },
+    {
+      "id": "r3_jti_replay",
+      "now": 1700000115,
+      "method": "GET",
+      "url": "https://api.example.com/v2/ledger",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_ec_7788.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7Imt0eSI6IkVDIiwieSI6IjctTFZ1QW40a29lN0dwUnJxRGN4QlR5XzlWNXN6VTBIYmhPQ2F2Wm5Cc2MiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsImNydiI6IlAtMjU2Iiwia2lkIjoiY2xpLWVjLTEiLCJ1c2UiOiJzaWcifX0.eyJqdGkiOiJqdGktZ3ctMDEiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMDAsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MSJ9.1m0ptOpsjpWgepBHvd4EFD1gbgHJWrK8XK2ipNXr1bFs9F6aUNlCMtSqQo-0Z6dO1JZMIA37FD92S01c87HHrQ"
+        ]
+      ]
+    },
+    {
+      "id": "r4_stale_nonce",
+      "now": 1700000125,
+      "rotate_nonce": "srv-nonce-v2",
+      "method": "GET",
+      "url": "https://api.example.com/v2/ledger",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_ec_7788.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7Imt0eSI6IkVDIiwieSI6IjctTFZ1QW40a29lN0dwUnJxRGN4QlR5XzlWNXN6VTBIYmhPQ2F2Wm5Cc2MiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsImNydiI6IlAtMjU2Iiwia2lkIjoiY2xpLWVjLTEiLCJ1c2UiOiJzaWcifX0.eyJqdGkiOiJqdGktZ3ctMDQiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMjAsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MSJ9.YEeYcUNCrhFQ1wqcNuzQyw-FH8hTQPiGztLES_cJM5W-gllB-DUuITQXxgiAcDnSthXeUEJGDSapQYMmM15reQ"
+        ]
+      ]
+    },
+    {
+      "id": "r5_dup_header",
+      "now": 1700000130,
+      "method": "GET",
+      "url": "https://api.example.com/v2/ledger",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_ec_7788.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsInkiOiI3LUxWdUFuNGtvZTdHcFJycURjeEJUeV85VjVzelUwSGJoT0NhdlpuQnNjIn19.eyJqdGkiOiJqdGktZ3ctMDUiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMjUsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MiJ9.nlKN_jqpzE8INT3ReGPgTB1nAcpyzDJ7zn2obeVFJBIlOMifhU_vmc2Eo52DVrbdUsufzqt6H2L-mQ3jesRorQ"
+        ],
+        [
+          "dpop",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsInkiOiI3LUxWdUFuNGtvZTdHcFJycURjeEJUeV85VjVzelUwSGJoT0NhdlpuQnNjIn19.eyJqdGkiOiJqdGktZ3ctMDUiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMjUsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MiJ9.nlKN_jqpzE8INT3ReGPgTB1nAcpyzDJ7zn2obeVFJBIlOMifhU_vmc2Eo52DVrbdUsufzqt6H2L-mQ3jesRorQ"
+        ]
+      ]
+    },
+    {
+      "id": "r6_priv_leak",
+      "now": 1700000135,
+      "method": "GET",
+      "url": "https://api.example.com/v2/ledger",
+      "headers": [
+        [
+          "Authorization",
+          "DPoP at_gw_ec_7788.prod.token"
+        ],
+        [
+          "DPoP",
+          "eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2IiwiandrIjp7ImNydiI6IlAtMjU2Iiwia3R5IjoiRUMiLCJ4IjoiQ1Nyd1pfWHl6ZUtGTXd3N1FXX0dVak9TVGc3YUk5a0hVakRQNXlHaEREcyIsInkiOiI3LUxWdUFuNGtvZTdHcFJycURjeEJUeV85VjVzelUwSGJoT0NhdlpuQnNjIiwiZCI6ImRyQVFvQzZTMkxEcnBzZUVOYVpvcVFsM3lNUnhrdEpRTDd1SXlrVjRmVGMifX0.eyJqdGkiOiJqdGktZ3ctMDYiLCJodG0iOiJHRVQiLCJodHUiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbS92Mi9sZWRnZXIiLCJpYXQiOjE3MDAwMDAxMzAsImF0aCI6Ik5yV0FKRWcwSFBJZmUwSFNCZGl6bG12S2x4VUNLSUNDRGdtTkxMd0tPZDAiLCJub25jZSI6InNydi1ub25jZS12MiJ9.ceg1UocVeqNBDq1csHdzdRnU0Lh_MiZJuzueh8zSkjLhpmZYGVF5Gg-JRc1gy6BzTiiZ7bP9VPvkgJEoH0alBA"
+        ]
+      ]
+    }
+  ]
+}
