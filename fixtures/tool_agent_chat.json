@@ -1,0 +1,31 @@
+{
+  "name": "tool_agent_chat",
+  "options": {
+    "trim_blocks": true,
+    "lstrip_blocks": true
+  },
+  "template": "{% set ns = namespace(sys=\"\", count=0) %}\n{% for m in messages %}\n  {% if m.role == \"system\" %}\n    {% set ns.sys = m.content | trim %}\n  {% endif %}\n{% endfor %}\n{% if ns.sys %}<|sys|>SYSTEM: {{ ns.sys }}\n{% endif %}\n{% if tools %}<|tools|>{{ tools | tojson(sort_keys=true) }}\n{% endif %}\n{% if empty_list %}<|never|>\n{% endif %}\n{% set role = \"outer\" %}\n{% for m in messages %}\n  {% if m.role != \"system\" %}\n    {% set role = m.role | upper %}\n<|{{ ns.count }}:{{ role }}|>{{- m.content | trim | lower if m.role == \"user\" else m.content[-7:] }}\n    {% set ns.count = ns.count + 1 %}\n  {% endif %}\n{% endfor %}\n{% if add_generation_prompt and role == \"outer\" %}<|gen|>{% endif %}",
+  "context": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "  Be concise.  "
+      },
+      {
+        "role": "user",
+        "content": "  HELLO WORLD  "
+      },
+      {
+        "role": "assistant",
+        "content": "prefix-last-ok"
+      }
+    ],
+    "tools": [
+      {
+        "name": "search"
+      }
+    ],
+    "empty_list": [],
+    "add_generation_prompt": true
+  }
+}
