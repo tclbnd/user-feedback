@@ -5,7 +5,7 @@ Zero-dependency Node.js (ESM) Model Context Protocol (MCP 2025-03-26) lifecycle 
 ## Layout
 
 - `src/router.mjs`: Exports `auditMcpSession(session)` and `McpRouterError`.
-- `bin/mcp-audit.mjs`: CLI; `fixtures/`: JSON sessions; `tests/test_router.mjs`: `node:test` suite.
+- `bin/mcp-audit.mjs`: CLI; `fixtures/`: JSON sessions (`basic_tool_call.json`, `complex_session.json`, `batch_races.json`); `tests/test_router.mjs`: `node:test` suite.
 
 ## CLI
 
@@ -23,7 +23,14 @@ Each session JSON defines `session_id`, `server` (`name`, `version`, `supported_
 - Tool `mode`: `"ok"`, `"tool_error"`, or `"pending"`.
 
 `auditMcpSession(session)` enforces MCP 2025-03-26 (Lifecycle, Capability Negotiation, Tools/Resources/Prompts, Cancellation) and JSON-RPC 2.0 (Requests, Notifications, Batch, Responses):
-- Premature requests before ready return JSON-RPC `-32002`; undeclared capabilities return `-32601`.
+
+- **Lifecycle**: sessions start `uninitialized`; only `initialize` is routable then. Any request outside it returns `-32002`. `notifications/initialized` moves `initializing` to `ready` (never while `hold_initialize` is set); one sent before `initialize` is flagged `premature_initialized`. A second `initialize` is `-32600`. `protocolVersion` negotiates to the first `supported_versions` entry unless the client's version is supported.
+- **Capability negotiation**: `tools*`, `resources*`, `prompts*`, `logging/setLevel`, `completion/complete` require the matching key in the server's `capabilities`; an undeclared feature returns `-32601`.
+- **Notifications**: an id-less, valid request object is silent (`notifications/progress`, `notifications/initialized`, etc.). `id: null` is **not** a notification — it is an invalid request.
+- **Batch (JSON-RPC 2.0)**: an array payload is processed per-member. Request members are answered in order and coalesced into one array response per event; a notification-only batch is silent; an empty batch yields one `-32600` response.
+- **Cancellation race**: cancelling an in-flight (`mode: "pending"`) request records it; any later backend response for that id is dropped into `dropped_responses`. Cancelling `initialize` is `rejected_initialize` + `cancel_initialize`.
+- **Typed ids**: string and numeric ids are distinct namespaces (`"5"` never matches `5`). Fractional and null ids are invalid requests; a malformed `raw` payload yields `-32700`.
+- **Response validation**: backend responses must be `jsonrpc: "2.0"` with a valid id and exactly one of `result`/`error` (numeric `error.code`, string `error.message`); violations are `malformed_response`. Well-formed replies matching no in-flight request are `unmatched_response`.
 - Valid report:
 
 ```json
@@ -43,6 +50,8 @@ Each session JSON defines `session_id`, `server` (`name`, `version`, `supported_
   "protocol_violations": []
 }
 ```
+
+`outputs[].emitted` is a single response object for a lone message, or an array for a batch. A client event may produce no output at all (notifications, pending calls awaiting a backend reply).
 
 - `final_phase`: `"uninitialized"`, `"initializing"`, or `"ready"`.
 - `cancellations`: `[{ event_index, request_id, status }]` (`cancelled`, `ignored_completed`, `ignored_unknown`, `ignored_already_cancelled`, `ignored_invalid`, `rejected_initialize`).

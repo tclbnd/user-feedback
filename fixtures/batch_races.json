@@ -1,0 +1,207 @@
+{
+  "session_id": "sess-batch-races",
+  "server": {
+    "name": "batch-gw",
+    "version": "1.0.0",
+    "supported_versions": [
+      "2025-03-26"
+    ],
+    "capabilities": {
+      "tools": {},
+      "resources": {},
+      "prompts": {}
+    },
+    "tools": [
+      {
+        "name": "async_job",
+        "mode": "pending"
+      },
+      {
+        "name": "echo",
+        "mode": "ok",
+        "output": "echoed"
+      }
+    ],
+    "resources": [
+      {
+        "uri": "mem://doc",
+        "mimeType": "text/plain",
+        "text": "v1"
+      }
+    ],
+    "prompts": [
+      {
+        "name": "triage",
+        "description": "triage steps",
+        "text": "collect logs"
+      }
+    ]
+  },
+  "events": [
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "id": "init-1",
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-03-26",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "c",
+            "version": "1"
+          }
+        }
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": [
+        {
+          "jsonrpc": "2.0",
+          "method": "notifications/progress",
+          "params": {
+            "progressToken": "p1",
+            "progress": 1
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "notifications/progress",
+          "params": {
+            "progressToken": "p1",
+            "progress": 2
+          }
+        }
+      ]
+    },
+    {
+      "type": "client_message",
+      "payload": [
+        {
+          "jsonrpc": "2.0",
+          "id": 20,
+          "method": "tools/call",
+          "params": {
+            "name": "async_job"
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": "20",
+          "method": "tools/call",
+          "params": {
+            "name": "async_job"
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 21,
+          "method": "resources/read",
+          "params": {
+            "uri": "mem://doc"
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": 22,
+          "method": "prompts/get",
+          "params": {
+            "name": "triage"
+          }
+        }
+      ]
+    },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 20,
+          "reason": "user aborted"
+        }
+      }
+    },
+    {
+      "type": "backend_response",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 20,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "late"
+            }
+          ],
+          "isError": false
+        }
+      }
+    },
+    {
+      "type": "backend_response",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "20",
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "still valid"
+            }
+          ],
+          "isError": false
+        }
+      }
+    },
+    {
+      "type": "backend_response",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 20,
+        "result": {
+          "content": [],
+          "isError": false
+        }
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 20
+        }
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 12345
+        }
+      }
+    },
+    {
+      "type": "client_message",
+      "payload": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": null
+        }
+      }
+    }
+  ]
+}
