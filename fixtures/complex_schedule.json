@@ -1,0 +1,7 @@
+{
+  "name": "complex_schedule",
+  "dtstart": "1997-08-05T09:00:00Z",
+  "rrule": "FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU",
+  "rdate": ["1997-08-25T09:00:00Z"],
+  "exdate": ["1997-08-19T09:00:00Z"]
+}
