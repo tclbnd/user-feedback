@@ -1,0 +1,31 @@
+{
+  "name": "basic_english",
+  "vocab": {
+    "[PAD]": 0,
+    "[UNK]": 1,
+    "[CLS]": 2,
+    "[SEP]": 3,
+    "hello": 4,
+    "world": 5,
+    "bert": 6
+  },
+  "do_lower_case": true,
+  "operations": [
+    {
+      "op": "basic_tokenize",
+      "text": "hello world"
+    },
+    {
+      "op": "tokenize",
+      "text": "hello bert"
+    },
+    {
+      "op": "encode_pair",
+      "text_a": "hello world"
+    },
+    {
+      "op": "decode",
+      "ids": [4, 5]
+    }
+  ]
+}
