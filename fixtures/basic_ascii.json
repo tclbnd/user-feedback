@@ -1,0 +1,66 @@
+{
+  "name": "basic_ascii",
+  "model": {
+    "options": {
+      "nfkc": true,
+      "add_dummy_prefix": true,
+      "remove_extra_whitespaces": true,
+      "byte_fallback": false
+    },
+    "pieces": [
+      {
+        "id": 0,
+        "piece": "<unk>",
+        "score": 0,
+        "type": "UNKNOWN"
+      },
+      {
+        "id": 1,
+        "piece": "<s>",
+        "score": 0,
+        "type": "CONTROL"
+      },
+      {
+        "id": 2,
+        "piece": "</s>",
+        "score": 0,
+        "type": "CONTROL"
+      },
+      {
+        "id": 3,
+        "piece": "▁hello",
+        "score": -1,
+        "type": "NORMAL"
+      },
+      {
+        "id": 4,
+        "piece": "▁world",
+        "score": -1.25,
+        "type": "NORMAL"
+      },
+      {
+        "id": 5,
+        "piece": "▁",
+        "score": -3,
+        "type": "NORMAL"
+      }
+    ]
+  },
+  "operations": [
+    {
+      "op": "normalize",
+      "text": "hello world"
+    },
+    {
+      "op": "encode",
+      "text": "hello world"
+    },
+    {
+      "op": "decode",
+      "ids": [
+        3,
+        4
+      ]
+    }
+  ]
+}
