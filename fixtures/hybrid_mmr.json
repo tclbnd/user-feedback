@@ -1,0 +1,60 @@
+{
+  "name": "hybrid_mmr",
+  "query": ["retrieval", "cache", "quantization"],
+  "corpus": [
+    {
+      "doc_id": "doc_a",
+      "term_freqs": {"retrieval": 3, "cache": 2, "quantization": 1},
+      "length": 40,
+      "embedding": [1.0, 0.0, 0.0]
+    },
+    {
+      "doc_id": "doc_b",
+      "term_freqs": {"retrieval": 3, "cache": 2, "quantization": 1},
+      "length": 41,
+      "embedding": [0.99, 0.141067, 0.0]
+    },
+    {
+      "doc_id": "doc_c",
+      "term_freqs": {"retrieval": 2, "cache": 2},
+      "length": 100,
+      "embedding": [0.0, 1.0, 0.0]
+    },
+    {
+      "doc_id": "doc_d",
+      "term_freqs": {"retrieval": 1, "cache": 1},
+      "length": 1000,
+      "embedding": [0.0, 0.0, 0.0]
+    },
+    {
+      "doc_id": "doc_e",
+      "term_freqs": {"retrieval": 1},
+      "length": 55,
+      "embedding": [0.0, 0.0, 1.0]
+    }
+  ],
+  "bm25": {"k1": 1.2, "b": 0.75},
+  "extra_rankings": [
+    {
+      "name": "dense",
+      "weight": 1.5,
+      "ranking": [
+        {"doc_id": "doc_b", "score": 0.92},
+        {"doc_id": "doc_a", "score": 0.92},
+        {"doc_id": "doc_c", "score": 0.75},
+        {"doc_id": "doc_e", "score": 0.60}
+      ]
+    },
+    {
+      "name": "rerank_ce",
+      "weight": 0.8,
+      "ranking": [
+        {"doc_id": "doc_c", "score": 4.2},
+        {"doc_id": "doc_d", "score": 3.5},
+        {"doc_id": "doc_a", "score": 3.1}
+      ]
+    }
+  ],
+  "rrf": {"k": 60, "bm25_weight": 1.0},
+  "mmr": {"enabled": true, "lambda": 0.6, "top_k": 4}
+}
