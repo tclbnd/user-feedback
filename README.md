@@ -32,3 +32,11 @@ Input: `name` (opt), `traceparent`, `tracestate` (opt str/list), `tracestate_upd
 - Single-root tree (`spans`/`children` by `span_id` asc, `agents` by `agent` asc); reject orphans, cycles, dup `span_id`, cross-`trace_id`.
 - Sum exact int pico-USD (incl. `ERROR`) -> `(pico + 500000) // 1000000` micro-USD; `failed_cost_bps = (failed_pico * 10000 + total_pico // 2) // total_pico` (`0` if total `0`).
 - Invalid: `valid: false`, non-empty `error`, null `trace_context`/`root_span_id`/`totals`, empty lists.
+
+### Validation
+
+- `traceparent`: hex fields must be lowercase; `trace_id`/`parent_span_id`/`span_id` must be non-zero; version `ff` is reserved and rejected; version `00` must not carry extra segments (other versions may, surfaced as `extra`).
+- `tracestate`: empty list members are ignored, keys/values must satisfy the W3C grammar, keys must be unique, and at most 32 members are allowed (updates that would exceed the limit are rejected). Updates replace in place, append new keys, and `null` removes a key.
+- Spans: `span_id`/`trace_id` must be lowercase hex, non-zero and unique; `trace_id` must equal the `traceparent` trace id; `parent_span_id` may be `null` for exactly one root; `status` is `"OK"` or `"ERROR"`; token counts and pricing rates must be non-negative integers.
+- `gen_ai.usage.input_tokens` is the total including cached tokens: `uncached_input_tokens = input_tokens - cache_read - cache_creation`, and those cached portions are billed at the cache rates only (never at the full input rate). `cache_read + cache_creation` may not exceed `input_tokens`.
+- `ERROR` spans are still priced so failed retries feed `failed_cost_micro_usd`/`failed_cost_bps`.
