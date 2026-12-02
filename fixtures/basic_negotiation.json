@@ -1,0 +1,56 @@
+{
+  "name": "basic_negotiation",
+  "operations": [
+    {
+      "op": "negotiate",
+      "headers": {
+        "Accept": "application/json;q=0.9, text/html;q=0.5",
+        "Accept-Encoding": "gzip",
+        "Accept-Language": "en-US"
+      },
+      "variants": [
+        {
+          "id": "html_gzip_en",
+          "content_type": "text/html; charset=utf-8",
+          "encoding": "gzip",
+          "language": "en-US"
+        },
+        {
+          "id": "json_gzip_en",
+          "content_type": "application/json; charset=utf-8",
+          "encoding": "gzip",
+          "language": "en-US"
+        }
+      ]
+    },
+    {
+      "op": "range",
+      "headers": {
+        "Range": "bytes=0-99",
+        "If-Range": "\"doc-v1\""
+      },
+      "resource": {
+        "length": 1000,
+        "etag": "\"doc-v1\"",
+        "last_modified": "Sun, 06 Nov 1994 08:49:37 GMT"
+      }
+    },
+    {
+      "op": "dispatch",
+      "headers": {
+        "Accept": "text/plain",
+        "Range": "bytes=10-19"
+      },
+      "variants": [
+        {
+          "id": "text_en",
+          "content_type": "text/plain; charset=utf-8",
+          "encoding": "identity",
+          "language": "en",
+          "length": 200,
+          "etag": "\"txt-v1\""
+        }
+      ]
+    }
+  ]
+}
