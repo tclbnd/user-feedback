@@ -1,0 +1,143 @@
+{
+  "name": "proxy_arbitration",
+  "operations": [
+    {
+      "op": "parse_cc",
+      "value": [
+        "Public, Max-Age=\"120\", S-MaxAge=\"90\", x-tier=\"edge,v2\\\"a\"",
+        "max-age=60, s-maxage=45, private=\"Set-Cookie, X-Token\""
+      ]
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000045,
+      "request": {
+        "method": "GET",
+        "headers": {
+          "accept-encoding": "gzip ,  br",
+          "accept-language": "  zh-CN  ",
+          "If-None-Match": "W/\"rev-7\""
+        }
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000005,
+        "request_headers": {
+          "Accept-Encoding": ["gzip", "br"],
+          "Accept-Language": "zh-CN"
+        },
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:10 GMT",
+          "Age": "12",
+          "Cache-Control": "public, max-age=30, S-MaxAge=\"90\", s-maxage=80, private=\"Set-Cookie\"",
+          "Vary": "Accept-Encoding, Accept-Language",
+          "ETag": "\"rev-7\""
+        }
+      }
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000020,
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Cache-Control": "only-if-cached"
+        }
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000000,
+        "request_headers": {},
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:20 GMT",
+          "Expires": "0",
+          "Cache-Control": "private"
+        }
+      }
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000070,
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Cache-Control": "max-stale=60"
+        }
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000000,
+        "request_headers": {},
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:20 GMT",
+          "Cache-Control": "max-age=60, must-revalidate",
+          "ETag": "\"m1\"",
+          "Last-Modified": "Tue, 14 Nov 2023 22:11:40 GMT"
+        }
+      }
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000075,
+      "request": {
+        "method": "GET",
+        "headers": {}
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000000,
+        "request_headers": {},
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:20 GMT",
+          "Cache-Control": "public, max-age=60, stale-while-revalidate=30",
+          "ETag": "\"swr-1\""
+        }
+      }
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000010,
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Accept-Encoding": "gzip"
+        }
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000000,
+        "request_headers": {
+          "Accept-Encoding": "gzip"
+        },
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:20 GMT",
+          "Cache-Control": "max-age=60",
+          "Vary": "Accept-Encoding, *"
+        }
+      }
+    },
+    {
+      "op": "eval_preconditions",
+      "method": "PUT",
+      "request_headers": {
+        "If-Match": "\"v1\"",
+        "If-Unmodified-Since": "Tue, 14 Nov 2023 22:11:40 GMT",
+        "If-None-Match": "W/\"v1\""
+      },
+      "response_headers": {
+        "ETag": "\"v1\"",
+        "Last-Modified": "Tue, 14 Nov 2023 22:13:20 GMT"
+      }
+    }
+  ]
+}

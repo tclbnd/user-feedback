@@ -1,0 +1,44 @@
+{
+  "name": "basic_fresh",
+  "operations": [
+    {
+      "op": "parse_cc",
+      "value": "public, max-age=60"
+    },
+    {
+      "op": "eval_preconditions",
+      "method": "GET",
+      "request_headers": {
+        "If-None-Match": "\"v1\""
+      },
+      "response_headers": {
+        "ETag": "\"v1\""
+      }
+    },
+    {
+      "op": "eval_cache",
+      "cache_type": "shared",
+      "now": 1700000010,
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Accept-Encoding": "gzip"
+        }
+      },
+      "stored": {
+        "status": 200,
+        "request_time": 1700000000,
+        "response_time": 1700000000,
+        "request_headers": {
+          "Accept-Encoding": "gzip"
+        },
+        "response_headers": {
+          "Date": "Tue, 14 Nov 2023 22:13:20 GMT",
+          "Cache-Control": "public, max-age=60",
+          "Vary": "Accept-Encoding",
+          "ETag": "\"v1\""
+        }
+      }
+    }
+  ]
+}
