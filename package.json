@@ -1,0 +1,7 @@
+{
+  "name": "sigv4auth",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js AWS Signature Version 4 (AWS4-HMAC-SHA256) request and presigned URL verifier."
+}

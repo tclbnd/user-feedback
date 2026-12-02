@@ -1,0 +1,28 @@
+{
+  "name": "basic_get",
+  "service": "ec2",
+  "region": "us-east-1",
+  "now": "20260601T120000Z",
+  "credentials": {
+    "AKIAIOSFODNN7EXAMPLE": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://ec2.us-east-1.amazonaws.com/status",
+    "headers": [
+      [
+        "Host",
+        "ec2.us-east-1.amazonaws.com"
+      ],
+      [
+        "X-Amz-Date",
+        "20260601T120000Z"
+      ],
+      [
+        "Authorization",
+        "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260601/us-east-1/ec2/aws4_request, SignedHeaders=host;x-amz-date, Signature=5feab09432fa38b15be87bfcda19e2c755bcd18c3328df3eec20485f35a373e2"
+      ]
+    ],
+    "body": ""
+  }
+}
