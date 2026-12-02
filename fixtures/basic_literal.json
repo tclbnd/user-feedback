@@ -1,0 +1,10 @@
+{
+  "name": "basic_literal",
+  "grammar": "root ::= \"ok\" | \"open\"",
+  "queries": [
+    {"prefix": ""},
+    {"prefix": "o"},
+    {"prefix": "ok"},
+    {"prefix": "oz"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "json_and_utf8",
+  "grammar": "# JSON object with bounded code and hiragana/latin tag\nroot ::= \"{\" ws \"\\\"code\\\"\" ws \":\" ws code ws \",\" ws \"\\\"tag\\\"\" ws \":\" ws tag ws \"}\"\nws ::= [ \\t\\n]*\ncode ::= \"\\\"\" [A-Z]{2,3} \"-\" [0-9]{2} \"\\\"\"\ntag ::= \"\\\"\" ([ぁ-ゟ] | [a-z])+ \"\\\"\"\n",
+  "queries": [
+    {"prefix": "{\"code\": \"AB-12\", \"tag\": \""},
+    {"prefix_hex": "7b22636f6465223a2241422d3132222c22746167223a22e3"},
+    {"prefix_hex": "7b22636f6465223a2241422d3132222c22746167223a22e381"},
+    {"prefix": "{\"code\": \"ABC-09\", \"tag\": \"あa\"}"}
+  ]
+}

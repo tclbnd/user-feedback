@@ -1,0 +1,7 @@
+{
+  "name": "grammarfsm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js GBNF grammar parser and UTF-8 byte-mask constrained-decoding FSM."
+}
