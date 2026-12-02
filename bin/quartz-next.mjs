@@ -1,3 +1,4 @@
+// CLI: evaluate one or more Quartz cron case JSON files and print JSON reports.
 import fs from "node:fs";
 import path from "node:path";
 import { evaluateCase } from "../src/quartz.mjs";
@@ -26,5 +27,8 @@ for (const file of files) {
   }
 }
 
-console.log(JSON.stringify(reports, null, 2));
-if (hasError) process.exit(1);
+// Write through stdout and exit non-zero (any invalid case) only after the
+// write is flushed, so piped consumers never see a truncated JSON report.
+process.stdout.write(`${JSON.stringify(reports, null, 2)}\n`, () => {
+  if (hasError) process.exit(1);
+});

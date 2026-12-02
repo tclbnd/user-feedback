@@ -37,3 +37,22 @@ Prints a JSON array to `stdout`; exits `0` if all valid, `1` if any fails, `2` i
 - `local`: wall-clock time in `timezone` with numeric UTC offset (`YYYY-MM-DDTHH:MM:SS±HH:MM`).
 - `epoch_sec`: integer Unix seconds.
 - Invalid case (malformed expression, invalid timezone/timestamp/count): `valid: false`, non-empty `error`, `timezone`, `runs: []`.
+
+## Testing
+
+```bash
+npm test            # node --test tests/*.mjs
+# or: node --test tests/test_quartz.mjs
+node bin/quartz-next.mjs fixtures/dst_calendar.json
+```
+
+The `dst_calendar` case (`0 30 2 1W,LW * ? 2026-2028`, `America/New_York`, after `2026-02-27T00:00:00Z`, count 6) now yields, in order:
+
+`2026-02-27T07:30:00Z` (local `02:30-05:00`, Feb `LW`),
+`2026-03-02T07:30:00Z` (`02:30-05:00`, Mar `1W`),
+`2026-03-31T06:30:00Z` (`02:30-04:00`, Mar `LW`),
+`2026-04-01T06:30:00Z` (Apr `1W`),
+`2026-04-30T06:30:00Z` (Apr `LW`),
+`2026-05-01T06:30:00Z` (May `1W`).
+
+Dedicated tests cover the 2026-03-08 spring-forward gap (`02:30` nonexistent → skipped) and the 2026-11-01 fall-back overlap (`01:00–01:59` fire only on the first EDT pass, no `06:xx` duplicates), plus every supported special token and parser validation rule.
