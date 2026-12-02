@@ -1,0 +1,14 @@
+{
+  "name": "basic_order_flow",
+  "initial_expected_seq": 1,
+  "messages": [
+    {
+      "id": "m1_logon",
+      "raw_b64": "OD1GSVguNC40ATk9NjYBMzU9QQE0OT1CVVlFUjEBNTY9RVhDSDEBMzQ9MQE1Mj0yMDI2MTIwMi0wOTozMDowMC4wMDABOTg9MAExMDg9MzABMTA9MjU0AQ=="
+    },
+    {
+      "id": "m2_order",
+      "raw_b64": "OD1GSVguNC40ATk9MTAxATM1PUQBNDk9QlVZRVIxATU2PUVYQ0gxATM0PTIBNTI9MjAyNjEyMDItMDk6MzA6MDEuMTI1ATExPU9SRC0xMDAxATU1PUFBUEwBNTQ9MQEzOD0xMDABNDA9MgE0ND0xOTUuNTABMTA9MDE2AQ=="
+    }
+  ]
+}
