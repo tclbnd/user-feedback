@@ -7,6 +7,25 @@ Zero-dependency Python 3.9 Redis RESP2/RESP3 stream parser and multi-frame route
 - `resp3router/__init__.py`, `resp3router/parser.py`: Exports `parse_stream`, `evaluate_case`, `RespError`.
 - `resp3_eval.py`: CLI; `fixtures/`: JSON cases; `tests/test_resp3.py`: `unittest` suite.
 
+## Supported protocol surface
+
+Prefixes: `+` simple string, `-` simple error, `:` integer, `$` bulk string (incl. `$-1` null and
+`$?` streamed chunks), `*` array (incl. `*-1` null and `*?` streamed), `_` null, `,` double
+(`inf` / `-inf` / `nan`, `-0.0` normalized to `0.0`), `#` boolean, `(` big number, `=` verbatim
+string, `!` blob error, `%` map (incl. `%?` streamed), `~` set (incl. `~?` streamed), `>` push,
+`|` attribute (merged into the next reply, multiple attribute frames allowed).
+
+Boundary validation: strict CRLF, base-10 integer/count syntax, signed 64-bit integer range,
+`-1` only accepted where RESP2 uses it (bulk/array) and rejected for set/map/attribute/push,
+streamed chunk lines must be `;len`, streamed aggregates must end with `.`, map keys must have a
+value, push must start with a text string, element counts must fit inside the remaining input,
+extreme nesting reports a protocol error instead of leaking `RecursionError`. Binary bulk payloads
+are emitted as `value_b64`.
+
+Inline commands follow Redis `sdssplitargs`: whitespace/blank lines ignored, single/double quotes,
+`\xHH`, `\n`,`\r`,`\t`,`\b`,`\a`, and `\'` inside single quotes; unbalanced quotes are errors. The
+command verb is upper-cased.
+
 ## Input JSON & CLI
 
 ```bash
