@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency Node.js ESM Faiss-compatible IVF-PQ ADC searcher."
+  "description": "Zero-dependency Node.js ESM Faiss-compatible IVF-PQ ADC searcher.",
+  "scripts": {
+    "test": "node --test tests/test_ivfpq.mjs"
+  }
 }
