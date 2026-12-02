@@ -1,0 +1,45 @@
+{
+  "name": "stream_audit",
+  "headers": {
+    "content-type": "application/grpc+proto",
+    "grpc-encoding": "gzip"
+  },
+  "trailers": {
+    "grpc-status": "3",
+    "grpc-status-details-bin": "CAMSGXJlcXVlc3QgdmFsaWRhdGlvbiBmYWlsZWQaSwopdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUucnBjLkJhZFJlcXVlc3QSHgocCgphY2NvdW50X2lkEg5pbnZhbGlkIGZvcm1hdBo2Cih0eXBlLmdvb2dsZWFwaXMuY29tL2dvb2dsZS5ycGMuUmV0cnlJbmZvEgoKCAgDEIDKte4BGl0KKHR5cGUuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLnJwYy5FcnJvckluZm8SMQoQSU5WQUxJRF9BUkdVTUVOVBIPbGVkZ2VyLmludGVybmFsGgwKBHpvbmUSBGh6LWE"
+  },
+  "body_b64": "AAAAAUwI9P//////////ARBJGAkaAgAQGBEioAJwYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC1wYXlsb2FkLXBheWxvYWQtcGF5bG9hZC0qDgoMYXAtbm9ydGhlYXN0KgIQAwEAAAApH4sIAHytD2sC/+NIFVBT4k/Ozy0oSi0uTk3RLUnMzAEASdpS5BUAAAA=",
+  "schema": {
+    "1": {
+      "name": "req_id",
+      "type": "int32"
+    },
+    "2": {
+      "name": "delta",
+      "type": "sint32"
+    },
+    "3": {
+      "name": "samples",
+      "type": "sint32",
+      "repeated": true
+    },
+    "4": {
+      "name": "memo",
+      "type": "string"
+    },
+    "5": {
+      "name": "ctx",
+      "type": "message",
+      "fields": {
+        "1": {
+          "name": "region",
+          "type": "string"
+        },
+        "2": {
+          "name": "retry",
+          "type": "int32"
+        }
+      }
+    }
+  }
+}

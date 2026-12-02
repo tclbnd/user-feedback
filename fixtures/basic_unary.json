@@ -1,0 +1,17 @@
+{
+  "name": "basic_unary",
+  "headers": {
+    "content-type": "application/grpc+proto"
+  },
+  "body_b64": "AAAAAAcIBxIDYWRh",
+  "schema": {
+    "1": {
+      "name": "id",
+      "type": "int32"
+    },
+    "2": {
+      "name": "user",
+      "type": "string"
+    }
+  }
+}
