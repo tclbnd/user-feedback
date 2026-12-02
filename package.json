@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency Node.js Safetensors binary inspector and low-precision weight decoder."
+  "description": "Zero-dependency Node.js Safetensors binary inspector and low-precision weight decoder.",
+  "scripts": {
+    "test": "node --test tests/test_safetensors.mjs"
+  }
 }
