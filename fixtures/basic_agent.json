@@ -1,0 +1,45 @@
+{
+  "name": "basic_agent",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "tracestate": "rojo=00f067aa0ba902b7,congo=t61rcWkgMzE",
+  "pricing": {
+    "llm-pro": {
+      "input_per_m": 3000000,
+      "cache_read_per_m": 300000,
+      "cache_write_per_m": 3750000,
+      "output_per_m": 15000000
+    }
+  },
+  "spans": [
+    {
+      "span_id": "00f067aa0ba902b7",
+      "parent_span_id": null,
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "planner",
+      "status": "OK",
+      "attributes": {
+        "gen_ai.agent.name": "planner",
+        "gen_ai.request.model": "llm-pro",
+        "gen_ai.usage.input_tokens": 2000,
+        "gen_ai.usage.output_tokens": 1000,
+        "gen_ai.usage.cache_read_input_tokens": 0,
+        "gen_ai.usage.cache_creation_input_tokens": 0
+      }
+    },
+    {
+      "span_id": "11a1234567890abc",
+      "parent_span_id": "00f067aa0ba902b7",
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "coder",
+      "status": "OK",
+      "attributes": {
+        "gen_ai.agent.name": "coder",
+        "gen_ai.request.model": "llm-pro",
+        "gen_ai.usage.input_tokens": 4000,
+        "gen_ai.usage.output_tokens": 2000,
+        "gen_ai.usage.cache_read_input_tokens": 0,
+        "gen_ai.usage.cache_creation_input_tokens": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "name": "multi_agent_cache",
+  "traceparent": "01-4bf92f3577b34da6a3ce929d0e0e4736-a000000000000001-01-ext=v2",
+  "tracestate": [
+    " 00tenant@sys-a=tok1 , , congo=first ",
+    "rojo=r0"
+  ],
+  "tracestate_updates": [
+    {"key": "congo", "value": "second"},
+    {"key": "123@gw", "value": "edge_9"}
+  ],
+  "pricing": {
+    "llm-pro": {
+      "input_per_m": 3000000,
+      "cache_read_per_m": 300000,
+      "cache_write_per_m": 3750000,
+      "output_per_m": 15000000
+    },
+    "llm-mini": {
+      "input_per_m": 150000,
+      "cache_read_per_m": 75000,
+      "cache_write_per_m": 150000,
+      "output_per_m": 600000
+    }
+  },
+  "spans": [
+    {
+      "span_id": "c000000000000004",
+      "parent_span_id": "b000000000000002",
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "tool-retry-fail",
+      "status": "ERROR",
+      "attributes": {
+        "gen_ai.agent.name": "researcher",
+        "gen_ai.request.model": "llm-mini",
+        "gen_ai.usage.input_tokens": 10000,
+        "gen_ai.usage.output_tokens": 500,
+        "gen_ai.usage.cache_read_input_tokens": 8000,
+        "gen_ai.usage.cache_creation_input_tokens": 0
+      }
+    },
+    {
+      "span_id": "b000000000000003",
+      "parent_span_id": "a000000000000001",
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "reviewer",
+      "status": "OK",
+      "attributes": {
+        "gen_ai.agent.name": "reviewer",
+        "gen_ai.request.model": "llm-pro",
+        "gen_ai.usage.input_tokens": 20000,
+        "gen_ai.usage.output_tokens": 1000,
+        "gen_ai.usage.cache_read_input_tokens": 15000,
+        "gen_ai.usage.cache_creation_input_tokens": 2000
+      }
+    },
+    {
+      "span_id": "b000000000000002",
+      "parent_span_id": "a000000000000001",
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "researcher",
+      "status": "OK",
+      "attributes": {
+        "gen_ai.agent.name": "researcher",
+        "gen_ai.request.model": "llm-pro",
+        "gen_ai.usage.input_tokens": 12000,
+        "gen_ai.usage.output_tokens": 1500,
+        "gen_ai.usage.cache_read_input_tokens": 10000,
+        "gen_ai.usage.cache_creation_input_tokens": 0
+      }
+    },
+    {
+      "span_id": "a000000000000001",
+      "parent_span_id": null,
+      "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "orchestrator",
+      "status": "OK",
+      "attributes": {
+        "gen_ai.agent.name": "orchestrator",
+        "gen_ai.request.model": "llm-pro",
+        "gen_ai.usage.input_tokens": 15000,
+        "gen_ai.usage.output_tokens": 2000,
+        "gen_ai.usage.cache_read_input_tokens": 0,
+        "gen_ai.usage.cache_creation_input_tokens": 10000
+      }
+    }
+  ]
+}
