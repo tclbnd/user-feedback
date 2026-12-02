@@ -44,6 +44,9 @@ Valid report:
 
 - `frames`: `METHOD` adds `class_id`, `method_id`, `arg_size`, `sha256_prefix`; `HEADER` adds `class_id`, `body_size`, `property_flags`; `BODY` adds `sha256_prefix`; `HEARTBEAT` has base fields only.
 - `messages`: ordered by Content Header appearance; `properties` uses lowercase snake_case Basic names for set flags only.
-- Field-table values: 64-bit ints/timestamps use JS numbers when safe else decimal strings; decimals format as exact fixed-point strings with `scale` digits (e.g. `"-123.45"`); voids -> `null`; floats normalize `-0` -> `0`.
-- `sha256_prefix` / `body_sha256_prefix`: first 16 lowercase hex chars of SHA-256; `body_utf8`: UTF-8 string or `null`.
+- Property flags are read as 16-bit words following the LSB continuation bit; all 14 Basic properties (content-type through cluster-id) are decoded, including the `headers` field table.
+- Field-table value tags: `t` boolean, `b`/`B` signed/unsigned octet, `s`/`U` signed short (the RabbitMQ `s`-is-signed errata), `u` unsigned short, `I`/`i` signed/unsigned 32-bit, `L`/`l` signed/unsigned 64-bit, `f`/`d` floats, `D` decimal, `S` long string, `A` array, `T` timestamp, `F` nested table, `V` void, `x` byte array. Nested tables/arrays recurse; unknown tags throw `AmqpError`.
+- Field-table values: 64-bit ints/timestamps use JS numbers when safe else decimal strings; decimals format as exact fixed-point strings with `scale` digits (e.g. `"-123.45"`); voids -> `null`; floats normalize `-0` -> `0`; byte arrays (`x`) surface as lowercase hex strings.
+- Frame state machine: validates the 0xCE frame-end marker on every frame, heartbeat frames only on channel 0 with an empty payload, zero content weight, and reassembles multi-frame BODY content per channel against the declared `body_size` (rejecting overflow, orphan BODY frames, overlapping headers, and incomplete messages).
+- `sha256_prefix` / `body_sha256_prefix`: first 16 lowercase hex chars of SHA-256 (the body hash covers the fully reassembled content, not individual fragments); `body_utf8`: UTF-8 string (empty string for zero-length bodies), never `null`.
 - Invalid report: `{ "file": "...", "valid": false, "error": "<message>" }`.
