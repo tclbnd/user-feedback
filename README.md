@@ -40,3 +40,20 @@ Valid report:
 - `external_weights`: `{name, location, offset, length, expected_bytes, safe, sha256_prefix}` for `EXTERNAL` tensors.
 - `issues`: `{"code", "message"}` using `INVALID_IR_VERSION`, `INVALID_OPSET`, `DUPLICATE_INITIALIZER`, `INVALID_TENSOR`, `DUPLICATE_OUTPUT`, `UNDEFINED_INPUT`, `GRAPH_CYCLE`, `EXTERNAL_DATA_UNSAFE`, `EXTERNAL_DATA_BOUNDS`.
 - Wire decode errors set `valid: false`, non-empty `error`, empty lists; audit violations set `valid: false`, `error: null`, non-empty `issues`.
+
+## Validation rules (per `onnx/onnx.proto3`)
+
+- **Optional references**: an empty string `""` in `NodeProto.input`/`output` is the ONNX encoding of an omitted optional value and is never treated as an undefined reference or duplicate output.
+- **Tensor storage**: `TensorProto` is decoded from `raw_data` (field 9) and from the packed *and* unpacked typed fields `float_data` (4), `int32_data` (5), `int64_data` (7), `double_data` (10), `uint64_data` (11); packed dims (field 1, length-delimited varints) and unpacked dims are both accepted. The full numeric `DataType` table is supported, including `FLOAT16` (10) and `BFLOAT16` (16) patterns carried in `int32_data` (narrowed to canonical 2-byte LE) and `UINT8`/`INT8`/`BOOL` (2/3/9). `storage` reports the source field (`raw_data`, `float_data`, `int32_data`, `int64_data`, `double_data`, `uint64_data`, `string_data`, `external`, `invalid`).
+- **Topology/SSA**: all producer names (graph inputs, initializers, node outputs) are collected before reference checking, so node order does not cause false `UNDEFINED_INPUT`; repeated producers / repeated output slots / repeated graph outputs raise `DUPLICATE_OUTPUT`; repeated initializer names raise `DUPLICATE_INITIALIZER`; a data-dependency DFS raises `GRAPH_CYCLE` (self-loops included).
+- **Versions**: `ir_version` must be in `[1, 16]` and every `opset_import.version` in `[1, 32]` (generous windows covering the shipped IR 8/9 and opset 17/19 fixtures; `0` and sentinel values such as `999` are rejected as `INVALID_IR_VERSION` / `INVALID_OPSET`); a missing `opset_import` is `INVALID_OPSET`.
+- **External weights**: `data_location = EXTERNAL` tensors resolve metadata from spec `external_data` (field 16 `ExternalData`: `location`=1, `offset`=2 varint, `length`=3 varint) and from the key/value field-13 encoding used by `fixtures/audit_ext_opt.onnx`. `location` must be a relative path that stays inside the model directory after normalization (absolute, drive-qualified, UNC, `..` escape and symlink escape all yield `EXTERNAL_DATA_UNSAFE`); `[offset, offset+length)` must fit the backing blob and cover the tensor's canonical byte size, otherwise `EXTERNAL_DATA_BOUNDS`. `safe` is true only when path, bounds and readability all pass; `sha256_prefix` hashes the canonical tensor bytes actually read.
+
+## Tests
+
+```bash
+python3 -B -m unittest discover -s tests     # 58 unit tests, zero dependencies
+python3 -B tests/test_onnxgraph.py            # also runnable as a script
+```
+
+The suite builds binary protobuf models with an in-test wire builder and covers every issue code, both packed/unpacked encodings, all requested dtype families, cycle/duplicate detection, version rejection, and external traversal/bounds cases (including the exact `fixtures/audit_ext_opt.onnx` CLI repro).
