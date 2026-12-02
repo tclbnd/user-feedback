@@ -1,0 +1,15 @@
+{
+  "name": "basic_replace",
+  "resource": {
+    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    "id": "u-101",
+    "userName": "ada",
+    "displayName": "Ada L"
+  },
+  "patch": {
+    "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    "Operations": [
+      { "op": "replace", "path": "displayName", "value": "Ada Lovelace" }
+    ]
+  }
+}

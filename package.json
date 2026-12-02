@@ -1,0 +1,7 @@
+{
+  "name": "scimpatch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Node.js SCIM 2.0 filter parser and atomic PatchOp engine."
+}
