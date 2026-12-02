@@ -1,0 +1,40 @@
+{
+  "name": "simple_bm25",
+  "query": ["vector", "cache"],
+  "corpus": [
+    {
+      "doc_id": "d1",
+      "tokens": ["vector", "vector", "cache", "index"],
+      "length": 4,
+      "embedding": [1.0, 0.0]
+    },
+    {
+      "doc_id": "d2",
+      "tokens": ["vector", "graph", "search", "node", "edge"],
+      "length": 5,
+      "embedding": [0.0, 1.0]
+    },
+    {
+      "doc_id": "d3",
+      "tokens": ["storage", "disk", "block", "flush", "page", "log"],
+      "length": 6,
+      "embedding": [0.0, 0.0]
+    },
+    {
+      "doc_id": "d4",
+      "tokens": ["network", "packet", "socket", "route", "proxy"],
+      "length": 5,
+      "embedding": [0.0, 1.0]
+    },
+    {
+      "doc_id": "d5",
+      "tokens": ["kernel", "thread", "mutex", "stack", "heap"],
+      "length": 5,
+      "embedding": [1.0, 0.0]
+    }
+  ],
+  "bm25": {"k1": 1.2, "b": 0.75},
+  "extra_rankings": [],
+  "rrf": {"k": 60, "bm25_weight": 1.0},
+  "mmr": {"enabled": false, "lambda": 0.7, "top_k": 3}
+}
