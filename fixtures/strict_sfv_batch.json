@@ -1,0 +1,39 @@
+{
+  "name": "strict_sfv_batch",
+  "operations": [
+    {
+      "op": "roundtrip",
+      "field_type": "dictionary",
+      "lines": [
+        "  hit;  ttl=120;  verified=?1; ttl=90\t,\t edge=(?1 \"a, b; \\\"c\\\"\"   :cHJldGVuZA==:   @1700000000);  weight=-0.000;  active=?1",
+        "label=%\"caf%c3%a9%20%e8%be%b9%e7%bc%98%22%25\\\";  tag=*/*,  hit;  verified=?1;  zero=-0  "
+      ]
+    },
+    {
+      "op": "roundtrip",
+      "field_type": "list",
+      "lines": [
+        "();empty=?1,  (  999999999999999   -999999999999999   @-0   ::  );ok=?1",
+        "999999999999.999;rate=-0.050, %\"%09%0a%7f%f0%9f%9a%80\""
+      ]
+    },
+    {
+      "op": "serialize",
+      "field_type": "dictionary",
+      "value": [
+        ["r_even_zero", {"kind": "item", "value": {"type": "decimal", "value": "0.0005"}, "params": []}],
+        ["r_odd_up", {"kind": "item", "value": {"type": "decimal", "value": "0.0015"}, "params": []}],
+        ["r_even_down", {"kind": "item", "value": {"type": "decimal", "value": "0.0025"}, "params": []}],
+        ["neg_zero", {"kind": "item", "value": {"type": "decimal", "value": "-0.0004"}, "params": []}],
+        ["flag", {"kind": "item", "value": {"type": "boolean", "value": true}, "params": [["fast", {"type": "boolean", "value": true}], ["off", {"type": "boolean", "value": false}]]}],
+        ["wrapped", {"kind": "inner_list", "items": [{"kind": "item", "value": {"type": "boolean", "value": true}, "params": []}], "params": [["note", {"type": "display_string", "value": "边缘\"%\\行\n"}]]}],
+        ["r_even_zero", {"kind": "item", "value": {"type": "decimal", "value": "-0.0005"}, "params": []}]
+      ]
+    },
+    {
+      "op": "parse",
+      "field_type": "item",
+      "raw": "  @1700000000;  issuer=\"gw\\\\edge\";  primary=?1  "
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "basic_headers",
+  "operations": [
+    {
+      "op": "parse",
+      "field_type": "dictionary",
+      "raw": "max-age=60, mode=\"strict\", route=v1/api, stale=?0"
+    },
+    {
+      "op": "parse",
+      "field_type": "list",
+      "raw": "alpha, \"edge-node\", 42, :aGVsbG8=:"
+    },
+    {
+      "op": "serialize",
+      "field_type": "item",
+      "value": {
+        "kind": "item",
+        "value": {"type": "token", "value": "cache-hit"},
+        "params": [["ttl", {"type": "integer", "value": 30}]]
+      }
+    },
+    {
+      "op": "roundtrip",
+      "field_type": "item",
+      "raw": "3.25;unit=\"sec\""
+    }
+  ]
+}
