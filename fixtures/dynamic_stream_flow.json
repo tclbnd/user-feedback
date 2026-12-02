@@ -1,0 +1,33 @@
+{
+  "name": "dynamic_stream_flow",
+  "max_table_capacity": 220,
+  "events": [
+    {
+      "type": "section",
+      "stream_id": 0,
+      "hex": "0000510b2f696e6465782e68746d6c"
+    },
+    {
+      "type": "encoder",
+      "hex": "3fbd01c08cf1e3c2e5f23a6ba0ab90f4ffc10c2f73616d706c652f70617468"
+    },
+    {
+      "type": "section",
+      "stream_id": 4,
+      "hex": "03811011"
+    },
+    {
+      "type": "encoder",
+      "hex": "4a637573746f6d2d6b65790c637573746f6d2d76616c756502"
+    },
+    {
+      "type": "section",
+      "stream_id": 8,
+      "hex": "050080c18135782d746f6b86a8eb10649cbf"
+    },
+    {
+      "type": "encoder",
+      "hex": "810d637573746f6d2d76616c756532"
+    }
+  ]
+}

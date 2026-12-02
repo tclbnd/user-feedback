@@ -1,0 +1,11 @@
+{
+  "name": "basic_static",
+  "max_table_capacity": 0,
+  "events": [
+    {
+      "type": "section",
+      "stream_id": 0,
+      "hex": "0000d1d7510b2f696e6465782e68746d6c"
+    }
+  ]
+}
