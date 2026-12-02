@@ -1,5 +1,8 @@
-"""Basic line-oriented SSE parser and single-slot stream accumulator prototype."""
+"""WHATWG HTML §9.2 SSE parser, concurrent LLM tool-call reassembler, and
+integer token/cost attribution engine (zero-dependency, Python 3.9+)."""
 import base64
+import binascii
+import codecs
 import json
 
 
@@ -8,156 +11,321 @@ class SseError(ValueError):
 
 
 def _decode_chunks(case):
-    if "chunks" in case and case["chunks"] is not None:
-        return [c.encode("utf-8") for c in case["chunks"]]
-    if "chunks_b64" in case and case["chunks_b64"] is not None:
-        return [base64.b64decode(c) for c in case["chunks_b64"]]
-    raise SseError("missing stream chunks")
+    """Return the raw byte chunks for a case, requiring exactly one payload."""
+    if not isinstance(case, dict):
+        raise SseError("case must be a JSON object")
+    has_chunks = case.get("chunks") is not None
+    has_b64 = case.get("chunks_b64") is not None
+    if has_chunks and has_b64:
+        raise SseError("provide exactly one of 'chunks' or 'chunks_b64', not both")
+    if has_chunks:
+        out = []
+        for i, c in enumerate(case["chunks"]):
+            if not isinstance(c, str):
+                raise SseError(f"chunks[{i}] must be a string")
+            out.append(c.encode("utf-8"))
+        return out
+    if has_b64:
+        out = []
+        for i, c in enumerate(case["chunks_b64"]):
+            if not isinstance(c, str):
+                raise SseError(f"chunks_b64[{i}] must be a string")
+            try:
+                out.append(base64.b64decode(c, validate=True))
+            except (binascii.Error, ValueError) as exc:
+                raise SseError(f"invalid base64 in chunks_b64[{i}]: {exc}") from exc
+        return out
+    raise SseError("missing stream chunks: provide 'chunks' or 'chunks_b64'")
+
+
+def _split_lines(text):
+    """Split text on CRLF / LF / CR line terminators (WHATWG §9.2.6).
+
+    Returns the list of terminated lines; any unterminated trailing partial
+    line at EOF is discarded (its fields never take effect).
+    """
+    lines = []
+    start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            lines.append(text[start:i])
+            i += 1
+            start = i
+        elif c == "\r":
+            lines.append(text[start:i])
+            i += 1
+            if i < n and text[i] == "\n":
+                i += 1
+            start = i
+        else:
+            i += 1
+    return lines
 
 
 def parse_sse_stream(raw_chunks):
-    """Split decoded chunks on LF and group simple SSE fields into events."""
+    """Parse raw byte chunks into SSE events per WHATWG HTML §9.2.
+
+    Incrementally decodes UTF-8 with U+FFFD replacement (arbitrary chunk
+    splits are safe), strips at most one leading BOM, and honors CR/LF/CRLF
+    line endings, comments, multi-line data, id/retry field rules, and EOF
+    discard of unterminated buffers.
+    """
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     parts = []
-    for chunk in raw_chunks:
-        try:
-            parts.append(chunk.decode("utf-8"))
-        except UnicodeDecodeError as exc:
-            raise SseError(f"decode error: {exc}") from exc
+    for i, chunk in enumerate(raw_chunks):
+        if not isinstance(chunk, (bytes, bytearray, memoryview)):
+            raise SseError(f"raw chunk {i} must be bytes")
+        parts.append(decoder.decode(bytes(chunk)))
+    parts.append(decoder.decode(b"", final=True))
     text = "".join(parts)
+    if text.startswith("﻿"):
+        text = text[1:]
 
     events = []
-    data_lines = []
-    event_type = "message"
-    last_id = ""
+    data_buf = []
+    event_buf = ""
+    id_buf = ""
+    last_event_id = ""
     retry_ms = None
     comments_ignored = 0
 
-    for raw_line in text.split("\n"):
-        line = raw_line.rstrip("\r")
+    for line in _split_lines(text):
         if line == "":
-            payload = "\n".join(data_lines)
-            if payload:
-                events.append({"event": event_type, "data": payload, "id": last_id})
-                data_lines = []
-                event_type = "message"
+            # Blank line: commit last-event-ID, dispatch if any data was seen,
+            # then reset the data and event-type buffers.
+            last_event_id = id_buf
+            if data_buf:
+                events.append({
+                    "event": event_buf if event_buf else "message",
+                    "data": "\n".join(data_buf),
+                    "id": last_event_id,
+                })
+            data_buf = []
+            event_buf = ""
             continue
         if line.startswith(":"):
             comments_ignored += 1
             continue
-        if ":" not in line:
-            continue
-        field, value = line.split(":", 1)
-        value = value.strip()
+        if ":" in line:
+            field, value = line.split(":", 1)
+            if value.startswith(" "):
+                value = value[1:]
+        else:
+            field, value = line, ""
         if field == "data":
-            data_lines.append(value)
+            data_buf.append(value)
         elif field == "event":
-            event_type = value or "message"
+            event_buf = value
         elif field == "id":
-            last_id = value
+            if "\x00" not in value:
+                id_buf = value
         elif field == "retry":
-            if value.isdigit():
+            if value and all("0" <= ch <= "9" for ch in value):
                 retry_ms = int(value)
+        # Unknown field names are ignored (case-sensitive matching).
 
-    if data_lines:
-        payload = "\n".join(data_lines)
-        if payload:
-            events.append({"event": event_type, "data": payload, "id": last_id})
-
+    # EOF: unterminated data/event/id buffers are discarded without
+    # dispatching and without updating last_event_id.
     return {
         "events": events,
         "event_count": len(events),
         "comments_ignored": comments_ignored,
-        "last_event_id": last_id,
+        "last_event_id": last_event_id,
         "retry_ms": retry_ms,
     }
 
 
+def _parse_usage(raw):
+    if not isinstance(raw, dict):
+        raise SseError("usage frame must be a JSON object")
+
+    def _int(field, value):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise SseError(f"usage.{field} must be a non-negative integer")
+        return value
+
+    prompt = _int("prompt_tokens", raw.get("prompt_tokens", 0))
+    completion = _int("completion_tokens", raw.get("completion_tokens", 0))
+    ptd = raw.get("prompt_tokens_details") or {}
+    ctd = raw.get("completion_tokens_details") or {}
+    if not isinstance(ptd, dict) or not isinstance(ctd, dict):
+        raise SseError("usage token details must be JSON objects")
+    cached = _int("prompt_tokens_details.cached_tokens", ptd.get("cached_tokens", 0))
+    reasoning = _int("completion_tokens_details.reasoning_tokens", ctd.get("reasoning_tokens", 0))
+    if cached > prompt:
+        raise SseError("cached_tokens exceeds prompt_tokens")
+    if reasoning > completion:
+        raise SseError("reasoning_tokens exceeds completion_tokens")
+    total = raw.get("total_tokens")
+    if total is not None:
+        total = _int("total_tokens", total)
+        if total != prompt + completion:
+            raise SseError(
+                f"total_tokens {total} != prompt_tokens + completion_tokens ({prompt + completion})"
+            )
+    return {
+        "prompt_tokens": prompt,
+        "uncached_prompt_tokens": prompt - cached,
+        "cached_tokens": cached,
+        "completion_tokens": completion,
+        "visible_completion_tokens": completion - reasoning,
+        "reasoning_tokens": reasoning,
+        "total_tokens": total if total is not None else prompt + completion,
+    }
+
+
 def reassemble_stream(raw_chunks, require_done=True, event_filter=None, pricing=None):
-    """Assemble simple single-stream text and sequential tool_call deltas."""
+    """Reassemble an OpenAI-style streaming tool-call response from SSE."""
     sse = parse_sse_stream(raw_chunks)
-    filter_set = set(event_filter or ["message"])
+    filter_set = set(event_filter) if event_filter is not None else {"message"}
+    if not filter_set:
+        raise SseError("event_filter must be a non-empty list")
+
     passthrough = []
     done_seen = False
 
     response_id = None
     model = None
-    role = "assistant"
+    role = None
     content_parts = []
     finish_reason = None
     usage = None
-    active_tool = None
-    tools = []
+    slots = {}
 
     for ev in sse["events"]:
         if ev["event"] not in filter_set:
+            if done_seen:
+                raise SseError("event received after [DONE] sentinel")
             passthrough.append(ev)
             continue
         if ev["data"] == "[DONE]":
+            if done_seen:
+                raise SseError("duplicate [DONE] sentinel")
             done_seen = True
-            break
+            continue
+        if done_seen:
+            raise SseError("event received after [DONE] sentinel")
+
         try:
             frame = json.loads(ev["data"])
-        except Exception as exc:
+        except ValueError as exc:
             raise SseError(f"invalid json frame: {exc}") from exc
+        if not isinstance(frame, dict):
+            raise SseError("frame must be a JSON object")
 
-        if frame.get("id"):
-            response_id = frame["id"]
-        if frame.get("model"):
-            model = frame["model"]
+        fid = frame.get("id")
+        if fid is not None:
+            if response_id is None:
+                response_id = fid
+            elif fid != response_id:
+                raise SseError(f"conflicting response id: {fid!r} != {response_id!r}")
+        fmodel = frame.get("model")
+        if fmodel is not None:
+            if model is None:
+                model = fmodel
+            elif fmodel != model:
+                raise SseError(f"conflicting model: {fmodel!r} != {model!r}")
+
+        if frame.get("usage") is not None:
+            if usage is not None:
+                raise SseError("duplicate non-null usage frame")
+            usage = _parse_usage(frame["usage"])
 
         choices = frame.get("choices") or []
+        if not isinstance(choices, list):
+            raise SseError("choices must be a list")
         if not choices:
             continue
-
+        if finish_reason is not None:
+            raise SseError("delta received after finish_reason")
         choice = choices[0]
+        if not isinstance(choice, dict):
+            raise SseError("choice must be a JSON object")
         delta = choice.get("delta") or {}
-        if delta.get("role"):
-            role = delta["role"]
-        if delta.get("content") is not None:
-            content_parts.append(delta["content"])
-        if delta.get("tool_calls"):
-            for tc in delta["tool_calls"]:
-                fn = tc.get("function") or {}
-                if active_tool is None:
-                    active_tool = {
-                        "index": tc.get("index", 0),
-                        "id": tc.get("id") or "",
-                        "type": tc.get("type") or "function",
-                        "name": fn.get("name") or "",
-                        "arguments_parts": [],
-                        "chunk_count": 0,
-                    }
-                    tools.append(active_tool)
-                active_tool["chunk_count"] += 1
-                if fn.get("arguments"):
-                    active_tool["arguments_parts"].append(fn["arguments"])
+        if not isinstance(delta, dict):
+            raise SseError("delta must be a JSON object")
 
-        if choice.get("finish_reason"):
-            finish_reason = choice["finish_reason"]
+        drole = delta.get("role")
+        if drole is not None:
+            if role is None:
+                role = drole
+            elif drole != role:
+                raise SseError(f"conflicting role: {drole!r} != {role!r}")
+        dcontent = delta.get("content")
+        if dcontent is not None:
+            if not isinstance(dcontent, str):
+                raise SseError("content delta must be a string")
+            content_parts.append(dcontent)
 
-        if frame.get("usage"):
-            u = frame["usage"]
-            pt = u.get("prompt_tokens", 0)
-            ct = u.get("completion_tokens", 0)
-            usage = {
-                "prompt_tokens": pt,
-                "uncached_prompt_tokens": pt,
-                "cached_tokens": 0,
-                "completion_tokens": ct,
-                "visible_completion_tokens": ct,
-                "reasoning_tokens": 0,
-                "total_tokens": u.get("total_tokens", pt + ct),
-            }
+        tool_calls = delta.get("tool_calls") or []
+        if not isinstance(tool_calls, list):
+            raise SseError("tool_calls must be a list")
+        for tc in tool_calls:
+            if not isinstance(tc, dict):
+                raise SseError("tool_call chunk must be a JSON object")
+            idx = tc.get("index")
+            if not isinstance(idx, int) or isinstance(idx, bool) or idx < 0:
+                raise SseError(f"tool_call index must be a non-negative integer, got {idx!r}")
+            slot = slots.get(idx)
+            if slot is None:
+                slot = {
+                    "index": idx, "id": "", "type": "function", "name": "",
+                    "arguments_parts": [], "chunk_count": 0,
+                }
+                slots[idx] = slot
+            slot["chunk_count"] += 1
+            tc_id = tc.get("id")
+            if tc_id:
+                if slot["id"] and tc_id != slot["id"]:
+                    raise SseError(f"conflicting tool_call id on index {idx}: {tc_id!r}")
+                slot["id"] = tc_id
+            tc_type = tc.get("type")
+            if tc_type:
+                slot["type"] = tc_type
+            fn = tc.get("function") or {}
+            if not isinstance(fn, dict):
+                raise SseError("tool_call.function must be a JSON object")
+            fn_name = fn.get("name")
+            if fn_name:
+                if slot["name"] and fn_name != slot["name"]:
+                    raise SseError(f"conflicting tool_call name on index {idx}: {fn_name!r}")
+                slot["name"] = fn_name
+            fn_args = fn.get("arguments")
+            if fn_args is not None:
+                if not isinstance(fn_args, str):
+                    raise SseError("tool_call arguments delta must be a string")
+                slot["arguments_parts"].append(fn_args)
+
+        fr = choice.get("finish_reason")
+        if fr is not None:
+            finish_reason = fr
+
+    if require_done and not done_seen:
+        raise SseError("stream ended without [DONE] sentinel")
+    if finish_reason is None:
+        raise SseError("missing finish_reason")
+
+    indices = sorted(slots)
+    if indices != list(range(len(indices))):
+        raise SseError(f"tool_call indices must be contiguous 0..k-1, got {indices}")
+    if finish_reason == "tool_calls" and not slots:
+        raise SseError('finish_reason "tool_calls" with zero tool calls')
 
     assembled_tools = []
-    for slot in tools:
+    for idx in indices:
+        slot = slots[idx]
         raw_args = "".join(slot["arguments_parts"])
         try:
-            parsed_args = json.loads(raw_args) if raw_args else {}
-        except Exception as exc:
-            raise SseError(f"invalid tool arguments: {exc}") from exc
+            parsed_args = json.loads(raw_args)
+        except ValueError as exc:
+            raise SseError(f"invalid tool arguments on index {idx}: {exc}") from exc
+        if not isinstance(parsed_args, dict):
+            raise SseError(f"tool arguments on index {idx} must parse to a JSON object")
         assembled_tools.append({
-            "index": slot["index"],
+            "index": idx,
             "id": slot["id"],
             "type": slot["type"],
             "name": slot["name"],
@@ -171,25 +339,46 @@ def reassemble_stream(raw_chunks, require_done=True, event_filter=None, pricing=
     if usage is not None:
         items = [{"target": "content", "utf8_bytes": len(content.encode("utf-8"))}]
         for tc in assembled_tools:
-            w = len(tc["name"].encode("utf-8")) + len(tc["arguments_raw"].encode("utf-8"))
             items.append({
                 "target": f"tool_call:{tc['index']}",
                 "tool_call_id": tc["id"],
                 "name": tc["name"],
-                "utf8_bytes": w,
+                "utf8_bytes": len(tc["name"].encode("utf-8")) + len(tc["arguments_raw"].encode("utf-8")),
             })
         total_bytes = sum(it["utf8_bytes"] for it in items)
         vis = usage["visible_completion_tokens"]
-        for it in items:
-            it["attributed_tokens"] = (vis * it["utf8_bytes"] // total_bytes) if total_bytes else 0
+        if total_bytes == 0:
+            unattributed = vis
+            for it in items:
+                it["attributed_tokens"] = 0
+        else:
+            unattributed = 0
+            floors = [vis * it["utf8_bytes"] // total_bytes for it in items]
+            remainders = [vis * it["utf8_bytes"] - f * total_bytes for it, f in zip(items, floors)]
+            leftover = vis - sum(floors)
+            # Largest remainder (Hamilton); ties break in item order.
+            order = sorted(range(len(items)), key=lambda i: (-remainders[i], i))
+            for i in order[:leftover]:
+                floors[i] += 1
+            for it, f in zip(items, floors):
+                it["attributed_tokens"] = f
         cost_pico = None
         cost_micro = None
-        if pricing:
-            cost_pico = int(usage["prompt_tokens"] * float(pricing["input_per_m"]) + usage["completion_tokens"] * float(pricing["output_per_m"]))
-            cost_micro = int(round(cost_pico / 1_000_000.0))
+        if pricing is not None:
+            input_per_m = pricing["input_per_m"]
+            output_per_m = pricing["output_per_m"]
+            cached_per_m = pricing.get("cached_input_per_m", input_per_m)
+            reasoning_per_m = pricing.get("reasoning_per_m", output_per_m)
+            cost_pico = (
+                usage["uncached_prompt_tokens"] * input_per_m
+                + usage["cached_tokens"] * cached_per_m
+                + usage["visible_completion_tokens"] * output_per_m
+                + usage["reasoning_tokens"] * reasoning_per_m
+            )
+            cost_micro = (cost_pico + 500_000) // 1_000_000
         attribution = {
             "visible_output_bytes": total_bytes,
-            "unattributed_output_tokens": 0 if total_bytes else vis,
+            "unattributed_output_tokens": unattributed,
             "items": items,
             "cost_pico_usd": cost_pico,
             "cost_micro_usd": cost_micro,
@@ -206,7 +395,7 @@ def reassemble_stream(raw_chunks, require_done=True, event_filter=None, pricing=
         "message": {
             "response_id": response_id,
             "model": model,
-            "role": role,
+            "role": role if role is not None else "assistant",
             "content": content,
             "finish_reason": finish_reason,
             "done": done_seen,
@@ -235,11 +424,32 @@ def evaluate_case(case, default_name="case"):
                 },
                 "events": sse["events"], "message": None, "usage": None, "attribution": None,
             }
+        event_filter = case.get("event_filter")
+        if event_filter is not None:
+            if (
+                not isinstance(event_filter, list)
+                or not event_filter
+                or not all(isinstance(e, str) for e in event_filter)
+            ):
+                raise SseError("event_filter must be a non-empty list of strings")
+        pricing = case.get("pricing")
+        if pricing is not None:
+            if not isinstance(pricing, dict):
+                raise SseError("pricing must be an object")
+            if "input_per_m" not in pricing or "output_per_m" not in pricing:
+                raise SseError("pricing requires input_per_m and output_per_m")
+            for key in ("input_per_m", "output_per_m", "cached_input_per_m", "reasoning_per_m"):
+                if key in pricing and (
+                    not isinstance(pricing[key], int)
+                    or isinstance(pricing[key], bool)
+                    or pricing[key] < 0
+                ):
+                    raise SseError(f"pricing.{key} must be a non-negative integer")
         res = reassemble_stream(
             raw_chunks,
-            require_done=case.get("require_done", True),
-            event_filter=case.get("event_filter"),
-            pricing=case.get("pricing"),
+            require_done=bool(case.get("require_done", True)),
+            event_filter=event_filter,
+            pricing=pricing,
         )
         return {
             "name": name, "mode": "llm_stream", "valid": True, "error": None,
