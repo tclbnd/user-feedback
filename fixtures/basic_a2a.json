@@ -1,0 +1,79 @@
+{
+  "name": "basic_a2a",
+  "operations": [
+    {
+      "op": "create_task",
+      "taskId": "task-001",
+      "contextId": "ctx-001",
+      "metadata": {
+        "channel": "api"
+      }
+    },
+    {
+      "op": "transition",
+      "taskId": "task-001",
+      "state": "working",
+      "message": "running"
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-001",
+      "artifactId": "art-1",
+      "append": false,
+      "lastChunk": true,
+      "name": "report",
+      "parts": [
+        {
+          "kind": "text",
+          "text": "summary ready"
+        }
+      ]
+    },
+    {
+      "op": "transition",
+      "taskId": "task-001",
+      "state": "completed"
+    },
+    {
+      "op": "get_context",
+      "contextId": "ctx-001"
+    },
+    {
+      "op": "route",
+      "cards": [
+        {
+          "id": "agent-writer",
+          "name": "Writer Agent",
+          "url": "https://writer.example/a2a",
+          "priority": 10,
+          "capabilities": {
+            "streaming": false,
+            "pushNotifications": false
+          },
+          "defaultInputModes": [
+            "text/plain"
+          ],
+          "defaultOutputModes": [
+            "text/markdown"
+          ],
+          "authSchemes": [
+            "bearer"
+          ],
+          "requiredAuth": [],
+          "skills": [
+            {
+              "id": "summarize",
+              "tags": [
+                "summary"
+              ]
+            }
+          ]
+        }
+      ],
+      "requirement": {
+        "inputMode": "text/plain",
+        "outputMode": "text/markdown"
+      }
+    }
+  ]
+}

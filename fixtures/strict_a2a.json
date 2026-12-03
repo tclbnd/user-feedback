@@ -1,0 +1,291 @@
+{
+  "name": "strict_a2a",
+  "operations": [
+    {
+      "op": "create_task",
+      "taskId": "task-1",
+      "contextId": "ctx-1"
+    },
+    {
+      "op": "create_task",
+      "taskId": "task-1",
+      "contextId": "ctx-2"
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "completed"
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-0",
+      "parts": [
+        {
+          "kind": "text",
+          "text": "early"
+        }
+      ]
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "working"
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-1",
+      "append": true,
+      "parts": [
+        {
+          "kind": "text",
+          "text": "orphan"
+        }
+      ]
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-1",
+      "append": false,
+      "lastChunk": false,
+      "parts": [
+        {
+          "kind": "text",
+          "text": "draft"
+        }
+      ]
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-1",
+      "append": false,
+      "lastChunk": false,
+      "parts": [
+        {
+          "kind": "text",
+          "text": "part1"
+        }
+      ]
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-1",
+      "append": true,
+      "lastChunk": true,
+      "parts": [
+        {
+          "kind": "text",
+          "text": "+part2"
+        },
+        {
+          "kind": "data",
+          "data": {
+            "k": 1
+          }
+        }
+      ]
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-1",
+      "append": true,
+      "parts": [
+        {
+          "kind": "text",
+          "text": "late"
+        }
+      ]
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "input-required"
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "working"
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "completed"
+    },
+    {
+      "op": "transition",
+      "taskId": "task-1",
+      "state": "failed"
+    },
+    {
+      "op": "artifact_chunk",
+      "taskId": "task-1",
+      "artifactId": "art-2",
+      "parts": [
+        {
+          "kind": "text",
+          "text": "after-end"
+        }
+      ]
+    },
+    {
+      "op": "create_task",
+      "taskId": "task-2",
+      "contextId": "ctx-1"
+    },
+    {
+      "op": "get_context",
+      "contextId": "ctx-1"
+    },
+    {
+      "op": "route",
+      "cards": [
+        {
+          "id": "agent-no-stream",
+          "name": "NoStream",
+          "url": "https://ns.example/a2a",
+          "priority": 50,
+          "capabilities": {
+            "streaming": false,
+            "pushNotifications": true
+          },
+          "defaultInputModes": [
+            "application/json"
+          ],
+          "defaultOutputModes": [
+            "text/markdown"
+          ],
+          "authSchemes": [
+            "oauth2"
+          ],
+          "requiredAuth": [
+            "oauth2"
+          ],
+          "skills": [
+            {
+              "id": "s1",
+              "tags": [
+                "finance",
+                "report"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-no-auth",
+          "name": "NoAuth",
+          "url": "https://na.example/a2a",
+          "priority": 40,
+          "capabilities": {
+            "streaming": true,
+            "pushNotifications": true
+          },
+          "defaultInputModes": [
+            "application/json"
+          ],
+          "defaultOutputModes": [
+            "text/markdown"
+          ],
+          "authSchemes": [
+            "oauth2"
+          ],
+          "requiredAuth": [
+            "mtls"
+          ],
+          "skills": [
+            {
+              "id": "s1",
+              "tags": [
+                "finance",
+                "report"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-wild",
+          "name": "Wild",
+          "url": "https://wild.example/a2a",
+          "priority": 90,
+          "capabilities": {
+            "streaming": true,
+            "pushNotifications": true
+          },
+          "defaultInputModes": [
+            "*/*"
+          ],
+          "defaultOutputModes": [
+            "text/*"
+          ],
+          "authSchemes": [
+            "oauth2",
+            "bearer"
+          ],
+          "requiredAuth": [
+            "oauth2"
+          ],
+          "skills": [
+            {
+              "id": "s1",
+              "tags": [
+                "finance",
+                "report"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agent-exact",
+          "name": "Exact",
+          "url": "https://exact.example/a2a",
+          "priority": 5,
+          "capabilities": {
+            "streaming": true,
+            "pushNotifications": true
+          },
+          "defaultInputModes": [
+            "application/json; charset=utf-8"
+          ],
+          "defaultOutputModes": [
+            "text/markdown"
+          ],
+          "authSchemes": [
+            "oauth2"
+          ],
+          "requiredAuth": [
+            "oauth2"
+          ],
+          "skills": [
+            {
+              "id": "s1",
+              "tags": [
+                "FINANCE",
+                "Report"
+              ]
+            }
+          ]
+        }
+      ],
+      "requirement": {
+        "inputMode": "application/json",
+        "outputMode": "text/markdown",
+        "requiredTags": [
+          "finance",
+          "report"
+        ],
+        "streaming": true,
+        "pushNotifications": true,
+        "clientAuthSchemes": [
+          "OAuth2"
+        ],
+        "requiredAuthSchemes": [
+          "oauth2"
+        ]
+      }
+    }
+  ]
+}
