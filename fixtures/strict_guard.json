@@ -1,0 +1,54 @@
+{
+  "name": "strict_guard",
+  "operations": [
+    {
+      "op": "parse",
+      "document": "# comment with commas\nquery ParseDemo($tag: Tag = HOT, $n: Int = 5) {\n  top: feed(first: $n, note: \"\"\"\n      hello\n        world\n    \"\"\", filter: {tags: [$tag, NEW], ratio: 1.5e1, active: true, extra: null}) {\n    id, title\n  }\n}\n"
+    },
+    {
+      "op": "analyze",
+      "document": "query A { user { id } } query B { post { id } }"
+    },
+    {
+      "op": "analyze",
+      "document": "query A { viewer { ...UserBase } }\nquery B { post { id } }\nfragment UserBase on User { id, name }\n",
+      "operation_name": "A",
+      "policy": {
+        "max_depth": 3,
+        "max_complexity": 10
+      }
+    },
+    {
+      "op": "analyze",
+      "document": "query Cyclic { ...A }\nfragment A on Query { ...B }\nfragment B on Query { ...A }\n"
+    },
+    {
+      "op": "analyze",
+      "document": "query Main { user { id } }\nfragment Orphan on User { email }\n"
+    },
+    {
+      "op": "analyze",
+      "document": "query Pruned($inc: Boolean = false, $lim: Int = 10) {\n  feed: posts(limit: $lim) {\n    id\n    __typename\n    ... on Post { title }\n    audit @include(if: $inc) { raw { detail } }\n    legacy @skip(if: true) { code }\n  }\n}\n",
+      "policy": {
+        "max_depth": 2,
+        "max_complexity": 40,
+        "ignore_introspection": true,
+        "field_costs": {
+          "Query.posts": 2,
+          "Post.title": 2
+        }
+      }
+    },
+    {
+      "op": "analyze",
+      "document": "query Heavy($n: Int) {\n  orders(first: $n) { id items(limit: 5) { sku price } }\n}\n",
+      "variables": {
+        "n": 10
+      },
+      "policy": {
+        "max_depth": 5,
+        "max_complexity": 100
+      }
+    }
+  ]
+}

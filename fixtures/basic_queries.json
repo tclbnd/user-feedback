@@ -1,0 +1,21 @@
+{
+  "name": "basic_queries",
+  "operations": [
+    {
+      "op": "analyze",
+      "document": "query GetUser { user { id name } }",
+      "policy": {
+        "max_depth": 4,
+        "max_complexity": 20
+      }
+    },
+    {
+      "op": "analyze",
+      "document": "query Profile { user { ...UserCore } } fragment UserCore on User { id email }",
+      "policy": {
+        "max_depth": 4,
+        "max_complexity": 20
+      }
+    }
+  ]
+}
