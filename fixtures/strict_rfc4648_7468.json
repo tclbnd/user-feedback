@@ -1,0 +1,65 @@
+{
+  "name": "strict_rfc4648_7468",
+  "operations": [
+    {
+      "op": "decode",
+      "encoding": "base16",
+      "text": "ABC"
+    },
+    {
+      "op": "decode",
+      "encoding": "base16",
+      "text": "dead",
+      "case_insensitive": false
+    },
+    {
+      "op": "decode",
+      "encoding": "base32hex",
+      "text": "CPNMUOJ1E8======"
+    },
+    {
+      "op": "decode",
+      "encoding": "base64",
+      "text": "AB=="
+    },
+    {
+      "op": "decode",
+      "encoding": "base32",
+      "text": "AB======"
+    },
+    {
+      "op": "decode",
+      "encoding": "base64",
+      "text": "Zg=",
+      "padding_mode": "optional"
+    },
+    {
+      "op": "decode",
+      "encoding": "base64url",
+      "text": "-_7w",
+      "padding_mode": "forbidden"
+    },
+    {
+      "op": "parse_pem",
+      "text": "Issuer: Demo Root CA\r\n-----BEGIN CERTIFICATE-----\r\nQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\r\nQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\r\n-----END CERTIFICATE-----\r\nIntermediate separator note\n-----BEGIN RSA PUBLIC KEY-----\nAQ==\n-----END RSA PUBLIC KEY-----\nTrailing text ignored\n"
+    },
+    {
+      "op": "parse_pem",
+      "text": "-----BEGIN CERTIFICATE-----\nZm9v\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "op": "parse_pem",
+      "text": "-----BEGIN CERTIFICATE-----\nZm9v\n"
+    },
+    {
+      "op": "parse_pem",
+      "text": "-----BEGIN CERTIFICATE-----\nAB==\n-----END CERTIFICATE-----\n"
+    },
+    {
+      "op": "reencode_pem",
+      "text": "Issuer: Demo Root CA\r\n-----BEGIN CERTIFICATE-----\r\nQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\r\nQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\r\n-----END CERTIFICATE-----\r\nIntermediate separator note\n-----BEGIN RSA PUBLIC KEY-----\nAQ==\n-----END RSA PUBLIC KEY-----\nTrailing text ignored\n",
+      "line_width": 64,
+      "eol": "\n"
+    }
+  ]
+}

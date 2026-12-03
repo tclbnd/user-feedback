@@ -1,0 +1,28 @@
+{
+  "name": "basic_codec",
+  "operations": [
+    {
+      "op": "encode",
+      "encoding": "base16",
+      "data_hex": "666f6f"
+    },
+    {
+      "op": "encode",
+      "encoding": "base32",
+      "data_hex": "666f6f"
+    },
+    {
+      "op": "decode",
+      "encoding": "base64",
+      "text": "Zm9v"
+    },
+    {
+      "op": "parse_pem",
+      "text": "-----BEGIN CERTIFICATE-----\nZm9v\n-----END CERTIFICATE-----\n"
+    },
+    {
+      "op": "reencode_pem",
+      "text": "-----BEGIN CERTIFICATE-----\nZm9v\n-----END CERTIFICATE-----\n"
+    }
+  ]
+}
