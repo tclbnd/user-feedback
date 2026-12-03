@@ -1,11 +1,14 @@
 """Basic unit tests for corsgate."""
 import json
+import sys
 import unittest
 from pathlib import Path
 
-from corsgate import evaluate_case
-
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from corsgate import evaluate_case  # noqa: E402
 
 
 class BasicCorsGateTest(unittest.TestCase):
