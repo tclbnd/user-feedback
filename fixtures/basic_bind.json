@@ -1,0 +1,79 @@
+{
+  "name": "basic_bind",
+  "operations": [
+    {
+      "op": "bind",
+      "tool": {
+        "name": "search_docs",
+        "params": [
+          {
+            "name": "query",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "limit",
+            "type": "integer",
+            "default": 10
+          },
+          {
+            "name": "api_key",
+            "type": "string"
+          },
+          {
+            "name": "tenant_id",
+            "type": "string",
+            "injected": true
+          }
+        ],
+        "redact_paths": [
+          "api_key"
+        ]
+      },
+      "raw_args": {
+        "query": "quota",
+        "api_key": "k-alpha-999"
+      },
+      "runtime_context": {
+        "tenant_id": "t-01"
+      }
+    },
+    {
+      "op": "batch_bind",
+      "tools": [
+        {
+          "name": "fetch_profile",
+          "params": [
+            {
+              "name": "user_id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "verbose",
+              "type": "boolean",
+              "default": false
+            },
+            {
+              "name": "auth_user",
+              "type": "string",
+              "injected": true
+            }
+          ]
+        }
+      ],
+      "calls": [
+        {
+          "call_id": "c-1",
+          "tool_name": "fetch_profile",
+          "raw_args": {
+            "user_id": "u-42"
+          },
+          "runtime_context": {
+            "auth_user": "svc-bot"
+          }
+        }
+      ]
+    }
+  ]
+}
