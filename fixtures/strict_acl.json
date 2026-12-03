@@ -1,0 +1,210 @@
+{
+  "name": "strict_acl",
+  "agents": {
+    "agent_ops": {
+      "roles": [
+        "ops",
+        "approver"
+      ]
+    },
+    "agent_sec": {
+      "roles": [
+        "approver"
+      ]
+    },
+    "agent_intern": {
+      "roles": [
+        "viewer"
+      ]
+    }
+  },
+  "tools": {
+    "fs.read": {
+      "risk": "low",
+      "deny_unknown_params": true,
+      "param_rules": {
+        "path": {
+          "required": true,
+          "posix_path_prefixes": [
+            "/data/app"
+          ]
+        }
+      }
+    },
+    "net.fetch": {
+      "risk": "medium",
+      "param_rules": {
+        "url": {
+          "required": true,
+          "allowed_domains": [
+            "api.example.com",
+            "*.trusted.org"
+          ]
+        }
+      }
+    },
+    "db.query": {
+      "risk": "high",
+      "param_rules": {
+        "mode": {
+          "required": true,
+          "enum": [
+            "read",
+            "migrate"
+          ]
+        }
+      }
+    },
+    "db.drop": {
+      "risk": "critical",
+      "param_rules": {
+        "table": {
+          "required": true,
+          "regex": "^[a-z_]{3,20}$"
+        }
+      }
+    }
+  },
+  "policies": [
+    {
+      "id": "p_allow_ops_all_db",
+      "effect": "allow",
+      "roles": [
+        "ops"
+      ],
+      "tools": [
+        "db.*"
+      ]
+    },
+    {
+      "id": "p_deny_drop",
+      "effect": "deny",
+      "roles": [
+        "*"
+      ],
+      "tools": [
+        "db.drop"
+      ]
+    },
+    {
+      "id": "p_approve_high_db",
+      "effect": "require_approval",
+      "roles": [
+        "ops"
+      ],
+      "tools": [
+        "db.*"
+      ],
+      "risks": [
+        "high",
+        "critical"
+      ],
+      "approver_roles": [
+        "approver"
+      ],
+      "approval_ttl_sec": 60
+    },
+    {
+      "id": "p_allow_fs_net",
+      "effect": "allow",
+      "roles": [
+        "ops"
+      ],
+      "tools": [
+        "fs.*",
+        "net.*"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "op": "invoke",
+      "now": 10,
+      "agent_id": "agent_ops",
+      "tool": "db.drop",
+      "action": "drop",
+      "params": {
+        "table": "orders"
+      }
+    },
+    {
+      "op": "invoke",
+      "now": 20,
+      "agent_id": "agent_ops",
+      "tool": "fs.read",
+      "action": "read",
+      "params": {
+        "path": "/data/app2/secret.csv"
+      }
+    },
+    {
+      "op": "invoke",
+      "now": 30,
+      "agent_id": "agent_ops",
+      "tool": "fs.read",
+      "action": "read",
+      "params": {
+        "path": "/data/app/../secret/key"
+      }
+    },
+    {
+      "op": "invoke",
+      "now": 40,
+      "agent_id": "agent_ops",
+      "tool": "net.fetch",
+      "action": "get",
+      "params": {
+        "url": "https://api.example.com@evil.com/v1"
+      }
+    },
+    {
+      "op": "invoke",
+      "now": 50,
+      "agent_id": "agent_ops",
+      "tool": "db.query",
+      "action": "run",
+      "params": {
+        "mode": "migrate"
+      }
+    },
+    {
+      "op": "decide_approval",
+      "now": 60,
+      "approval_id": "apr-0001",
+      "approver_id": "agent_ops",
+      "decision": "approve",
+      "comment": "self approve"
+    },
+    {
+      "op": "decide_approval",
+      "now": 70,
+      "approval_id": "apr-0001",
+      "approver_id": "agent_sec",
+      "decision": "approve",
+      "comment": "verified"
+    },
+    {
+      "op": "execute_approved",
+      "now": 80,
+      "approval_id": "apr-0001",
+      "agent_id": "agent_ops"
+    },
+    {
+      "op": "execute_approved",
+      "now": 85,
+      "approval_id": "apr-0001",
+      "agent_id": "agent_ops"
+    },
+    {
+      "op": "verify_chain"
+    },
+    {
+      "op": "verify_chain",
+      "tamper": {
+        "index": 4,
+        "field": "decision",
+        "value": "allow"
+      }
+    }
+  ]
+}
