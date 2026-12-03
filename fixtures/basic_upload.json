@@ -1,0 +1,19 @@
+{
+  "name": "basic_upload",
+  "operations": [
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=BOUND1",
+      "body_b64": "LS1CT1VORDENCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGl0bGUiDQoNCnF1YXJ0ZXJseS1yZXBvcnQNCi0tQk9VTkQxDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImRvYyI7IGZpbGVuYW1lPSJyZXBvcnQudHh0Ig0KQ29udGVudC1UeXBlOiB0ZXh0L3BsYWluDQoNCmhlbGxvIHdvcmxkDQotLUJPVU5EMS0tDQo="
+    },
+    {
+      "op": "parse_chunks",
+      "content_type": "multipart/form-data; boundary=BOUND2",
+      "chunks_b64": [
+        "LS1CT1VORDINCkNvbnRlbnQtRGlzcG9zaQ==",
+        "dGlvbjogZm9ybS1kYXRhOyBuYW1lPSJ0YWciDQoNCnYxDQo=",
+        "LS1CT1VORDINCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGFnIg0KDQp2Mg0KLS1CT1VORDItLQ0K"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "name": "strict_rfc7578",
+  "operations": [
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=\"bound (a/b): 1\"",
+      "body_b64": "aWdub3JlZCBwcmVhbWJsZSAtLWJvdW5kIChhL2IpOiAxIGlubGluZQ0KLS1ib3VuZCAoYS9iKTogMQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJib2R5Ig0KDQppbmxpbmUgLS1ib3VuZCAoYS9iKTogMSBzdGF5cw0KLS1ib3VuZCAoYS9iKTogMWV4dHJhDQoNCi0tYm91bmQgKGEvYik6IDEtLQ0KaWdub3JlZCBlcGlsb2d1ZQ0KLS1ib3VuZCAoYS9iKTogMQ0K"
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=RFC8187",
+      "body_b64": "LS1SRkM4MTg3DQpDT05URU5ULURJU1BPU0lUSU9OOiBGT1JNLURBVEE7IE5BTUU9InVwbG9hZCI7IGZpbGVuYW1lPSJmYWxsYmFjay5jc3YiOyBGSUxFTkFNRSo9VVRGLTgnJyVFNSVBRCVBMyVFNSVCQSVBNiVFNiU4QSVBNSVFOCVBMSVBOCUyMDIwMjYuY3N2DQpDb250ZW50LVR5cGU6IHRleHQvY3N2OyBjaGFyc2V0PXV0Zi04DQpYLU1ldGE6IGZpcnN0DQp4LW1ldGE6IHNlY29uZA0KDQpjb2wxLGNvbDINCjEsMg0KLS1SRkM4MTg3LS0NCg=="
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=UNCLOSED",
+      "body_b64": "LS1VTkNMT1NFRA0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJrIg0KDQp2YWwNCg=="
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=SAFE1",
+      "body_b64": "LS1TQUZFMQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmIjsgZmlsZW5hbWU9Ii4uL3NlY3JldC5lbnYiDQoNCmRhdGENCi0tU0FGRTEtLQ0K"
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=SAFE2",
+      "body_b64": "LS1TQUZFMg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmIjsgZmlsZW5hbWU9Ii91cGxvYWRzL3JlcG9ydHMvcTMuY3N2Ig0KDQoxLDINCi0tU0FGRTItLQ0K",
+      "filename_policy": "sanitize"
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=CS1",
+      "body_b64": "LS1DUzENCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ibm90ZSINCg0KY2Fm6Q0KLS1DUzENCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idXRmX25vdGUiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9VVRGLTgNCg0K5Lit5paHDQotLUNTMQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJfY2hhcnNldF8iDQoNCklTTy04ODU5LTENCi0tQ1MxLS0NCg=="
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "body_b64": "LS1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJ4Ig0KDQoxDQotLWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhLS0NCg=="
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/form-data; boundary=NONAME",
+      "body_b64": "LS1OT05BTUUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgZmlsZW5hbWU9Im9ubHkudHh0Ig0KDQphYmMNCi0tTk9OQU1FLS0NCg=="
+    },
+    {
+      "op": "parse",
+      "content_type": "multipart/mixed; boundary=X",
+      "body_b64": "LS1YDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImEiDQoNCjENCi0tWC0tDQo="
+    },
+    {
+      "op": "parse_chunks",
+      "content_type": "multipart/form-data; boundary=STREAM9",
+      "chunks_b64": [
+        "LS1T",
+        "VFJF",
+        "QU05",
+        "DQpD",
+        "b250",
+        "ZW50",
+        "LURp",
+        "c3Bv",
+        "c2l0",
+        "aW9u",
+        "OiBm",
+        "b3Jt",
+        "LWRh",
+        "dGE7",
+        "IG5h",
+        "bWU9",
+        "Iml0",
+        "ZW0i",
+        "DQoN",
+        "Cm9u",
+        "ZQ0K",
+        "LS1T",
+        "VFJF",
+        "QU05",
+        "DQpD",
+        "b250",
+        "ZW50",
+        "LURp",
+        "c3Bv",
+        "c2l0",
+        "aW9u",
+        "OiBm",
+        "b3Jt",
+        "LWRh",
+        "dGE7",
+        "IG5h",
+        "bWU9",
+        "Iml0",
+        "ZW0i",
+        "DQoN",
+        "Cg0K",
+        "LS1T",
+        "VFJF",
+        "QU05",
+        "DQpD",
+        "b250",
+        "ZW50",
+        "LURp",
+        "c3Bv",
+        "c2l0",
+        "aW9u",
+        "OiBm",
+        "b3Jt",
+        "LWRh",
+        "dGE7",
+        "IG5h",
+        "bWU9",
+        "Iml0",
+        "ZW0i",
+        "DQoN",
+        "CnR3",
+        "bw0K",
+        "LS1T",
+        "VFJF",
+        "QU05",
+        "LS0="
+      ]
+    }
+  ]
+}
