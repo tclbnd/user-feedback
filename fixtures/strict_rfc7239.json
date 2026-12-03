@@ -1,0 +1,114 @@
+{
+  "name": "strict_rfc7239",
+  "operations": [
+    {
+      "op": "resolve",
+      "peer": "[2001:db8:1::10]:443",
+      "headers": {
+        "Forwarded": [
+          "note=\"edge,1;zone=a\";FOR=\"[2001:0db8:0000::0001]:4711\";PROTO=HTTPS;HOST=\"Api.Example.Com:8443\"",
+          "for=\"[2001:db8:1::2]\";by=\"_gw1\""
+        ]
+      },
+      "trusted_proxies": [
+        "2001:db8:1::/48"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "X-Forwarded-For": "8.8.8.8, 203.0.113.9, 10.0.0.2",
+        "X-Forwarded-Proto": "http, https, http",
+        "X-Forwarded-Host": "evil.test, real.example.com, internal.svc"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "X-Forwarded-For": "10.0.0.9, 10.0.0.2"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "198.51.100.5:1234",
+      "headers": {
+        "Forwarded": "for=1.2.3.4;proto=https",
+        "X-Forwarded-For": "1.2.3.4"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "Forwarded": "for=\"_edge1:443\";by=_proxy1;proto=https"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "Forwarded": "for=198.51.100.1;For=198.51.100.2"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "Forwarded": "for=198.51.100.1;proto=https",
+        "X-Forwarded-For": "203.0.113.9"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ],
+      "header_policy": "strict_no_conflict"
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "Forwarded": "for=198.51.100.1;proto=ftp"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "Forwarded": "for=198.51.100.1;host=\"api.example.com:080\""
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5",
+      "headers": {
+        "X-Forwarded-For": "198.51.100.1, 10.0.0.2, 10.0.0.3"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ],
+      "max_hops": 2
+    }
+  ]
+}

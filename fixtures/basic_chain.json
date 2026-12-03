@@ -1,0 +1,27 @@
+{
+  "name": "basic_chain",
+  "operations": [
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5:54321",
+      "headers": {
+        "Forwarded": "for=198.51.100.17;proto=https;host=api.example.com"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "op": "resolve",
+      "peer": "10.0.0.5:54322",
+      "headers": {
+        "X-Forwarded-For": "203.0.113.42",
+        "X-Forwarded-Proto": "https",
+        "X-Forwarded-Host": "web.example.com"
+      },
+      "trusted_proxies": [
+        "10.0.0.0/8"
+      ]
+    }
+  ]
+}
