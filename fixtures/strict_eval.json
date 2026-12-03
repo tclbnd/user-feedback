@@ -1,0 +1,265 @@
+{
+  "name": "strict_eval",
+  "operations": [
+    {
+      "op": "evaluate",
+      "judgments": [
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "alpha",
+          "model_b": "beta",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "beta",
+          "model_b": "alpha",
+          "order": "AB",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p1",
+          "judge_id": "j2",
+          "model_a": "alpha",
+          "model_b": "beta",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p1",
+          "judge_id": "j2",
+          "model_a": "alpha",
+          "model_b": "beta",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "alpha",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "alpha",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j2",
+          "model_a": "alpha",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j2",
+          "model_a": "alpha",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p3",
+          "judge_id": "j1",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p3",
+          "judge_id": "j1",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p3",
+          "judge_id": "j2",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p3",
+          "judge_id": "j2",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p4",
+          "judge_id": "j1",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "tie"
+        },
+        {
+          "prompt_id": "p4",
+          "judge_id": "j1",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "tie"
+        },
+        {
+          "prompt_id": "p4",
+          "judge_id": "j2",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "AB",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p4",
+          "judge_id": "j2",
+          "model_a": "beta",
+          "model_b": "gamma",
+          "order": "BA",
+          "winner": "second"
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "judgments": [
+        {
+          "prompt_id": "q1",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "q1",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "q2",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "q2",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "q3",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "second"
+        }
+      ],
+      "config": {
+        "require_paired": true
+      }
+    },
+    {
+      "op": "evaluate",
+      "judgments": [
+        {
+          "prompt_id": "q1",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "q1",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "q2",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "q2",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "q3",
+          "judge_id": "j1",
+          "model_a": "m1",
+          "model_b": "m2",
+          "order": "AB",
+          "winner": "second"
+        }
+      ],
+      "config": {
+        "require_paired": false
+      }
+    },
+    {
+      "op": "rank",
+      "matches": [
+        {
+          "model_a": "alpha",
+          "model_b": "beta",
+          "winner": "alpha"
+        },
+        {
+          "model_a": "alpha",
+          "model_b": "gamma",
+          "winner": "alpha"
+        },
+        {
+          "model_a": "beta",
+          "model_b": "gamma",
+          "winner": "beta"
+        },
+        {
+          "model_a": "delta",
+          "model_b": "gamma",
+          "winner": "tie"
+        }
+      ],
+      "config": {
+        "prior": 0.5,
+        "tol": 1e-09,
+        "base_elo": 1000.0,
+        "scale": 400.0
+      }
+    }
+  ]
+}

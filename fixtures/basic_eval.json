@@ -1,0 +1,79 @@
+{
+  "name": "basic_eval",
+  "operations": [
+    {
+      "op": "evaluate",
+      "judgments": [
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "AB",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "BA",
+          "winner": "first"
+        }
+      ]
+    },
+    {
+      "op": "pair_audit",
+      "judgments": [
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "AB",
+          "winner": "first"
+        },
+        {
+          "prompt_id": "p1",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "BA",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "AB",
+          "winner": "second"
+        },
+        {
+          "prompt_id": "p2",
+          "judge_id": "j1",
+          "model_a": "model_a",
+          "model_b": "model_b",
+          "order": "BA",
+          "winner": "first"
+        }
+      ]
+    }
+  ]
+}
