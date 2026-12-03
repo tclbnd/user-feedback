@@ -1,0 +1,125 @@
+{
+  "name": "strict_rateledger",
+  "tiers": {
+    "pro": {
+      "rules": [
+        {
+          "id": "tb_fine",
+          "type": "token_bucket",
+          "capacity": 3,
+          "refill_tokens": 1,
+          "refill_ms": 300
+        },
+        {
+          "id": "sw_sec",
+          "type": "sliding_window",
+          "limit": 2,
+          "window_ms": 1000
+        },
+        {
+          "id": "ep_pay",
+          "type": "sliding_window",
+          "limit": 1,
+          "window_ms": 2500,
+          "endpoints": [
+            "/pay"
+          ]
+        }
+      ]
+    },
+    "free": {
+      "rules": [
+        {
+          "id": "free_tb",
+          "type": "token_bucket",
+          "capacity": 2,
+          "refill_tokens": 1,
+          "refill_ms": 1000
+        }
+      ]
+    }
+  },
+  "tenants": {
+    "t_pro": "pro",
+    "t_free": "free"
+  },
+  "operations": [
+    {
+      "op": "parse_time",
+      "timestamp": "2024-02-29t23:59:59.050000123-00:00"
+    },
+    {
+      "op": "parse_time",
+      "timestamp": "2017-01-01T07:59:60+08:00"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:00.000Z",
+      "cost": 1,
+      "endpoint": "/pay"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:00.100Z",
+      "cost": 1,
+      "endpoint": "/pay"
+    },
+    {
+      "op": "inspect",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:00.200Z",
+      "endpoint": "/pay"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:00.300Z",
+      "cost": 1,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T08:00:00.500+08:00",
+      "cost": 1,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:01.000Z",
+      "cost": 1,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_pro",
+      "timestamp": "2025-06-01T00:00:01.000Z",
+      "cost": 3,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_free",
+      "timestamp": "2025-06-01T00:00:00.000Z",
+      "cost": 2,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_free",
+      "timestamp": "2025-06-01T00:00:00.000Z",
+      "cost": 1,
+      "endpoint": "/read"
+    },
+    {
+      "op": "check",
+      "tenant": "t_free",
+      "timestamp": "2025-06-01T00:00:00.000Z",
+      "cost": 3,
+      "endpoint": "/read"
+    }
+  ]
+}

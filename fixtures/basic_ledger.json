@@ -1,0 +1,43 @@
+{
+  "name": "basic_ledger",
+  "tiers": {
+    "standard": {
+      "rules": [
+        {
+          "id": "api_burst",
+          "type": "token_bucket",
+          "capacity": 2,
+          "refill_tokens": 1,
+          "refill_ms": 1000
+        }
+      ]
+    }
+  },
+  "tenants": {
+    "acme": "standard"
+  },
+  "operations": [
+    {
+      "op": "parse_time",
+      "timestamp": "2025-01-01T00:00:00.500Z"
+    },
+    {
+      "op": "check",
+      "tenant": "acme",
+      "timestamp": "2025-01-01T00:00:00Z",
+      "cost": 1
+    },
+    {
+      "op": "check",
+      "tenant": "acme",
+      "timestamp": "2025-01-01T00:00:00Z",
+      "cost": 1
+    },
+    {
+      "op": "check",
+      "tenant": "acme",
+      "timestamp": "2025-01-01T00:00:00Z",
+      "cost": 1
+    }
+  ]
+}
