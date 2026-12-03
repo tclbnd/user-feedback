@@ -1,0 +1,64 @@
+{
+  "name": "basic_queries",
+  "documents": [
+    {
+      "id": "d1",
+      "title": "Enterprise RAG Guide",
+      "body": "Hybrid vector search pipeline for knowledge retrieval.",
+      "tag": [
+        "rag",
+        "llm-ops"
+      ],
+      "author": "alice",
+      "date": "2025-03-15"
+    },
+    {
+      "id": "d2",
+      "title": "LLM Serving Notes",
+      "body": "Vectorized search benchmark with quantization and cache.",
+      "tag": [
+        "llm-serving",
+        "draft"
+      ],
+      "author": "bob",
+      "date": "2025-06-20"
+    },
+    {
+      "id": "d3",
+      "title": "Vector Index Design",
+      "body": "Production vector storage and sparse ranking.",
+      "tag": [
+        "retrieval",
+        "prod"
+      ],
+      "author": "carol",
+      "date": "2024-02-29"
+    },
+    {
+      "id": "d4",
+      "title": "Search FAQ",
+      "body": "Vector fast search latency analysis and tuning.",
+      "tag": [
+        "vector",
+        "search",
+        "legacy"
+      ],
+      "author": "dave",
+      "date": "2025-12-01"
+    }
+  ],
+  "operations": [
+    {
+      "op": "search",
+      "query": "title:rag AND body:vector"
+    },
+    {
+      "op": "search",
+      "query": "date:[2025-01-01 TO 2025-09-01]"
+    },
+    {
+      "op": "search",
+      "query": "tag:llm* AND body:cache"
+    }
+  ]
+}
