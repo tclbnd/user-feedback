@@ -1,0 +1,49 @@
+{
+  "name": "basic_routes",
+  "operations": [
+    {
+      "op": "parse_cidr",
+      "cidr": "10.0.0.0/24"
+    },
+    {
+      "op": "lookup",
+      "routes": [
+        {
+          "id": "r1",
+          "cidr": "10.0.0.0/16",
+          "action": "allow",
+          "metric": 20,
+          "next_hop": "10.0.0.1"
+        },
+        {
+          "id": "r2",
+          "cidr": "10.0.1.0/24",
+          "action": "deny",
+          "metric": 10,
+          "next_hop": "10.0.1.1"
+        }
+      ],
+      "queries": [
+        "10.0.1.42",
+        "10.0.2.9"
+      ]
+    },
+    {
+      "op": "summarize",
+      "cidrs": [
+        "10.0.2.0/24",
+        "10.0.0.0/24"
+      ]
+    },
+    {
+      "op": "exclude",
+      "include": [
+        "10.0.0.0/24",
+        "10.0.2.0/24"
+      ],
+      "exclude": [
+        "10.0.0.0/24"
+      ]
+    }
+  ]
+}

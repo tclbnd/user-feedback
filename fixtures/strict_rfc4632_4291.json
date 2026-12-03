@@ -1,0 +1,125 @@
+{
+  "name": "strict_rfc4632_4291",
+  "operations": [
+    {
+      "op": "parse_cidr",
+      "cidr": "10.0.0.1/24",
+      "strict_host_bits": true
+    },
+    {
+      "op": "parse_cidr",
+      "cidr": "10.0.0.1/24",
+      "strict_host_bits": false
+    },
+    {
+      "op": "parse_cidr",
+      "cidr": "010.0.0.0/8"
+    },
+    {
+      "op": "parse_cidr",
+      "cidr": "2001::db8::/32"
+    },
+    {
+      "op": "parse_cidr",
+      "cidr": "::ffff:192.0.2.0/120"
+    },
+    {
+      "op": "lookup",
+      "routes": [
+        {
+          "id": "r_metric_high",
+          "cidr": "10.10.0.0/24",
+          "action": "allow",
+          "metric": 50,
+          "next_hop": "10.0.0.2"
+        },
+        {
+          "id": "r_metric_low",
+          "cidr": "10.10.0.0/24",
+          "action": "deny",
+          "metric": 5,
+          "next_hop": "10.0.0.1"
+        },
+        {
+          "id": "r_tie_first",
+          "cidr": "10.20.0.0/24",
+          "action": "allow",
+          "metric": 10,
+          "next_hop": "10.0.0.3"
+        },
+        {
+          "id": "r_tie_second",
+          "cidr": "10.20.0.0/24",
+          "action": "deny",
+          "metric": 10,
+          "next_hop": "10.0.0.4"
+        }
+      ],
+      "queries": [
+        "10.10.0.5",
+        "10.20.0.5"
+      ]
+    },
+    {
+      "op": "lookup",
+      "ipv4_mapped_policy": "separate",
+      "routes": [
+        {
+          "id": "v4_deny",
+          "cidr": "192.0.2.0/24",
+          "action": "deny",
+          "metric": 1
+        },
+        {
+          "id": "v6_default",
+          "cidr": "::/0",
+          "action": "allow",
+          "metric": 100
+        }
+      ],
+      "queries": [
+        "::ffff:192.0.2.1"
+      ]
+    },
+    {
+      "op": "lookup",
+      "ipv4_mapped_policy": "map_to_ipv4",
+      "routes": [
+        {
+          "id": "v4_deny",
+          "cidr": "192.0.2.0/24",
+          "action": "deny",
+          "metric": 1
+        },
+        {
+          "id": "v6_default",
+          "cidr": "::/0",
+          "action": "allow",
+          "metric": 100
+        }
+      ],
+      "queries": [
+        "::ffff:192.0.2.1"
+      ]
+    },
+    {
+      "op": "summarize",
+      "cidrs": [
+        "10.1.0.128/25",
+        "10.1.0.64/26",
+        "10.1.0.0/26",
+        "10.0.1.0/24",
+        "10.0.2.0/24"
+      ]
+    },
+    {
+      "op": "exclude",
+      "include": [
+        "10.0.0.0/24"
+      ],
+      "exclude": [
+        "10.0.0.64/26"
+      ]
+    }
+  ]
+}
