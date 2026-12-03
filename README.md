@@ -4,7 +4,7 @@ Zero-dependency Python 3.9 LLM-as-a-Judge pairwise position-debiasing, multi-jud
 
 ## Layout
 
-- `evaljudge/__init__.py`, `evaljudge/pairwise.py`, `evaljudge/rating.py`: Exports `EvalJudgeError`, `debias_pairwise_judgments`, `aggregate_multi_judge`, `fit_bradley_terry`, `evaluate_judgments`, `evaluate_case`.
+- `evaljudge/__init__.py`, `evaljudge/pairwise.py`, `evaljudge/rating.py`: Exports `EvalJudgeError`, `OperationError`, `validate_config`, `debias_pairwise_judgments`, `aggregate_multi_judge`, `fit_bradley_terry`, `evaluate_judgments`, `evaluate_case`.
 - `evaljudge_check.py`: CLI entry point; `fixtures/`: JSON cases (`basic_eval.json`, `strict_eval.json`); `tests/test_evaljudge.py`: `unittest` suite.
 
 ## CLI & Input JSON
@@ -53,9 +53,19 @@ Structural errors (non-dict case, empty `operations`, unknown `op`, empty `judgm
   - For $K \ge 2$, apply symmetric all-pairs prior $\alpha = \text{prior} / (K - 1)$ so smoothed wins are $w_i = \sum_{j \neq i} W_{ij} + \text{prior}$ and smoothed pair counts are $\tilde{n}_{ij} = n_{ij} + 2\alpha$ (prevents divergence on undefeated/winless models and disconnected graphs).
   - Starting from constant $p_i^{(0)} = 1.0$, run synchronous MM updates:
     `p_raw[i] = w[i] / sum(n_tilde[i][j] / (p[i] + p[j]) for j != i)`, then normalize by geometric mean `g = exp(mean(log(p_raw)))`, `p_next[i] = p_raw[i] / g`.
-  - Stop when `max(abs(log(p_next[i]) - log(p[i]))) < tol` (default `1e-9`) or `max_iter` reached.
-  - Map to Elo centered at `base_elo` (`1000.0`): `elo = round(base_elo + scale * log10(p[i]), 4)`, `bt_strength = round(p[i], 6)`, `win_rate = round((wins + 0.5 * ties) / matches, 4)`.
+  - Stop when `max(abs(log(p_next[i]) - log(p[i]))) < tol` (default `1e-9`) or `max_iter` reached; the latter reports `"converged": false` while still returning the best-effort centered board.
+  - Map to Elo centered at `base_elo` (`1000.0`): `elo = round(base_elo + scale * log10(p[i]), 4)`, `bt_strength = round(p[i], 6)`, `win_rate = round((wins + 0.5 * ties) / matches, 4)`. The geometric-mean re-centering keeps the mean log-strength at zero, so the leaderboard stays anchored at `base_elo` regardless of model count.
   - Sort `leaderboard` deterministically by `(-elo, -win_rate, model)` and assign 1-based `rank`.
+  - `bt_convergence` reports `converged`, `prior`, `tol`, `iterations` and `max_iter`.
+
+### Operation-level error isolation
+
+Data-level failures do not invalidate the whole case: the offending result is emitted with `"ok": false` and a stable `error_code`, sibling operations still run, and the CLI still exits `0`.
+
+- `UNPAIRED_JUDGMENT`: a complete `AB`/`BA` counterpart is missing while `require_paired` is true (for `evaluate`/`pair_audit`). With `require_paired: false` the orphan half-rounds are returned in `unpaired_records` (canonicalized) and excluded from every statistic instead.
+- `DUPLICATE_JUDGMENT`: two records share the same canonical `(prompt_id, judge_id, canon_a, canon_b, canon_order)` identity.
+
+Structural failures (bad case shape, unknown `op`, invalid record/config types or ranges, empty `judgments`/`matches`) still raise `EvalJudgeError`, mark the case `"valid": false` and make the CLI exit `1`.
 
 ## Output Contract
 
@@ -69,7 +79,7 @@ Structural errors (non-dict case, empty `operations`, unknown `op`, empty `judgm
       "op": "evaluate", "ok": true, "error_code": null, "error": null,
       "paired_results": [...], "unpaired_records": [], "judge_stats": {...},
       "aggregated_matches": [...], "inter_judge_agreement": [], "overall_agreement_rate": null,
-      "bt_convergence": {"converged": true, "prior": 0.5, "tol": 1e-09},
+      "bt_convergence": {"converged": true, "prior": 0.5, "tol": 1e-09, "iterations": 2, "max_iter": 10000},
       "leaderboard": [{"rank": 1, "model": "model_a", "elo": 1000.0, "bt_strength": 1.0, "matches": 2, "wins": 1, "losses": 1, "ties": 0, "win_rate": 0.5}]
     }
   ]
