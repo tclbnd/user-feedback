@@ -1,0 +1,44 @@
+{
+  "name": "basic_digest",
+  "server": {
+    "realm": "api@example.com",
+    "users": {
+      "alice": "secret123"
+    },
+    "algorithm": "MD5",
+    "qop": [
+      "auth"
+    ],
+    "domain": [
+      "/api"
+    ],
+    "opaque": "op-basic",
+    "nonce_ttl": 300
+  },
+  "operations": [
+    {
+      "op": "challenge",
+      "now": 1700000000,
+      "nonce": "n-basic-1"
+    },
+    {
+      "op": "verify",
+      "now": 1700000010,
+      "method": "GET",
+      "request_uri": "/api/orders",
+      "authorization": "Digest username=\"alice\", realm=\"api@example.com\", nonce=\"n-basic-1\", uri=\"/api/orders\", algorithm=MD5, qop=auth, nc=00000001, cnonce=\"c001\", opaque=\"op-basic\", response=\"8566a9813b0ff1a009efedd86b3cbdf1\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000020,
+      "method": "GET",
+      "request_uri": "/api/orders",
+      "retry_nonce": "n-basic-retry",
+      "authorization": "Digest username=\"alice\", realm=\"api@example.com\", nonce=\"n-basic-1\", uri=\"/api/orders\", algorithm=MD5, qop=auth, nc=00000002, cnonce=\"c002\", opaque=\"op-basic\", response=\"651f25e2e773484b40200baeddcbd65d\""
+    },
+    {
+      "op": "snapshot",
+      "now": 1700000030
+    }
+  ]
+}

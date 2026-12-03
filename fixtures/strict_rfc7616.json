@@ -1,0 +1,174 @@
+{
+  "name": "strict_rfc7616",
+  "server": {
+    "realm": "api, \"prod\" v1",
+    "users": {
+      "alice": "s3cr3t!",
+      "Jäsøn Doe": "nordic-pass",
+      "张三": "cn-pass-88"
+    },
+    "algorithm": "SHA-256",
+    "qop": [
+      "auth",
+      "auth-int"
+    ],
+    "domain": [
+      "/api",
+      "/admin/"
+    ],
+    "opaque": "op,7616",
+    "nonce_ttl": 60,
+    "userhash": true,
+    "charset_utf8": true
+  },
+  "operations": [
+    {
+      "op": "challenge",
+      "now": 1700000000,
+      "nonce": "n-sha256"
+    },
+    {
+      "op": "verify",
+      "now": 1700000005,
+      "method": "POST",
+      "request_uri": "/api/v1/orders?page=1",
+      "body": "{\"item\":\"book\",\"qty\":2}",
+      "response_body": "{\"id\":42}",
+      "nextnonce": "n-next-1",
+      "authorization": "diGeSt username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=sha-256, qop=Auth-Int, nc=00000001, cnonce=\"cn,1\", opaque=\"op,7616\", x-trace=\"t,1\", response=\"A668734481F840F329A2339856C761DFABF050E914CA4E817192D5C6FEC70C44\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000006,
+      "method": "POST",
+      "request_uri": "/api/v1/orders?page=1",
+      "body": "{\"item\":\"book\",\"qty\":9}",
+      "retry_nonce": "r-body",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth-int, nc=00000002, cnonce=\"cn,2\", opaque=\"op,7616\", response=\"a99fa04d617ee67c6e3fa8b87db0502cb4089f30501f27f498896191c0410357\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000007,
+      "method": "POST",
+      "request_uri": "/api/v1/orders?page=1",
+      "body": "{\"item\":\"book\",\"qty\":2}",
+      "retry_nonce": "r-replay",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth-int, nc=00000001, cnonce=\"cn,1\", opaque=\"op,7616\", response=\"a668734481f840f329a2339856c761dfabf050e914ca4e817192d5c6fec70c44\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000008,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "host": "API.EXAMPLE.COM",
+      "scheme": "https",
+      "authorization": "Digest username=\"838f962ab1a16107eb6f7c068e4933b3e171849ae04ad5fb2c1c188624e062ac\", userhash=TRUE, realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"https://api.example.com:443/api/v1/sub/../orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000A, cnonce=\"cn4\", opaque=\"op,7616\", response=\"eae5548e8a1de74771242af102263c535b815f454ca1da4bcc86c3f99ce159f7\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000009,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "retry_nonce": "r-regress",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=00000009, cnonce=\"cn5\", opaque=\"op,7616\", response=\"66c4b71cb1aa7675d28bbc69fd783daa45fec13e2fe32ea906d00b70a0680dde\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000010,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "retry_nonce": "r-downgrade",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, opaque=\"op,7616\", response=\"4a01c01eb73ae9caa116fd1d9c2e7b2e27ec99c16ba3e3b8ba5217359bb79207\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000011,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=2",
+      "retry_nonce": "r-uri",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000b, cnonce=\"cn7\", opaque=\"op,7616\", response=\"86c04f0559e52bf9462b11d6cb8b81b2ed7ec88d0ad0b9131da145b56d9ca828\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000012,
+      "method": "GET",
+      "request_uri": "/apiv2/secret",
+      "retry_nonce": "r-dom",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/apiv2/secret\", algorithm=SHA-256, qop=auth, nc=0000000b, cnonce=\"cn8\", opaque=\"op,7616\", response=\"9ce9b1465aad093dd036e7b9d39411d3d36c97fad6b25dfe97db0268deb268d5\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000013,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "authorization": "Digest username*=UTF-8''J%C3%A4s%C3%B8n%20Doe, realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000b, cnonce=\"cn9\", opaque=\"op,7616\", response=\"a1580f6c6f16e6ecd406ad4dc3a46caecb77ffadd97aaf7d821497f3240d9784\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000014,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "retry_nonce": "r-conflict",
+      "authorization": "Digest username=\"alice\", username*=UTF-8''alice, realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000c, cnonce=\"cn10\", opaque=\"op,7616\", response=\"b9c1183358c165b9a1cd722774804f45c2ed920669bc37144e82bd79aa6060b7\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000015,
+      "method": "GET",
+      "request_uri": "/admin/panel",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-next-1\", uri=\"/admin/panel\", algorithm=SHA-256, qop=auth, nc=00000001, cnonce=\"ncn1\", opaque=\"op,7616\", response=\"b4381bfd74ff57df903ceda0a2f28af68b8851e4430f2cdedb449aada102134d\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000060,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "retry_nonce": "r-stale",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000c, cnonce=\"cn11\", opaque=\"op,7616\", response=\"0f22efc66e9412c1753852d65bb0659365e1e7e91ebde3b15b76f08681ba4ba8\""
+    },
+    {
+      "op": "verify",
+      "now": 1700000061,
+      "method": "GET",
+      "request_uri": "/api/v1/orders?page=1",
+      "retry_nonce": "r-expbad",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sha256\", uri=\"/api/v1/orders?page=1\", algorithm=SHA-256, qop=auth, nc=0000000c, cnonce=\"cn12\", opaque=\"op,7616\", response=\"e61c11bb7aaa3ebb03cd1afe857815dbf718391dbbdaa2569993b13e0e11d757\""
+    },
+    {
+      "op": "challenge",
+      "now": 1700000070,
+      "nonce": "n-sess",
+      "algorithm": "SHA-256-sess",
+      "qop": [
+        "auth"
+      ],
+      "opaque": null
+    },
+    {
+      "op": "verify",
+      "now": 1700000075,
+      "method": "GET",
+      "request_uri": "/api/profile",
+      "authorization": "Digest username*=utf-8'zh'%E5%BC%A0%E4%B8%89, realm=\"api, \\\"prod\\\" v1\", nonce=\"n-sess\", uri=\"/api/profile\", algorithm=sha-256-SESS, qop=auth, nc=00000001, cnonce=\"scn1\", response=\"3744a9dd1f1a9e3951fd10a47cef6ae3005e9d37fa473b7ef29450ce8e72153d\""
+    },
+    {
+      "op": "challenge",
+      "now": 1700000080,
+      "nonce": "n-2069",
+      "algorithm": "MD5-sess",
+      "qop": [],
+      "opaque": null
+    },
+    {
+      "op": "verify",
+      "now": 1700000085,
+      "method": "GET",
+      "request_uri": "/api/legacy",
+      "authorization": "Digest username=\"alice\", realm=\"api, \\\"prod\\\" v1\", nonce=\"n-2069\", uri=\"/api/legacy\", algorithm=MD5-sess, cnonce=\"mcn1\", response=\"d75ceff7e74c5f49af04b179e5b12380\""
+    },
+    {
+      "op": "snapshot",
+      "now": 1700000095
+    }
+  ]
+}
