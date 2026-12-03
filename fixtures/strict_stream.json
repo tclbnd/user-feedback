@@ -1,0 +1,165 @@
+{
+  "name": "strict_stream",
+  "config": {
+    "max_reorder_buffer": 3,
+    "gap_timeout_ms": 500,
+    "idle_timeout_ms": 1000,
+    "queue_capacity": 3
+  },
+  "actions": [
+    {
+      "op": "ingest",
+      "now_ms": 100,
+      "event": {
+        "run_id": "r1",
+        "seq": 2,
+        "event_id": "e1_2",
+        "kind": "completed",
+        "payload": {
+          "done": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 110,
+      "event": {
+        "run_id": "r1",
+        "seq": 3,
+        "event_id": "e1_3",
+        "kind": "delta",
+        "payload": {
+          "late": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 120,
+      "event": {
+        "run_id": "r1",
+        "seq": 1,
+        "event_id": "e1_1",
+        "kind": "tool_result",
+        "payload": {
+          "ans": 42
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 130,
+      "event": {
+        "run_id": "r1",
+        "seq": 1,
+        "event_id": "e1_1",
+        "kind": "tool_result",
+        "payload": {
+          "ans": 42
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 140,
+      "event": {
+        "run_id": "r1",
+        "seq": 0,
+        "event_id": "e1_0",
+        "kind": "telemetry",
+        "payload": {
+          "ms": 5
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 150,
+      "event": {
+        "run_id": "r1",
+        "seq": 2,
+        "event_id": "e1_2",
+        "kind": "completed",
+        "payload": {
+          "done": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 160,
+      "event": {
+        "run_id": "r1",
+        "seq": 4,
+        "event_id": "e1_4",
+        "kind": "delta",
+        "payload": {
+          "after": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 200,
+      "event": {
+        "run_id": "r2",
+        "seq": 1,
+        "event_id": "e2_1",
+        "kind": "delta",
+        "payload": {
+          "gap": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 210,
+      "event": {
+        "run_id": "r3",
+        "seq": 0,
+        "event_id": "e3_0",
+        "kind": "telemetry",
+        "payload": {
+          "cpu": 0.2
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 220,
+      "event": {
+        "run_id": "r4",
+        "seq": 0,
+        "event_id": "e4_0",
+        "kind": "tool_result",
+        "payload": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "op": "tick",
+      "now_ms": 700
+    },
+    {
+      "op": "ingest",
+      "now_ms": 800,
+      "event": {
+        "run_id": "r4",
+        "seq": null,
+        "event_id": "e4_hb",
+        "kind": "heartbeat"
+      }
+    },
+    {
+      "op": "tick",
+      "now_ms": 1210
+    },
+    {
+      "op": "drain"
+    },
+    {
+      "op": "snapshot"
+    }
+  ]
+}
