@@ -1,0 +1,62 @@
+{
+  "name": "basic_prompt",
+  "operations": [
+    {
+      "op": "render",
+      "template": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "You support {{dept | trim | upper}} inquiries."
+          },
+          {
+            "role": "user",
+            "content": "Hello, I am {{user_name | default(\"guest\")}}."
+          }
+        ],
+        "schema": {
+          "dept": {
+            "type": "string",
+            "required": true
+          },
+          "user_name": {
+            "type": "string",
+            "default": "member"
+          }
+        }
+      },
+      "variables": {
+        "dept": "  billing  ",
+        "user_name": "Alice"
+      }
+    },
+    {
+      "op": "inspect",
+      "template": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Desk: {{dept}}"
+          },
+          {
+            "role": "user",
+            "content": "Customer: {{user_name}}"
+          }
+        ],
+        "schema": {
+          "dept": {
+            "type": "string",
+            "required": true
+          },
+          "user_name": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
+      "variables": {
+        "dept": "billing"
+      }
+    }
+  ]
+}
