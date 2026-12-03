@@ -1,0 +1,130 @@
+{
+  "name": "strict_queries",
+  "documents": [
+    {
+      "id": "d1",
+      "title": "Enterprise RAG Guide",
+      "body": "Hybrid vector search pipeline for knowledge retrieval.",
+      "tag": [
+        "rag",
+        "llm-ops"
+      ],
+      "author": "alice",
+      "date": "2025-03-15"
+    },
+    {
+      "id": "d2",
+      "title": "LLM Serving Notes",
+      "body": "Vectorized search benchmark with quantization and cache.",
+      "tag": [
+        "llm-serving",
+        "draft"
+      ],
+      "author": "bob",
+      "date": "2025-06-20"
+    },
+    {
+      "id": "d3",
+      "title": "Vector Index Design",
+      "body": "Production vector storage and sparse ranking.",
+      "tag": [
+        "retrieval",
+        "prod"
+      ],
+      "author": "carol",
+      "date": "2024-02-29"
+    },
+    {
+      "id": "d4",
+      "title": "Search FAQ",
+      "body": "Vector fast search latency analysis and tuning.",
+      "tag": [
+        "vector",
+        "search",
+        "legacy"
+      ],
+      "author": "dave",
+      "date": "2025-12-01"
+    }
+  ],
+  "operations": [
+    {
+      "op": "search",
+      "query": "title:rag OR body:vector AND NOT tag:draft"
+    },
+    {
+      "op": "search",
+      "query": "TITLE:RAG (\"vector search\" -tag:legacy)"
+    },
+    {
+      "op": "search",
+      "query": "\"vector search\"",
+      "schema": {
+        "default_fields": [
+          "tag"
+        ]
+      }
+    },
+    {
+      "op": "search",
+      "query": "date:{2025-03-15 TO 2025-12-01] AND -tag:draft"
+    },
+    {
+      "op": "parse",
+      "query": "\"vector search"
+    },
+    {
+      "op": "parse",
+      "query": "title:rag AND ()"
+    },
+    {
+      "op": "parse",
+      "query": "secret:token"
+    },
+    {
+      "op": "parse",
+      "query": "date:[2025-12-31 TO 2025-01-01]"
+    },
+    {
+      "op": "parse",
+      "query": "date:2025-02-29"
+    },
+    {
+      "op": "parse",
+      "query": "*vector"
+    },
+    {
+      "op": "search",
+      "query": "-tag:draft -tag:legacy"
+    },
+    {
+      "op": "search",
+      "query": "-tag:prod",
+      "schema": {
+        "all_negative_policy": "match_all_minus"
+      }
+    },
+    {
+      "op": "parse",
+      "query": "(((title:rag)))",
+      "schema": {
+        "max_depth": 2
+      }
+    },
+    {
+      "op": "parse",
+      "query": "a b c d e",
+      "schema": {
+        "max_terms": 4
+      }
+    },
+    {
+      "op": "parse",
+      "query": "title:rag - body:vector"
+    },
+    {
+      "op": "parse",
+      "query": "title:rag AND OR body:vector"
+    }
+  ]
+}
