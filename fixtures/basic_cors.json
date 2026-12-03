@@ -1,0 +1,69 @@
+{
+  "name": "basic_cors",
+  "operations": [
+    {
+      "op": "parse_origin",
+      "origin": "https://app.example.com",
+      "target_origin": "https://app.example.com"
+    },
+    {
+      "op": "evaluate",
+      "policy": {
+        "target_origin": "https://api.example.com",
+        "allowed_origins": [
+          "https://app.example.com"
+        ]
+      },
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Origin": "https://api.example.com"
+        }
+      }
+    },
+    {
+      "op": "evaluate",
+      "policy": {
+        "target_origin": "https://api.example.com",
+        "allowed_origins": [
+          "https://app.example.com"
+        ],
+        "exposed_headers": [
+          "X-Request-Id"
+        ]
+      },
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Origin": "https://app.example.com"
+        }
+      }
+    },
+    {
+      "op": "evaluate",
+      "policy": {
+        "target_origin": "https://api.example.com",
+        "allowed_origins": [
+          "https://app.example.com"
+        ],
+        "allowed_methods": [
+          "GET",
+          "POST",
+          "PUT"
+        ],
+        "allowed_headers": [
+          "X-Token"
+        ],
+        "max_age": 600
+      },
+      "request": {
+        "method": "OPTIONS",
+        "headers": {
+          "Origin": "https://app.example.com",
+          "Access-Control-Request-Method": "PUT",
+          "Access-Control-Request-Headers": "X-Token"
+        }
+      }
+    }
+  ]
+}
