@@ -1,0 +1,46 @@
+{
+  "name": "basic_bearer",
+  "operations": [
+    {
+      "op": "authorize",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer tok_basic_01"
+        }
+      },
+      "token_store": {
+        "tok_basic_01": {
+          "sub": "alice",
+          "aud": [
+            "https://api.example.com"
+          ],
+          "scopes": [
+            "orders:read",
+            "orders:write"
+          ],
+          "exp": 5000
+        }
+      },
+      "policy": {
+        "realm": "orders",
+        "now": 1000,
+        "required_scopes": [
+          "orders:read"
+        ]
+      }
+    },
+    {
+      "op": "extract",
+      "request": {
+        "method": "GET",
+        "headers": {},
+        "query": "page=1&access_token=tok_basic_02"
+      },
+      "policy": {
+        "realm": "orders",
+        "allow_query": true
+      }
+    }
+  ]
+}

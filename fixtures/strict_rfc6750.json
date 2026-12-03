@@ -1,0 +1,124 @@
+{
+  "name": "strict_rfc6750",
+  "operations": [
+    {
+      "op": "authorize",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "authorization": "bearer   eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAic3ZjLWJvdCIsICJhdWQiOiBbImh0dHBzOi8vYXBpLmV4YW1wbGUuY29tL3YyIl0sICJzY29wZSI6ICJiaWxsaW5nOnJlYWQiLCAibmJmIjogMTAwMCwgImV4cCI6IDIwMDAsICJqdGkiOiAiai0xIn0.Vycvi1V4P3m5n4b4go-8wf1NJrF-m5_lKWwr4rpZRxg"
+        }
+      },
+      "policy": {
+        "realm": "billing",
+        "hmac_secret": "gw-secret-2026",
+        "now": 1500,
+        "resource": "https://api.example.com/v2",
+        "required_scopes": [
+          "billing:read"
+        ]
+      }
+    },
+    {
+      "op": "extract",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer bad token!"
+        }
+      },
+      "policy": {
+        "realm": "billing"
+      }
+    },
+    {
+      "op": "authorize",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer tok_dup"
+        },
+        "query": "access_token=tok_dup"
+      },
+      "token_store": {
+        "tok_dup": {
+          "sub": "u1",
+          "scopes": [
+            "read"
+          ]
+        }
+      },
+      "policy": {
+        "realm": "billing"
+      }
+    },
+    {
+      "op": "extract",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded; charset=utf-8"
+        },
+        "body": "access_token=tok_form_1"
+      },
+      "policy": {
+        "realm": "billing"
+      }
+    },
+    {
+      "op": "authorize",
+      "request": {
+        "method": "GET",
+        "headers": {}
+      },
+      "policy": {
+        "realm": "billing"
+      }
+    },
+    {
+      "op": "authorize",
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Authorization": "Bearer eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAic3ZjLWJvdCIsICJhdWQiOiBbImh0dHBzOi8vYXBpLmV4YW1wbGUuY29tL3YyIl0sICJzY29wZSI6ICJiaWxsaW5nOnJlYWQiLCAibmJmIjogMTAwMCwgImV4cCI6IDIwMDAsICJqdGkiOiAiai0xIn0.Vycvi1V4P3m5n4b4go-8wf1NJrF-m5_lKWwr4rpZRxg"
+        }
+      },
+      "policy": {
+        "realm": "billing",
+        "hmac_secret": "gw-secret-2026",
+        "now": 1500,
+        "resource": "https://api.example.com/v1"
+      }
+    },
+    {
+      "op": "authorize",
+      "request": {
+        "method": "POST",
+        "headers": {
+          "Authorization": "Bearer tok_ro"
+        }
+      },
+      "token_store": {
+        "tok_ro": {
+          "sub": "bob",
+          "aud": "https://api.example.com/v2",
+          "scopes": [
+            "orders:read"
+          ],
+          "nbf": 1000,
+          "exp": 3000
+        }
+      },
+      "policy": {
+        "realm": "corp \"orders\"",
+        "now": 1500,
+        "resource": "https://api.example.com/v2",
+        "required_scopes": [
+          "orders:read",
+          "orders:write"
+        ],
+        "scope_challenge_mode": "missing"
+      }
+    }
+  ]
+}
