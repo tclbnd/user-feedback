@@ -1,0 +1,161 @@
+{
+  "name": "strict_rfc9535",
+  "document": {
+    "nums": [
+      10,
+      20,
+      30,
+      40,
+      50
+    ],
+    "tree": {
+      "id": "root",
+      "a": {
+        "id": "a1",
+        "v": 1,
+        "child": {
+          "id": "a2",
+          "v": 2
+        }
+      },
+      "b": [
+        {
+          "id": "b1",
+          "v": 3
+        },
+        {
+          "id": "b2",
+          "v": 4
+        }
+      ]
+    },
+    "items": [
+      {
+        "id": "bool_t",
+        "flag": true,
+        "val": true,
+        "tags": [
+          "ops",
+          "net"
+        ],
+        "label": "svc-01"
+      },
+      {
+        "id": "int_1",
+        "flag": false,
+        "val": 1,
+        "tags": [
+          "core"
+        ],
+        "label": "svc-02"
+      },
+      {
+        "id": "zero_f",
+        "flag": 0,
+        "val": null,
+        "tags": [],
+        "label": "svc\n03"
+      },
+      {
+        "id": "missing_v",
+        "tags": [
+          "a",
+          "b",
+          "c"
+        ],
+        "label": "中文😀"
+      }
+    ],
+    "weird": {
+      "a'b": {
+        "ns\\k": {
+          "k\n\t\u000b": {
+            "quote\"ok": 99
+          }
+        }
+      }
+    }
+  },
+  "operations": [
+    {
+      "op": "query",
+      "query": "$.nums[0:5:0]"
+    },
+    {
+      "op": "query",
+      "query": "$.nums[::-1]"
+    },
+    {
+      "op": "query",
+      "query": "$.nums[10:-10:-2]"
+    },
+    {
+      "op": "query",
+      "query": "$.nums[-1, 0, 1:3, -1]"
+    },
+    {
+      "op": "query",
+      "query": "$.tree..id"
+    },
+    {
+      "op": "query",
+      "query": "$.tree..[0, 'v']"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?@.val == 1]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?@.val == true]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?@.flag && !(@.val == null)]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?@.val == @.absent]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?@.val <= @.absent]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?length(@.label) == 3 || count(@.tags[*]) == 2]"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?value(@.tags[*]) == 'core']"
+    },
+    {
+      "op": "query",
+      "query": "$.items[?match(@.label, 'svc.03') || search(@.label, '-0[12]')]"
+    },
+    {
+      "op": "query",
+      "query": "$.weird..['quote\"ok']"
+    },
+    {
+      "op": "compile",
+      "query": "$[01]"
+    },
+    {
+      "op": "compile",
+      "query": "$[-0]"
+    },
+    {
+      "op": "compile",
+      "query": "$[?count(1) == 1]"
+    },
+    {
+      "op": "compile",
+      "query": "$[?length(@.*) == 1]"
+    },
+    {
+      "op": "compile",
+      "query": "$[?match(@.label, 'a') == true]"
+    }
+  ]
+}
