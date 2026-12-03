@@ -1,0 +1,378 @@
+{
+  "name": "strict_gateway",
+  "config": {
+    "upstreams": {
+      "u_a": {
+        "provider": "openai",
+        "model": "gpt-4o-east",
+        "circuit_breaker": {
+          "window_ms": 10000,
+          "min_samples": 4,
+          "error_threshold": 0.5,
+          "consecutive_failures": 2,
+          "cooldown_ms": 5000,
+          "half_open_max_probes": 2
+        },
+        "pricing": {
+          "tiers": [
+            {
+              "up_to_prompt_tokens": 1000,
+              "uncached_input_pico": 1000000,
+              "cached_input_pico": 250000,
+              "cache_write_pico": 1250000,
+              "output_pico": 4000000,
+              "reasoning_pico": 6000000
+            },
+            {
+              "up_to_prompt_tokens": null,
+              "uncached_input_pico": 2000000,
+              "cached_input_pico": 500000,
+              "cache_write_pico": 2500000,
+              "output_pico": 8000000,
+              "reasoning_pico": 12000000
+            }
+          ]
+        }
+      },
+      "u_b": {
+        "provider": "azure",
+        "model": "gpt-4o-west",
+        "circuit_breaker": {
+          "consecutive_failures": 3,
+          "cooldown_ms": 5000,
+          "half_open_max_probes": 1
+        },
+        "pricing": {
+          "tiers": [
+            {
+              "up_to_prompt_tokens": null,
+              "uncached_input_pico": 1500000,
+              "cached_input_pico": 300000,
+              "cache_write_pico": 1800000,
+              "output_pico": 5000000,
+              "reasoning_pico": 7000000
+            }
+          ]
+        }
+      },
+      "u_fallback": {
+        "provider": "vertex",
+        "model": "fallback-pro",
+        "pricing": {
+          "tiers": [
+            {
+              "up_to_prompt_tokens": null,
+              "uncached_input_pico": 3000000,
+              "cached_input_pico": 300000,
+              "cache_write_pico": 3750000,
+              "output_pico": 15000000,
+              "reasoning_pico": 18000000
+            }
+          ]
+        }
+      }
+    },
+    "routes": [
+      {
+        "pattern": "gpt-4o-mini",
+        "targets": [
+          {
+            "upstream": "u_b",
+            "priority": 0,
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "pattern": "gpt-4*",
+        "targets": [
+          {
+            "upstream": "u_a",
+            "priority": 0,
+            "weight": 2
+          },
+          {
+            "upstream": "u_b",
+            "priority": 0,
+            "weight": 1
+          },
+          {
+            "upstream": "u_fallback",
+            "priority": 1,
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "pattern": "*",
+        "targets": [
+          {
+            "upstream": "u_fallback",
+            "priority": 0,
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "rate_limits": [
+      {
+        "tenant": "vip",
+        "model": "gpt-4*",
+        "window_ms": 1000,
+        "rpm": 10,
+        "tpm": 5000
+      },
+      {
+        "tenant": "*",
+        "model": "*",
+        "window_ms": 1000,
+        "rpm": 2,
+        "tpm": 500
+      }
+    ]
+  },
+  "operations": [
+    {
+      "op": "request",
+      "id": "q0",
+      "timestamp_ms": 1000,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 600,
+      "outcomes": {
+        "u_a": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 500,
+            "cached_input_tokens": 100,
+            "cache_write_tokens": 50,
+            "completion_tokens": 200,
+            "reasoning_tokens": 60
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q1",
+      "timestamp_ms": 1100,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 1600,
+      "outcomes": {
+        "u_a": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 1500,
+            "cached_input_tokens": 500,
+            "completion_tokens": 100,
+            "reasoning_tokens": 25
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q2",
+      "timestamp_ms": 1200,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 300,
+      "outcomes": {
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 200,
+            "completion_tokens": 100
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q3",
+      "timestamp_ms": 2000,
+      "tenant": "free",
+      "model": "gpt-4o-mini",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 60,
+            "completion_tokens": 40
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q4",
+      "timestamp_ms": 2300,
+      "tenant": "free",
+      "model": "gpt-4o-mini",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 60,
+            "completion_tokens": 40
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q5",
+      "timestamp_ms": 2500,
+      "tenant": "free",
+      "model": "gpt-4o-mini",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 60,
+            "completion_tokens": 40
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q6",
+      "timestamp_ms": 3000,
+      "tenant": "free",
+      "model": "gpt-4o-mini",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 60,
+            "completion_tokens": 40
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q7",
+      "timestamp_ms": 4000,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_a": {
+          "status": "error",
+          "error_code": 503
+        },
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 80,
+            "completion_tokens": 20
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q8",
+      "timestamp_ms": 4100,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_a": {
+          "status": "error",
+          "error_code": 502
+        },
+        "u_b": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 80,
+            "completion_tokens": 20
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q9",
+      "timestamp_ms": 6000,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_b": {
+          "status": "error",
+          "error_code": 500
+        },
+        "u_fallback": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 70,
+            "completion_tokens": 30
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q10",
+      "timestamp_ms": 9100,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_a": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 90,
+            "completion_tokens": 10
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q11",
+      "timestamp_ms": 9200,
+      "tenant": "vip",
+      "model": "gpt-4-turbo",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_a": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 90,
+            "completion_tokens": 10
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "q12",
+      "timestamp_ms": 9500,
+      "tenant": "vip",
+      "model": "custom-model-v1",
+      "estimated_tokens": 100,
+      "outcomes": {
+        "u_fallback": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 50,
+            "completion_tokens": 50
+          }
+        }
+      }
+    },
+    {
+      "op": "summary",
+      "timestamp_ms": 9600
+    }
+  ]
+}

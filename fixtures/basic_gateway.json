@@ -1,0 +1,84 @@
+{
+  "name": "basic_gateway",
+  "config": {
+    "upstreams": {
+      "u_main": {
+        "provider": "openai",
+        "model": "gpt-4o-2024-11",
+        "pricing": {
+          "tiers": [
+            {
+              "up_to_prompt_tokens": 128000,
+              "uncached_input_pico": 2500000,
+              "cached_input_pico": 1250000,
+              "cache_write_pico": 3125000,
+              "output_pico": 10000000,
+              "reasoning_pico": 15000000
+            },
+            {
+              "up_to_prompt_tokens": null,
+              "uncached_input_pico": 5000000,
+              "cached_input_pico": 2500000,
+              "cache_write_pico": 6250000,
+              "output_pico": 20000000,
+              "reasoning_pico": 30000000
+            }
+          ]
+        }
+      }
+    },
+    "routes": [
+      {
+        "pattern": "gpt-4o",
+        "targets": [
+          {
+            "upstream": "u_main",
+            "priority": 0,
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "rate_limits": []
+  },
+  "operations": [
+    {
+      "op": "request",
+      "id": "r1",
+      "timestamp_ms": 1000,
+      "tenant": "acme",
+      "model": "gpt-4o",
+      "estimated_tokens": 150,
+      "outcomes": {
+        "u_main": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 100,
+            "completion_tokens": 50
+          }
+        }
+      }
+    },
+    {
+      "op": "request",
+      "id": "r2",
+      "timestamp_ms": 2000,
+      "tenant": "acme",
+      "model": "gpt-4o",
+      "estimated_tokens": 200,
+      "outcomes": {
+        "u_main": {
+          "status": "ok",
+          "usage": {
+            "prompt_tokens": 120,
+            "completion_tokens": 80
+          }
+        }
+      }
+    },
+    {
+      "op": "summary",
+      "timestamp_ms": 2500
+    }
+  ]
+}
