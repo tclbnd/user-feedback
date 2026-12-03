@@ -1,0 +1,31 @@
+{
+  "name": "basic_csp",
+  "operations": [
+    {
+      "op": "parse",
+      "policies": "default-src 'self'; script-src 'self' https://cdn.example.com"
+    },
+    {
+      "op": "evaluate",
+      "document_origin": "https://app.example.com",
+      "policies": "default-src 'self'; script-src 'self' https://cdn.example.com",
+      "requests": [
+        {
+          "id": "s1",
+          "directive": "script-src",
+          "url": "https://app.example.com/main.js"
+        },
+        {
+          "id": "s2",
+          "directive": "script-src",
+          "url": "https://cdn.example.com/lib.js"
+        },
+        {
+          "id": "s3",
+          "directive": "img-src",
+          "url": "https://evil.test/track.png"
+        }
+      ]
+    }
+  ]
+}

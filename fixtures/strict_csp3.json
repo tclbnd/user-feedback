@@ -1,0 +1,144 @@
+{
+  "name": "strict_csp3",
+  "operations": [
+    {
+      "op": "parse",
+      "policies": "SCRIPT-SRC 'self'; script-src https://evil.test; img-src https://CDN.Example.Com/Img/, default-src 'none'"
+    },
+    {
+      "op": "evaluate",
+      "document_origin": "https://app.example.com",
+      "policies": "default-src 'none'; script-src https://cdn.example.com https://other.test, script-src https://cdn.example.com",
+      "requests": [
+        {
+          "id": "both_ok",
+          "directive": "script-src-elem",
+          "url": "https://cdn.example.com/a.js"
+        },
+        {
+          "id": "second_blocks",
+          "directive": "script-src-elem",
+          "url": "https://other.test/a.js"
+        },
+        {
+          "id": "base_no_fallback",
+          "directive": "base-uri",
+          "url": "https://any.test/"
+        },
+        {
+          "id": "form_no_fallback",
+          "directive": "form-action",
+          "url": "https://any.test/submit"
+        },
+        {
+          "id": "anc_no_fallback",
+          "directive": "frame-ancestors",
+          "url": "https://any.test/"
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "document_origin": "http://app.example.com",
+      "policies": "default-src 'none'; img-src 'self' https://*.example.com/img/ https://exact.test/logo.png https://port.test:*; connect-src ws://app.example.com; object-src 'none' https://allowed.test; font-src *",
+      "requests": [
+        {
+          "id": "self_upgrade",
+          "directive": "img-src",
+          "url": "https://app.example.com/a.png"
+        },
+        {
+          "id": "bare_domain",
+          "directive": "img-src",
+          "url": "https://example.com/img/a.png"
+        },
+        {
+          "id": "sub_slash",
+          "directive": "img-src",
+          "url": "https://cdn.example.com/img/sub/a.png"
+        },
+        {
+          "id": "exact_extra",
+          "directive": "img-src",
+          "url": "https://exact.test/logo.png/extra"
+        },
+        {
+          "id": "any_port",
+          "directive": "img-src",
+          "url": "https://port.test:8443/x.png"
+        },
+        {
+          "id": "wrong_port",
+          "directive": "img-src",
+          "url": "https://cdn.example.com:8443/img/a.png"
+        },
+        {
+          "id": "ws_upgrade",
+          "directive": "connect-src",
+          "url": "wss://app.example.com/ws"
+        },
+        {
+          "id": "none_exclusive",
+          "directive": "object-src",
+          "url": "https://allowed.test/a.swf"
+        },
+        {
+          "id": "star_no_data",
+          "directive": "font-src",
+          "url": "data:font/woff2;base64,AAA"
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "document_origin": "https://app.example.com",
+      "policies": [
+        {
+          "header": "default-src 'self' https://cdn.example.com; script-src 'nonce-GoodNonce' 'sha256-7V6Igl78kAwCDPrKA2yl1sq4zWHW8UjPYq8fNJg+cQE=' 'strict-dynamic' 'unsafe-inline' https://cdn.example.com",
+          "disposition": "enforce"
+        },
+        {
+          "header": "img-src 'self'",
+          "disposition": "report-only"
+        }
+      ],
+      "requests": [
+        {
+          "id": "sd_blocks_host",
+          "directive": "script-src-elem",
+          "url": "https://cdn.example.com/a.js",
+          "parser_inserted": true
+        },
+        {
+          "id": "sd_allows_dyn",
+          "directive": "script-src-elem",
+          "url": "https://third.test/dyn.js",
+          "parser_inserted": false
+        },
+        {
+          "id": "sd_allows_nonce",
+          "directive": "script-src-elem",
+          "url": "https://third.test/n.js",
+          "nonce": "GoodNonce",
+          "parser_inserted": true
+        },
+        {
+          "id": "sd_allows_hash",
+          "directive": "script-src-elem",
+          "inline": true,
+          "content": "window.boot()"
+        },
+        {
+          "id": "sd_blocks_inline",
+          "directive": "script-src-elem",
+          "inline": true
+        },
+        {
+          "id": "ro_violation",
+          "directive": "img-src",
+          "url": "https://cdn.example.com/pic.png"
+        }
+      ]
+    }
+  ]
+}
