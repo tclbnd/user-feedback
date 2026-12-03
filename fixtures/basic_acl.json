@@ -1,0 +1,53 @@
+{
+  "name": "basic_acl",
+  "agents": {
+    "agent_reader": {
+      "roles": [
+        "analyst"
+      ]
+    }
+  },
+  "tools": {
+    "fs.read": {
+      "risk": "low",
+      "param_rules": {
+        "path": {
+          "required": true,
+          "posix_path_prefixes": [
+            "/data/app"
+          ]
+        }
+      }
+    }
+  },
+  "policies": [
+    {
+      "id": "p_allow_read",
+      "effect": "allow",
+      "roles": [
+        "analyst"
+      ],
+      "tools": [
+        "fs.read"
+      ],
+      "actions": [
+        "read"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "op": "invoke",
+      "now": 100,
+      "agent_id": "agent_reader",
+      "tool": "fs.read",
+      "action": "read",
+      "params": {
+        "path": "/data/app/report.txt"
+      }
+    },
+    {
+      "op": "verify_chain"
+    }
+  ]
+}
