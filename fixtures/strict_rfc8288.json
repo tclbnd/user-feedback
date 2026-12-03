@@ -1,0 +1,33 @@
+{
+  "name": "strict_rfc8288",
+  "operations": [
+    {
+      "op": "parse",
+      "base_url": "https://api.example.com/v1/items/42",
+      "headers": [
+        "<../search?q=a,b;c&tag=1>; rel=\"NEXT https://example.com/rels/AuditLog\"; rel=\"ignored\"; title=\"Fallback\"; title=\"Second\"; title*=UTF-8'zh-Hans'%E4%B8%8B%E4%B8%80%E9%A1%B5%20+1; title*=UTF-8''Ignored; hreflang=zh; hreflang=en-US; crossorigin; x-tag=alpha; x-tag=beta",
+        "</no-rel-dropped>; title=\"NoRel\""
+      ]
+    },
+    {
+      "op": "parse",
+      "base_url": "https://api.example.com/v1/items/42",
+      "headers": "<../related>; rel=\"Related\"; anchor=\"#summary\"; anchor=\"#ignored\"; media=\"screen\"; media=\"print\""
+    },
+    {
+      "op": "query",
+      "base_url": "https://api.example.com/v1/items/42",
+      "headers": [
+        "<../a>; rel=\"Preload https://example.com/rels/Metric\"; anchor=\"#part1\"",
+        "<../b>; rel=\"preload\"; anchor=\"#part2\""
+      ],
+      "rel": "PRELOAD",
+      "context": "#part1"
+    },
+    {
+      "op": "serialize",
+      "base_url": "https://api.example.com/v1/items/42",
+      "headers": "<../next>; rel=\"Next https://example.com/rels/Custom\"; anchor=\"#sec\"; title*=UTF-8'zh'%E7%AB%A0%E8%8A%82+1; hreflang=zh; hreflang=en; crossorigin; x-k=\"a;b\""
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "basic_links",
+  "operations": [
+    {
+      "op": "parse",
+      "base_url": "https://api.example.com/v1/items?page=1",
+      "headers": "</v1/items?page=2>; rel=\"next\"; title=\"Next Page\"; type=\"application/json\", </v1/items?page=9>; rel=\"last\""
+    },
+    {
+      "op": "query",
+      "base_url": "https://api.example.com/v1/items?page=1",
+      "headers": "</v1/items?page=2>; rel=\"next\", </v1/items?page=9>; rel=\"last\"",
+      "rel": "last"
+    }
+  ]
+}
