@@ -1,0 +1,85 @@
+{
+  "name": "basic_registry",
+  "operations": [
+    {
+      "op": "audit",
+      "manifests": [
+        {
+          "skill_id": "core_search",
+          "version": "1.2.0",
+          "tools": [
+            "search_index"
+          ],
+          "intents": [
+            "search"
+          ],
+          "keywords": [
+            "index"
+          ],
+          "priority": 0
+        },
+        {
+          "skill_id": "doc_qa",
+          "version": "1.0.0",
+          "tools": [
+            "answer_doc"
+          ],
+          "requires": {
+            "core_search": ">=1.0.0"
+          },
+          "intents": [
+            "qa"
+          ],
+          "keywords": [
+            "manual"
+          ],
+          "priority": 10
+        }
+      ]
+    },
+    {
+      "op": "route",
+      "manifests": [
+        {
+          "skill_id": "core_search",
+          "version": "1.2.0",
+          "tools": [
+            "search_index"
+          ],
+          "intents": [
+            "search"
+          ],
+          "keywords": [
+            "index"
+          ],
+          "priority": 0
+        },
+        {
+          "skill_id": "doc_qa",
+          "version": "1.0.0",
+          "tools": [
+            "answer_doc"
+          ],
+          "requires": {
+            "core_search": ">=1.0.0"
+          },
+          "intents": [
+            "qa"
+          ],
+          "keywords": [
+            "manual"
+          ],
+          "priority": 10
+        }
+      ],
+      "request": {
+        "text": "please read manual for setup",
+        "intents": [
+          "qa"
+        ],
+        "top_k": 2,
+        "min_score": 1.0
+      }
+    }
+  ]
+}
