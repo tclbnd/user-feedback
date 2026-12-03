@@ -1,0 +1,189 @@
+{
+  "name": "strict_rfc9457",
+  "base_uri": "HTTPS://API.EXAMPLE.COM:443/v2/gateway/",
+  "catalog": {
+    "../errors/out-of-credit": {
+      "default_status": 403,
+      "default_locale": "en",
+      "locales": {
+        "en": {
+          "title": "Insufficient credit for {account}",
+          "detail": "Balance {balance} < cost {cost} {{currency={currency}}}."
+        },
+        "zh-Hans-CN": {
+          "title": "账户 {account} 余额不足",
+          "detail": "余额 {balance} 小于费用 {cost}（币种 {currency}）。"
+        },
+        "zh-Hant-TW": {
+          "title": "帳戶 {account} 餘額不足",
+          "detail": "餘額 {balance} 小於費用 {cost}。"
+        }
+      }
+    },
+    "/errors/quota-exceeded": {
+      "default_status": 429,
+      "default_locale": "en",
+      "locales": {
+        "en": {
+          "title": "Quota exceeded",
+          "detail": "Retry after {seconds}s (strict={strict})."
+        },
+        "fr-FR": {
+          "title": "Quota depasse",
+          "detail": "Reessayer apres {seconds}s."
+        }
+      }
+    }
+  },
+  "operations": [
+    {
+      "op": "validate",
+      "problem": {
+        "status": 422
+      },
+      "extra_headers": {
+        "content-type": "application/json; charset=utf-8",
+        "vary": "accept, accept-encoding",
+        "VARY": "Accept, X-Tenant",
+        "x-request-id": [
+          "req-1",
+          "req-1, req-2"
+        ]
+      }
+    },
+    {
+      "op": "validate",
+      "problem": {
+        "type": "ABOUT:blank",
+        "status": 413,
+        "instance": "../logs/req%2f99#step1",
+        "trace_id": "tr-9001",
+        "errors": [
+          {
+            "pointer": "/items/0/a~1b/c~0d",
+            "detail": "exceeds limit",
+            "code": "E_LIMIT"
+          },
+          {
+            "parameter": "cursor",
+            "detail": "expired token"
+          }
+        ]
+      }
+    },
+    {
+      "op": "validate",
+      "problem": {
+        "type": "/../../errors/bad-payload",
+        "title": "Bad Payload",
+        "status": 400,
+        "detail": "Body validation failed",
+        "instance": "HTTP://LOGS.EXAMPLE.COM:80/a/b/../c?k=1%2a"
+      }
+    },
+    {
+      "op": "render",
+      "type": "/v2/errors/out-of-credit",
+      "accept_language": "zh-Ha;q=1.0, zh-Hans;q=0.9, en;q=0.5",
+      "params": {
+        "account": "{injected}",
+        "balance": 12,
+        "cost": 40,
+        "currency": "CNY"
+      },
+      "instance": "./tx/8842",
+      "extensions": {
+        "balance": 12,
+        "accounts": [
+          "acc-1",
+          "acc-2"
+        ]
+      },
+      "extra_headers": {
+        "Content-Type": "text/plain",
+        "vary": "accept-language, origin"
+      }
+    },
+    {
+      "op": "render",
+      "type": "/v2/errors/out-of-credit",
+      "accept_language": "zh-Hans-CN;q=0, zh-Hans;q=0.9, zh-Hant;q=0.7",
+      "params": {
+        "account": "acct-9",
+        "balance": 0,
+        "cost": 5,
+        "currency": "USD"
+      }
+    },
+    {
+      "op": "render",
+      "type": "/errors/quota-exceeded",
+      "accept_language": "fr-FR;q=0, *;q=0",
+      "params": {
+        "seconds": 30,
+        "strict": true
+      }
+    },
+    {
+      "op": "render",
+      "type": "about:blank",
+      "status": 503,
+      "instance": "/incidents/503"
+    },
+    {
+      "op": "merge",
+      "summary_type": "../errors/batch-report",
+      "instance": "/batches/2026-12-03",
+      "problems": [
+        {
+          "type": "/errors/validation",
+          "title": "Validation Failed",
+          "status": 422,
+          "errors": [
+            {
+              "pointer": "/user/name",
+              "detail": "must not be empty",
+              "code": "REQ"
+            },
+            {
+              "parameter": "sort",
+              "detail": "unsupported field"
+            }
+          ]
+        },
+        {
+          "type": "/errors/validation",
+          "title": "Validation Failed",
+          "status": 422,
+          "errors": [
+            {
+              "pointer": "/user/name",
+              "detail": "must not be empty",
+              "code": "REQ"
+            }
+          ]
+        },
+        {
+          "type": "/errors/upstream-timeout",
+          "title": "Upstream Timeout",
+          "status": 504,
+          "detail": "billing service timed out"
+        }
+      ],
+      "sub_headers": [
+        {
+          "content-type": "text/html",
+          "vary": "Accept-Language",
+          "x-region": "cn-east"
+        },
+        {
+          "vary": "accept-language, origin",
+          "x-region": "cn-east, cn-north"
+        }
+      ],
+      "extra_headers": {
+        "cache-control": "no-store"
+      }
+    }
+  ]
+}

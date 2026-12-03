@@ -1,0 +1,64 @@
+{
+  "name": "basic_problem",
+  "base_uri": "https://api.example.com/v1/",
+  "catalog": {
+    "https://api.example.com/errors/out-of-credit": {
+      "default_status": 403,
+      "default_locale": "en",
+      "locales": {
+        "en": {
+          "title": "Insufficient credit",
+          "detail": "Balance {balance} is below cost {cost}."
+        },
+        "zh-Hans-CN": {
+          "title": "余额不足",
+          "detail": "当前余额 {balance} 低于所需费用 {cost}。"
+        }
+      }
+    }
+  },
+  "operations": [
+    {
+      "op": "validate",
+      "problem": {
+        "status": 404
+      }
+    },
+    {
+      "op": "render",
+      "type": "https://api.example.com/errors/out-of-credit",
+      "accept_language": "en",
+      "params": {
+        "balance": 30,
+        "cost": 50
+      }
+    },
+    {
+      "op": "merge",
+      "problems": [
+        {
+          "type": "https://api.example.com/errors/validation",
+          "title": "Validation Failed",
+          "status": 400,
+          "errors": [
+            {
+              "pointer": "/email",
+              "detail": "invalid email format"
+            }
+          ]
+        },
+        {
+          "type": "https://api.example.com/errors/validation",
+          "title": "Validation Failed",
+          "status": 400,
+          "errors": [
+            {
+              "parameter": "page",
+              "detail": "must be positive"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
