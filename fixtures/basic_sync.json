@@ -1,0 +1,56 @@
+{
+  "name": "basic_sync",
+  "operations": [
+    {
+      "op": "chunk",
+      "config": {
+        "min_size": 64,
+        "max_size": 512,
+        "mask_bits": 7
+      },
+      "content": "Short ASCII handbook intro line."
+    },
+    {
+      "op": "snapshot",
+      "config": {
+        "min_size": 64,
+        "max_size": 512,
+        "mask_bits": 7
+      },
+      "documents": [
+        {
+          "doc_id": "doc1",
+          "content": "Short ASCII handbook intro line."
+        },
+        {
+          "doc_id": "doc2",
+          "content": "Second short ASCII release note."
+        }
+      ]
+    },
+    {
+      "op": "sync",
+      "config": {
+        "min_size": 64,
+        "max_size": 512,
+        "mask_bits": 7
+      },
+      "prev_documents": [
+        {
+          "doc_id": "doc1",
+          "content": "Short ASCII handbook intro line."
+        }
+      ],
+      "next_documents": [
+        {
+          "doc_id": "doc1",
+          "content": "Short ASCII handbook intro line."
+        },
+        {
+          "doc_id": "doc2",
+          "content": "Second short ASCII release note."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "name": "strict_sync",
+  "operations": [
+    {
+      "op": "chunk",
+      "config": {
+        "min_size": 64,
+        "max_size": 320,
+        "mask_bits": 7
+      },
+      "content": "知识库增量同步采用基于内容指纹的滚动分块算法，避免等长切片在局部改写后引发全局偏移失效。\n中文字符按 UTF-8 多字节编码参与滚动窗口计算，确保跨语言文档的字节级一致性与精确去重。\n网关层对每份文档记录分块序列与全局引用计数，保证共享段落被多个租户手册复用而只向量化一次。\n删除过期文档时仅清理引用计数归零的废弃分块，仍在其他活跃文档中出现的指纹将完整保留。\n离线评估与线上检索共用同一套确定性 Gear 查表，使跨节点重放结果严格可复现。\n增量同步计划同时汇报字节复用率与嵌入调用节省率，帮助团队持续追踪向量索引写放大开销。\n"
+    },
+    {
+      "op": "snapshot",
+      "config": {
+        "min_size": 64,
+        "max_size": 320,
+        "mask_bits": 7
+      },
+      "documents": [
+        {
+          "doc_id": "handbook_a",
+          "content": "Authentication gateways rotate signing keys every ninety days while preserving backward token verification.\nVector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage.\nIncremental crawlers record content digests and HTTP validators before queueing downstream parsers.\nRate limiters combine sliding windows with token buckets so burst traffic degrades gracefully.\nDistributed caches isolate hot keys through local jittered TTLs and request coalescing barriers.\nHandbook A specific appendix notes for audit.\n"
+        },
+        {
+          "doc_id": "handbook_b",
+          "content": "Authentication gateways rotate signing keys every ninety days while preserving backward token verification.\nVector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage.\nIncremental crawlers record content digests and HTTP validators before queueing downstream parsers.\nRate limiters combine sliding windows with token buckets so burst traffic degrades gracefully.\nDistributed caches isolate hot keys through local jittered TTLs and request coalescing barriers.\nHandbook B specific appendix notes for ops.\n"
+        },
+        {
+          "doc_id": "empty_doc",
+          "content": ""
+        }
+      ]
+    },
+    {
+      "op": "sync",
+      "config": {
+        "min_size": 64,
+        "max_size": 384,
+        "mask_bits": 7
+      },
+      "prev_documents": [
+        {
+          "doc_id": "guide",
+          "content": "[00] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-3)\n[01] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-20)\n[02] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (rev-37)\n[03] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-54)\n[04] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-71)\n[05] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-88)\n[06] Schema registries reject breaking field deletions unless migration adapters are explicitly staged. (rev-105)\n[07] Hybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank. (rev-122)\n[08] Prompt templates pin system policies above user turns and reserve output tokens for structured JSON. (rev-139)\n[09] Evaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins. (rev-156)\n[10] Storage compaction merges small SSTables asynchronously without stalling concurrent point lookups. (rev-173)\n[11] Background workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly. (rev-190)\n[12] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-207)\n[13] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-224)\n[14] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (rev-241)\n[15] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-258)\n[16] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-275)\n[17] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-292)\n[18] Schema registries reject breaking field deletions unless migration adapters are explicitly staged. (rev-309)\n[19] Hybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank. (rev-326)\n[20] Prompt templates pin system policies above user turns and reserve output tokens for structured JSON. (rev-343)\n[21] Evaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins. (rev-360)\n[22] Storage compaction merges small SSTables asynchronously without stalling concurrent point lookups. (rev-377)\n[23] Background workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly. (rev-394)\n[24] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-411)\n[25] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-428)\n[26] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (rev-445)\n[27] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-462)\n[28] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-479)\n[29] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-496)\n"
+        },
+        {
+          "doc_id": "handbook_a",
+          "content": "Authentication gateways rotate signing keys every ninety days while preserving backward token verification.\nVector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage.\nIncremental crawlers record content digests and HTTP validators before queueing downstream parsers.\nRate limiters combine sliding windows with token buckets so burst traffic degrades gracefully.\nDistributed caches isolate hot keys through local jittered TTLs and request coalescing barriers.\nHandbook A unique closing paragraph that gets deleted.\n"
+        },
+        {
+          "doc_id": "handbook_b",
+          "content": "Authentication gateways rotate signing keys every ninety days while preserving backward token verification.\nVector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage.\nIncremental crawlers record content digests and HTTP validators before queueing downstream parsers.\nRate limiters combine sliding windows with token buckets so burst traffic degrades gracefully.\nDistributed caches isolate hot keys through local jittered TTLs and request coalescing barriers.\nHandbook B unique closing paragraph that stays intact.\n"
+        },
+        {
+          "doc_id": "stable_cn",
+          "content": "知识库增量同步采用基于内容指纹的滚动分块算法，避免等长切片在局部改写后引发全局偏移失效。\n中文字符按 UTF-8 多字节编码参与滚动窗口计算，确保跨语言文档的字节级一致性与精确去重。\n网关层对每份文档记录分块序列与全局引用计数，保证共享段落被多个租户手册复用而只向量化一次。\n删除过期文档时仅清理引用计数归零的废弃分块，仍在其他活跃文档中出现的指纹将完整保留。\n离线评估与线上检索共用同一套确定性 Gear 查表，使跨节点重放结果严格可复现。\n增量同步计划同时汇报字节复用率与嵌入调用节省率，帮助团队持续追踪向量索引写放大开销。\n"
+        }
+      ],
+      "next_documents": [
+        {
+          "doc_id": "guide",
+          "content": "[00] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-3)\n[01] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-20)\n[02] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (rev-37)\n[03] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-54)\n[04] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-71)\n[05] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-88)\n[06] Schema registries reject breaking field deletions unless migration adapters are explicitly staged. (rev-105)\n[07] Hybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank. (rev-122)\n[08] Prompt templates pin system policies above user turns and reserve output tokens for structured JSON. (rev-139)\n[09] Evaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins. (rev-156)\n[10] Storage compaction merges small SSTables asynchronously without stalling concurrent point lookups. (rev-173)\n[11] Background workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly. (rev-190)\n[12] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-207)\n[13] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-224)\n[14] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (re[INSERT-15B] v-241)\n[15] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-258)\n[16] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-275)\n[17] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-292)\n[18] Schema registries reject breaking field deletions unless migration adapters are explicitly staged. (rev-309)\n[19] Hybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank. (rev-326)\n[20] Prompt templates pin system policies above user turns and reserve output tokens for structured JSON. (rev-343)\n[21] Evaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins. (rev-360)\n[22] Storage compaction merges small SSTables asynchronously without stalling concurrent point lookups. (rev-377)\n[23] Background workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly. (rev-394)\n[24] Authentication gateways rotate signing keys every ninety days while preserving backward token verification. (rev-411)\n[25] Vector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage. (rev-428)\n[26] Incremental crawlers record content digests and HTTP validators before queueing downstream parsers. (rev-445)\n[27] Rate limiters combine sliding windows with token buckets so burst traffic degrades gracefully. (rev-462)\n[28] Distributed caches isolate hot keys through local jittered TTLs and request coalescing barriers. (rev-479)\n[29] Telemetry collectors downsample verbose debug spans while keeping 100 percent of error traces. (rev-496)\n"
+        },
+        {
+          "doc_id": "handbook_b",
+          "content": "Authentication gateways rotate signing keys every ninety days while preserving backward token verification.\nVector indexes partition embeddings by tenant namespace to prevent cross-account semantic leakage.\nIncremental crawlers record content digests and HTTP validators before queueing downstream parsers.\nRate limiters combine sliding windows with token buckets so burst traffic degrades gracefully.\nDistributed caches isolate hot keys through local jittered TTLs and request coalescing barriers.\nHandbook B unique closing paragraph that stays intact.\n"
+        },
+        {
+          "doc_id": "stable_cn",
+          "content": "知识库增量同步采用基于内容指纹的滚动分块算法，避免等长切片在局部改写后引发全局偏移失效。\n中文字符按 UTF-8 多字节编码参与滚动窗口计算，确保跨语言文档的字节级一致性与精确去重。\n网关层对每份文档记录分块序列与全局引用计数，保证共享段落被多个租户手册复用而只向量化一次。\n删除过期文档时仅清理引用计数归零的废弃分块，仍在其他活跃文档中出现的指纹将完整保留。\n离线评估与线上检索共用同一套确定性 Gear 查表，使跨节点重放结果严格可复现。\n增量同步计划同时汇报字节复用率与嵌入调用节省率，帮助团队持续追踪向量索引写放大开销。\n"
+        },
+        {
+          "doc_id": "new_a",
+          "content": "Schema registries reject breaking field deletions unless migration adapters are explicitly staged.\nHybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank.\nPrompt templates pin system policies above user turns and reserve output tokens for structured JSON.\nEvaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins.\nStorage compaction merges small SSTables asynchronously without stalling concurrent point lookups.\nBackground workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly.\n"
+        },
+        {
+          "doc_id": "new_b",
+          "content": "Schema registries reject breaking field deletions unless migration adapters are explicitly staged.\nHybrid retrieval blends sparse BM25 lexical scores with dense cosine similarity via reciprocal rank.\nPrompt templates pin system policies above user turns and reserve output tokens for structured JSON.\nEvaluation pipelines compute unbiased combinatorial pass rates alongside calibration error bins.\nStorage compaction merges small SSTables asynchronously without stalling concurrent point lookups.\nBackground workers renew lease heartbeats periodically so crashed jobs are reclaimed promptly.\n"
+        }
+      ]
+    }
+  ]
+}
