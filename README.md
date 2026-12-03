@@ -4,7 +4,7 @@ Zero-dependency Python 3.9 W3C Content Security Policy Level 3 (CSP3) multi-poli
 
 ## Layout
 
-- `cspolicy/__init__.py`, `cspolicy/parser.py`, `cspolicy/evaluator.py`: Exports `CSPError`, `parse_policy`, `parse_policies`, `parse_origin`, `parse_url`, `resolve_effective_directive`, `source_matches`, `evaluate_resource`, `evaluate_case`.
+- `cspolicy/__init__.py`, `cspolicy/parser.py`, `cspolicy/evaluator.py`: Exports `CSPError`, `parse_policy`, `parse_policies`, `parse_origin`, `parse_url`, `normalize_source`, `FALLBACK_CHAINS`, `KNOWN_DIRECTIVES`, `resolve_effective_directive`, `source_matches`, `evaluate_resource`, `evaluate_case`.
 - `csp_check.py`: CLI entry point; `fixtures/`: JSON cases (`basic_csp.json`, `strict_csp3.json`); `tests/test_cspolicy.py`: `unittest` suite.
 
 ## CLI & Input JSON
