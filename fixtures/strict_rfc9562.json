@@ -1,0 +1,72 @@
+{
+  "name": "strict_rfc9562",
+  "operations": [
+    {
+      "op": "inspect",
+      "value": "017F22E279B07CC398C4DC0C0C07398F"
+    },
+    {
+      "op": "inspect",
+      "value": "URN:UUID:f47ac10b-58cc-4372-a567-0e02b2c3d479"
+    },
+    {
+      "op": "inspect",
+      "value": "{f47ac10b-58cc-4372-a567-0e02b2c3d479}"
+    },
+    {
+      "op": "inspect",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "op": "inspect",
+      "value": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+    },
+    {
+      "op": "inspect",
+      "value": "550e8400-e29b-41d4-7716-446655440000"
+    },
+    {
+      "op": "inspect",
+      "value": "550e8400-e29b-41d4-c716-446655440000"
+    },
+    {
+      "op": "inspect",
+      "value": "550e8400-e29b-41d4-e716-446655440000"
+    },
+    {
+      "op": "inspect",
+      "value": "c232ab00-9414-11ec-b3c8-9f6bdeced846"
+    },
+    {
+      "op": "convert",
+      "direction": "v1_to_v6",
+      "value": "c232ab00-9414-11ec-b3c8-9f6bdeced846"
+    },
+    {
+      "op": "inspect",
+      "value": "017f22e2-79b0-7cc3-98c4-dc0c0c07398f"
+    },
+    {
+      "op": "derive",
+      "version": 3,
+      "namespace": "DNS",
+      "name": "www.example.com"
+    },
+    {
+      "op": "derive",
+      "version": 5,
+      "namespace": "DNS",
+      "name": "www.example.com"
+    },
+    {
+      "op": "check_batch",
+      "version": 7,
+      "values": [
+        "017f22e2-79b0-7002-8000-000000000001",
+        "017f22e2-79b0-7002-8000-000000000001",
+        "017f22e2-79b0-7001-8000-000000000009"
+      ],
+      "strict": true
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "basic_uuid",
+  "operations": [
+    {
+      "op": "inspect",
+      "value": "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+    },
+    {
+      "op": "inspect",
+      "value": "550E8400-E29B-41D4-A716-446655440000"
+    },
+    {
+      "op": "check_batch",
+      "version": 7,
+      "values": [
+        "017f22e2-79b0-7001-8000-000000000001",
+        "017f22e2-7d98-7002-8000-000000000002"
+      ],
+      "strict": true
+    }
+  ]
+}
