@@ -1,0 +1,42 @@
+{
+  "name": "basic_csv",
+  "operations": [
+    {
+      "op": "parse",
+      "data": "id,name,score\r\n1,alice,95\r\n2,bob,88\r\n",
+      "header": true
+    },
+    {
+      "op": "select",
+      "data": "id,name,score\r\n1,alice,95\r\n2,bob,88\r\n",
+      "fragment": "row=1-2"
+    },
+    {
+      "op": "select",
+      "data": "id,name,score\r\n1,alice,95\r\n2,bob,88\r\n",
+      "fragment": "col=1-2"
+    },
+    {
+      "op": "export",
+      "header": [
+        "id",
+        "name"
+      ],
+      "rows": [
+        [
+          "1",
+          "alice"
+        ]
+      ],
+      "sanitize": false,
+      "crlf": true
+    },
+    {
+      "op": "pipeline",
+      "data": "id,name,score\r\n1,alice,95\r\n2,bob,88\r\n",
+      "fragment": "row=1-2",
+      "sanitize": false,
+      "crlf": true
+    }
+  ]
+}
