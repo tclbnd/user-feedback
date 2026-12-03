@@ -1,0 +1,450 @@
+{
+  "name": "strict_dag",
+  "workflows": [
+    {
+      "id": "bad_dup_node",
+      "nodes": [
+        {
+          "id": "n1"
+        },
+        {
+          "id": "n1"
+        }
+      ],
+      "edges": []
+    },
+    {
+      "id": "bad_unknown",
+      "nodes": [
+        {
+          "id": "n1"
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "ghost"
+        }
+      ]
+    },
+    {
+      "id": "bad_cycle",
+      "nodes": [
+        {
+          "id": "a"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c"
+        }
+      ],
+      "edges": [
+        {
+          "from": "a",
+          "to": "b"
+        },
+        {
+          "from": "b",
+          "to": "c"
+        },
+        {
+          "from": "c",
+          "to": "b"
+        }
+      ]
+    },
+    {
+      "id": "bad_no_entry",
+      "nodes": [
+        {
+          "id": "a"
+        }
+      ],
+      "entry_nodes": [],
+      "edges": []
+    },
+    {
+      "id": "and_skip_cascade",
+      "initial_state": {
+        "meta": {
+          "tier": "gold"
+        },
+        "score": 70
+      },
+      "nodes": [
+        {
+          "id": "root",
+          "writes": {
+            "started": true
+          }
+        },
+        {
+          "id": "left",
+          "writes": {
+            "l": 1
+          }
+        },
+        {
+          "id": "right",
+          "writes": {
+            "r": 1
+          }
+        },
+        {
+          "id": "join_all",
+          "join_policy": "all",
+          "writes": {
+            "joined": true
+          }
+        },
+        {
+          "id": "after_all",
+          "writes": {
+            "done": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "root",
+          "to": "left",
+          "condition": {
+            "field": "score",
+            "op": ">=",
+            "value": 90
+          }
+        },
+        {
+          "from": "root",
+          "to": "right",
+          "condition": {
+            "field": "meta.tier",
+            "op": "in",
+            "value": [
+              "gold",
+              "vip"
+            ]
+          }
+        },
+        {
+          "from": "left",
+          "to": "join_all"
+        },
+        {
+          "from": "right",
+          "to": "join_all"
+        },
+        {
+          "from": "join_all",
+          "to": "after_all"
+        }
+      ]
+    },
+    {
+      "id": "or_join_mixed",
+      "initial_state": {
+        "flag": true
+      },
+      "nodes": [
+        {
+          "id": "root",
+          "writes": {
+            "stage": 1
+          }
+        },
+        {
+          "id": "path_skip",
+          "writes": {
+            "p": "bad"
+          }
+        },
+        {
+          "id": "path_ok",
+          "writes": {
+            "p": "good"
+          }
+        },
+        {
+          "id": "join_any",
+          "join_policy": "any",
+          "writes": {
+            "merged": true
+          }
+        },
+        {
+          "id": "final",
+          "writes": {
+            "finished": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "root",
+          "to": "path_skip",
+          "condition": {
+            "field": "flag",
+            "op": "==",
+            "value": 1
+          }
+        },
+        {
+          "from": "root",
+          "to": "path_ok",
+          "condition": {
+            "field": "flag",
+            "op": "exists",
+            "value": true
+          }
+        },
+        {
+          "from": "path_skip",
+          "to": "join_any"
+        },
+        {
+          "from": "path_ok",
+          "to": "join_any"
+        },
+        {
+          "from": "join_any",
+          "to": "final"
+        }
+      ]
+    },
+    {
+      "id": "controlled_loop",
+      "initial_state": {
+        "quality": 0
+      },
+      "nodes": [
+        {
+          "id": "init",
+          "writes": {
+            "started": true
+          }
+        },
+        {
+          "id": "draft",
+          "attempts": [
+            {
+              "ok": true,
+              "writes": {
+                "quality": 50
+              }
+            },
+            {
+              "ok": true,
+              "writes": {
+                "quality": 75
+              }
+            },
+            {
+              "ok": true,
+              "writes": {
+                "quality": 92
+              }
+            }
+          ]
+        },
+        {
+          "id": "review",
+          "writes": {
+            "reviewed": true
+          }
+        },
+        {
+          "id": "publish",
+          "writes": {
+            "published": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "init",
+          "to": "draft"
+        },
+        {
+          "from": "draft",
+          "to": "review"
+        },
+        {
+          "from": "review",
+          "to": "draft",
+          "loop": true,
+          "max_iterations": 3,
+          "condition": {
+            "field": "quality",
+            "op": "<",
+            "value": 85
+          }
+        },
+        {
+          "from": "review",
+          "to": "publish",
+          "condition": {
+            "field": "quality",
+            "op": ">=",
+            "value": 85
+          }
+        }
+      ]
+    },
+    {
+      "id": "loop_exceeded",
+      "initial_state": {
+        "quality": 10
+      },
+      "nodes": [
+        {
+          "id": "draft",
+          "writes": {
+            "quality": 40
+          }
+        },
+        {
+          "id": "review",
+          "writes": {
+            "checked": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "draft",
+          "to": "review"
+        },
+        {
+          "from": "review",
+          "to": "draft",
+          "loop": true,
+          "max_iterations": 2,
+          "condition": {
+            "field": "quality",
+            "op": "<",
+            "value": 80
+          }
+        }
+      ]
+    },
+    {
+      "id": "write_conflict",
+      "nodes": [
+        {
+          "id": "root",
+          "writes": {
+            "go": true
+          }
+        },
+        {
+          "id": "worker_b",
+          "writes": {
+            "summary": "from_b"
+          }
+        },
+        {
+          "id": "worker_a",
+          "writes": {
+            "summary": "from_a"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "root",
+          "to": "worker_b"
+        },
+        {
+          "from": "root",
+          "to": "worker_a"
+        }
+      ]
+    },
+    {
+      "id": "reducer_merge",
+      "initial_state": {
+        "tokens": 2,
+        "log": []
+      },
+      "nodes": [
+        {
+          "id": "root",
+          "writes": {
+            "ok": true
+          }
+        },
+        {
+          "id": "w_b",
+          "reducer": {
+            "tokens": "sum",
+            "log": "append"
+          },
+          "writes": {
+            "tokens": 8,
+            "log": "b"
+          }
+        },
+        {
+          "id": "w_a",
+          "reducer": {
+            "tokens": "sum",
+            "log": "append"
+          },
+          "writes": {
+            "tokens": 5,
+            "log": "a"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "root",
+          "to": "w_b"
+        },
+        {
+          "from": "root",
+          "to": "w_a"
+        }
+      ]
+    },
+    {
+      "id": "retry_recover",
+      "nodes": [
+        {
+          "id": "flaky",
+          "max_retries": 2,
+          "attempts": [
+            {
+              "ok": false,
+              "error": "timeout 1"
+            },
+            {
+              "ok": false,
+              "error": "timeout 2"
+            },
+            {
+              "ok": true,
+              "writes": {
+                "recovered": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "next_step",
+          "writes": {
+            "done": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "flaky",
+          "to": "next_step"
+        }
+      ]
+    }
+  ]
+}

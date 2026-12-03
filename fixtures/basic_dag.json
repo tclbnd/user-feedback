@@ -1,0 +1,106 @@
+{
+  "name": "basic_dag",
+  "workflows": [
+    {
+      "id": "wf_linear",
+      "initial_state": {
+        "score": 90
+      },
+      "nodes": [
+        {
+          "id": "fetch",
+          "writes": {
+            "fetched": true
+          }
+        },
+        {
+          "id": "score",
+          "writes": {
+            "checked": true
+          }
+        },
+        {
+          "id": "publish",
+          "writes": {
+            "published": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "fetch",
+          "to": "score"
+        },
+        {
+          "from": "score",
+          "to": "publish",
+          "condition": {
+            "field": "score",
+            "op": ">",
+            "value": 80
+          }
+        }
+      ]
+    },
+    {
+      "id": "wf_parallel",
+      "initial_state": {
+        "mode": "fast"
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "writes": {
+            "ready": true
+          }
+        },
+        {
+          "id": "branch_a",
+          "writes": {
+            "a": 1
+          }
+        },
+        {
+          "id": "branch_b",
+          "writes": {
+            "b": 2
+          }
+        },
+        {
+          "id": "merge",
+          "writes": {
+            "merged": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "start",
+          "to": "branch_a",
+          "condition": {
+            "field": "mode",
+            "op": "==",
+            "value": "fast"
+          }
+        },
+        {
+          "from": "start",
+          "to": "branch_b",
+          "condition": {
+            "field": "mode",
+            "op": "==",
+            "value": "fast"
+          }
+        },
+        {
+          "from": "branch_a",
+          "to": "merge"
+        },
+        {
+          "from": "branch_b",
+          "to": "merge"
+        }
+      ]
+    }
+  ]
+}
