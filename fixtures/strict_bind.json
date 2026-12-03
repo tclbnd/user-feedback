@@ -1,0 +1,272 @@
+{
+  "name": "strict_bind",
+  "operations": [
+    {
+      "op": "bind",
+      "tool": {
+        "name": "query_orders",
+        "params": [
+          {
+            "name": "order_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "string",
+            "injected": true
+          },
+          {
+            "name": "db_scope",
+            "type": "string",
+            "injected": true,
+            "context_key": "scope_name"
+          }
+        ]
+      },
+      "raw_args": {
+        "order_id": "ord-100",
+        "tenant_id": "evil-tenant"
+      },
+      "runtime_context": {
+        "tenant_id": "tenant-prod",
+        "scope_name": "ro-orders"
+      },
+      "injection_policy": "reject"
+    },
+    {
+      "op": "bind",
+      "tool": {
+        "name": "query_orders",
+        "params": [
+          {
+            "name": "order_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "tenant_id",
+            "type": "string",
+            "injected": true
+          },
+          {
+            "name": "db_scope",
+            "type": "string",
+            "injected": true,
+            "context_key": "scope_name"
+          }
+        ]
+      },
+      "raw_args": {
+        "order_id": "ord-100",
+        "tenant_id": "evil-tenant"
+      },
+      "runtime_context": {
+        "tenant_id": "tenant-prod",
+        "scope_name": "ro-orders"
+      },
+      "injection_policy": "strip"
+    },
+    {
+      "op": "bind",
+      "tool": {
+        "name": "score_items",
+        "params": [
+          {
+            "name": "top_k",
+            "type": "integer",
+            "required": true
+          },
+          {
+            "name": "threshold",
+            "type": "number",
+            "required": true
+          }
+        ]
+      },
+      "raw_args": {
+        "top_k": true,
+        "threshold": Infinity,
+        "extra_flag": 1
+      }
+    },
+    {
+      "op": "bind",
+      "tool": {
+        "name": "invoke_webhook",
+        "params": [
+          {
+            "name": "endpoint",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "credentials",
+            "type": "object",
+            "required": true,
+            "properties": {
+              "token": {
+                "type": "string",
+                "required": true
+              },
+              "region": {
+                "type": "string",
+                "default": "ap-east"
+              }
+            }
+          },
+          {
+            "name": "headers",
+            "type": "array",
+            "required": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "required": true
+                },
+                "authorization": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          {
+            "name": "auth_user",
+            "type": "string",
+            "injected": true
+          }
+        ],
+        "redact_paths": [
+          {
+            "path": "credentials.token",
+            "mode": "keep_last",
+            "keep_last": 4,
+            "mask": "***"
+          },
+          {
+            "path": "headers.*.authorization",
+            "mode": "keep_last",
+            "keep_last": 4,
+            "mask": "***"
+          }
+        ]
+      },
+      "raw_args": {
+        "endpoint": "https://hooks.example.internal/notify",
+        "credentials": {
+          "token": "tok-live-9988"
+        },
+        "headers": [
+          {
+            "name": "primary",
+            "authorization": "Bearer secret-4321"
+          },
+          {
+            "name": "short",
+            "authorization": "abcd"
+          },
+          {
+            "name": "empty",
+            "authorization": null
+          }
+        ]
+      },
+      "runtime_context": {
+        "auth_user": "ops-admin"
+      }
+    },
+    {
+      "op": "bind",
+      "tool": {
+        "name": "nested_payload",
+        "params": [
+          {
+            "name": "data",
+            "type": "any",
+            "required": true
+          }
+        ],
+        "max_depth": 3
+      },
+      "raw_args": {
+        "data": {
+          "a": {
+            "b": [
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "op": "bind",
+      "tool": {
+        "name": "send_note",
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "max_bytes": 24
+      },
+      "raw_args": {
+        "text": "安全审计载荷超限测试"
+      }
+    },
+    {
+      "op": "batch_bind",
+      "tools": [
+        {
+          "name": "read_doc",
+          "params": [
+            {
+              "name": "doc_id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "tenant_id",
+              "type": "string",
+              "injected": true
+            }
+          ]
+        }
+      ],
+      "calls": [
+        {
+          "call_id": "b1",
+          "tool_name": "read_doc",
+          "raw_args": {
+            "doc_id": "d1"
+          },
+          "runtime_context": {
+            "tenant_id": "t1"
+          }
+        },
+        {
+          "call_id": "b2",
+          "tool_name": "read_doc",
+          "raw_args": {
+            "doc_id": "d2",
+            "tenant_id": "fake"
+          },
+          "runtime_context": {
+            "tenant_id": "t1"
+          }
+        },
+        {
+          "call_id": "b3",
+          "tool_name": "missing_tool",
+          "raw_args": {
+            "x": 1
+          }
+        }
+      ]
+    }
+  ]
+}
