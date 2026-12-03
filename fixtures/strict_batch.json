@@ -1,0 +1,108 @@
+{
+  "name": "strict_batch",
+  "operations": [
+    {
+      "op": "pack",
+      "mode": "strict",
+      "jsonl_lines": [
+        "{not-json",
+        "{\"custom_id\":\"bad id\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"m\",\"input\":\"x\"}}",
+        "{\"custom_id\":\"m-1\",\"method\":\"post\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"m\",\"input\":\"x\"}}",
+        "{\"custom_id\":\"u-1\",\"method\":\"POST\",\"url\":\"/v1/audio/speech\",\"body\":{\"model\":\"m\",\"input\":\"x\"}}",
+        "{\"custom_id\":\"c-1\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"model\":\"m\",\"messages\":[]}}",
+        "{\"custom_id\":\"e-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"m\",\"input\":\"\"}}"
+      ]
+    },
+    {
+      "op": "pack",
+      "mode": "quarantine",
+      "jsonl_lines": [
+        "{\"custom_id\":\"q-tool\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"check weather\"},{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"c1\",\"type\":\"function\"}]}]}}",
+        "{\"custom_id\":\"q-tok\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":[101,202,303]}}",
+        "{\"custom_id\":\"q-tok\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"duplicate\"}}"
+      ]
+    },
+    {
+      "op": "pack",
+      "jsonl_lines": [
+        "{\"custom_id\":\"cn-1\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"中文分片字节边界测试一二三\"}]}}",
+        "{\"custom_id\":\"cn-2\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"中文分片字节边界测试四五六\"}]}}"
+      ],
+      "max_shard_bytes": 178
+    },
+    {
+      "op": "pack",
+      "mode": "quarantine",
+      "jsonl_lines": [
+        "{\"custom_id\":\"big-1\",\"method\":\"POST\",\"url\":\"/v1/chat/completions\",\"body\":{\"model\":\"gpt-4o-mini\",\"messages\":[{\"role\":\"user\",\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}]}}",
+        "{\"custom_id\":\"small-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"ok\"}}"
+      ],
+      "max_shard_bytes": 150
+    },
+    {
+      "op": "pack",
+      "jsonl_lines": [
+        "{\"custom_id\":\"k-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"t1\"}}",
+        "{\"custom_id\":\"k-2\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"t2\"}}",
+        "{\"custom_id\":\"k-3\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"t3\"}}",
+        "{\"custom_id\":\"k-4\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"t4\"}}",
+        "{\"custom_id\":\"k-5\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"t5\"}}"
+      ],
+      "max_requests_per_shard": 2,
+      "max_shard_bytes": 4096
+    },
+    {
+      "op": "pack",
+      "mode": "quarantine",
+      "jsonl_lines": [
+        "{\"custom_id\":\"r-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"a\"}}",
+        "{\"custom_id\":\"r-2\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"b\"}}",
+        "{\"custom_id\":\"r-3\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"c\"}}",
+        "{\"custom_id\":\"r-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"dup\"}}",
+        "{\"custom_id\":\"r-4\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"d\"}}"
+      ],
+      "completed_ids": [
+        "r-1",
+        "r-3"
+      ]
+    },
+    {
+      "op": "reconcile",
+      "input_ids": [
+        "j-1",
+        "j-2",
+        "j-3",
+        "j-4",
+        "j-5"
+      ],
+      "response_files": [
+        "{\"custom_id\":\"j-3\",\"response\":{\"status_code\":200,\"body\":{\"usage\":{\"prompt_tokens\":11}}}}\n{\"custom_id\":\"orphan-9\",\"response\":{\"status_code\":200,\"body\":{}}}\n{broken\n{\"custom_id\":\"j-1\",\"response\":{\"status_code\":429,\"body\":{\"error\":{\"code\":\"rate_limit_exceeded\"}}}}",
+        "{\"custom_id\":\"j-3\",\"response\":{\"status_code\":500,\"body\":{}}}\n{\"custom_id\":\"j-2\",\"response\":{\"status_code\":200,\"body\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":5}}}}"
+      ],
+      "error_files": [
+        "{\"custom_id\":\"j-4\",\"error\":{\"code\":\"batch_expired\",\"message\":\"expired\"}}\n{\"custom_id\":\"j-2\",\"error\":{\"code\":\"late_err\",\"message\":\"ignored\"}}"
+      ]
+    },
+    {
+      "op": "workflow",
+      "jsonl_lines": [
+        "{\"custom_id\":\"w-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"one\"}}",
+        "{\"custom_id\":\"w-2\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"two\"}}",
+        "{\"custom_id\":\"w-3\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"three\"}}"
+      ],
+      "response_files": [
+        "{\"custom_id\":\"w-2\",\"response\":{\"status_code\":200,\"body\":{\"usage\":{\"prompt_tokens\":4}}}}\n{\"custom_id\":\"w-1\",\"response\":{\"status_code\":503,\"body\":{\"error\":{\"type\":\"server_error\"}}}}"
+      ],
+      "error_files": [],
+      "max_requests_per_shard": 1
+    },
+    {
+      "op": "workflow",
+      "mode": "strict",
+      "jsonl_lines": [
+        "{\"custom_id\":\"bad-1\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"\"}}"
+      ],
+      "response_files": []
+    }
+  ]
+}
