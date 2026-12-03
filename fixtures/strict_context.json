@@ -1,0 +1,301 @@
+{
+  "name": "strict_context",
+  "operations": [
+    {
+      "op": "estimate",
+      "messages": [
+        {
+          "id": "s0",
+          "role": "system",
+          "content": "你是严谨的工程助手。"
+        },
+        {
+          "id": "u0",
+          "role": "user",
+          "name": "ops",
+          "content": [
+            {
+              "type": "text",
+              "text": "分析两张日志截图"
+            },
+            {
+              "type": "image_url",
+              "image_url": {
+                "url": "https://img.example/1.png",
+                "detail": "low"
+              }
+            },
+            {
+              "type": "image_url",
+              "image_url": {
+                "url": "https://img.example/2.png",
+                "detail": "auto"
+              }
+            }
+          ]
+        },
+        {
+          "id": "a0",
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "tc1",
+              "name": "fetch_metrics",
+              "arguments": "{\"svc\":\"gw\"}"
+            },
+            {
+              "id": "tc2",
+              "name": "query_logs",
+              "arguments": "{\"limit\":5}"
+            }
+          ]
+        },
+        {
+          "id": "t2",
+          "role": "tool",
+          "tool_call_id": "tc2",
+          "content": "ok:5"
+        },
+        {
+          "id": "t1",
+          "role": "tool",
+          "tool_call_id": "tc1",
+          "content": "p99=42ms"
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 70,
+        "reserve_output_tokens": 20,
+        "strategy": "fifo"
+      },
+      "messages": [
+        {
+          "id": "sys0",
+          "role": "system",
+          "content": "System policy."
+        },
+        {
+          "id": "a1",
+          "role": "assistant",
+          "content": "Calling search",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "search",
+              "arguments": "{\"q\":\"latency\"}"
+            }
+          ]
+        },
+        {
+          "id": "t1",
+          "role": "tool",
+          "tool_call_id": "call_1",
+          "content": "result body payload text"
+        },
+        {
+          "id": "dev1",
+          "role": "developer",
+          "content": "Stay terse."
+        },
+        {
+          "id": "u_last",
+          "role": "user",
+          "content": "Summarize now."
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 35,
+        "reserve_output_tokens": 5,
+        "strategy": "keep_first_user"
+      },
+      "messages": [
+        {
+          "id": "s0",
+          "role": "system",
+          "content": "Help."
+        },
+        {
+          "id": "u1",
+          "role": "user",
+          "content": "Goal: audit"
+        },
+        {
+          "id": "a_mid",
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "c_mid",
+              "name": "scan",
+              "arguments": "{\"p\":\"/\"}"
+            }
+          ]
+        },
+        {
+          "id": "t_mid",
+          "role": "tool",
+          "tool_call_id": "c_mid",
+          "content": "done"
+        },
+        {
+          "id": "u2",
+          "role": "user",
+          "content": "Next step"
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 20,
+        "reserve_output_tokens": 5,
+        "strategy": "keep_first_user"
+      },
+      "messages": [
+        {
+          "id": "s0",
+          "role": "system",
+          "content": "Pin."
+        },
+        {
+          "id": "u1",
+          "role": "user",
+          "content": "Very long initial question that cannot fit alone in tight budget"
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 180,
+        "reserve_output_tokens": 10,
+        "strategy": "fifo",
+        "merge_consecutive": true,
+        "merge_separator": " | "
+      },
+      "messages": [
+        {
+          "id": "s0",
+          "role": "system",
+          "content": "Sys A"
+        },
+        {
+          "id": "s1",
+          "role": "system",
+          "content": "Sys B"
+        },
+        {
+          "id": "u1",
+          "role": "user",
+          "content": "Part one"
+        },
+        {
+          "id": "u2",
+          "role": "user",
+          "content": "Part two"
+        },
+        {
+          "id": "u_named",
+          "role": "user",
+          "name": "bob",
+          "content": "From Bob"
+        },
+        {
+          "id": "u_mm",
+          "role": "user",
+          "name": "bob",
+          "content": [
+            {
+              "type": "text",
+              "text": "Multi"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "role": "assistant",
+          "content": "Ack one"
+        },
+        {
+          "id": "a2",
+          "role": "assistant",
+          "content": "Ack two"
+        },
+        {
+          "id": "a_tc",
+          "role": "assistant",
+          "content": "Invoke",
+          "tool_calls": [
+            {
+              "id": "c_m",
+              "name": "ping",
+              "arguments": "{}"
+            }
+          ]
+        },
+        {
+          "id": "t_m",
+          "role": "tool",
+          "tool_call_id": "c_m",
+          "content": "pong"
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 40,
+        "reserve_output_tokens": 0,
+        "strategy": "fifo"
+      },
+      "messages": [
+        {
+          "id": "s0",
+          "role": "system",
+          "content": "Root."
+        },
+        {
+          "id": "a_multi",
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "ta",
+              "name": "fn_a",
+              "arguments": "{\"k\":1}"
+            },
+            {
+              "id": "tb",
+              "name": "fn_b",
+              "arguments": "{\"k\":2}"
+            }
+          ]
+        },
+        {
+          "id": "t_b",
+          "role": "tool",
+          "tool_call_id": "tb",
+          "content": "val_b"
+        },
+        {
+          "id": "t_a",
+          "role": "tool",
+          "tool_call_id": "ta",
+          "content": "val_a"
+        },
+        {
+          "id": "u_fin",
+          "role": "user",
+          "content": "Final check"
+        }
+      ]
+    }
+  ]
+}

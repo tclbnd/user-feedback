@@ -1,0 +1,56 @@
+{
+  "name": "basic_context",
+  "operations": [
+    {
+      "op": "estimate",
+      "messages": [
+        {
+          "id": "m0",
+          "role": "system",
+          "content": "Keep replies concise and clear.."
+        },
+        {
+          "id": "m1",
+          "role": "user",
+          "content": "Hello world!"
+        },
+        {
+          "id": "m2",
+          "role": "assistant",
+          "content": "Hi there! Ready."
+        }
+      ]
+    },
+    {
+      "op": "trim",
+      "config": {
+        "max_tokens": 28,
+        "reserve_output_tokens": 0,
+        "strategy": "fifo",
+        "merge_consecutive": false
+      },
+      "messages": [
+        {
+          "id": "sys1",
+          "role": "system",
+          "content": "Be concise.."
+        },
+        {
+          "id": "u1",
+          "role": "user",
+          "content": "First turn text!"
+        },
+        {
+          "id": "a1",
+          "role": "assistant",
+          "content": "First reply text"
+        },
+        {
+          "id": "u2",
+          "role": "user",
+          "content": "Second turn text"
+        }
+      ]
+    }
+  ]
+}
