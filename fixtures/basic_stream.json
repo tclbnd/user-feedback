@@ -1,0 +1,69 @@
+{
+  "name": "basic_stream",
+  "config": {
+    "max_reorder_buffer": 4,
+    "gap_timeout_ms": 5000,
+    "idle_timeout_ms": 15000,
+    "queue_capacity": 8
+  },
+  "actions": [
+    {
+      "op": "ingest",
+      "now_ms": 100,
+      "event": {
+        "run_id": "r1",
+        "seq": 0,
+        "event_id": "r1-0",
+        "kind": "delta",
+        "payload": {
+          "text": "hello"
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 120,
+      "event": {
+        "run_id": "r2",
+        "seq": 0,
+        "event_id": "r2-0",
+        "kind": "tool_call",
+        "payload": {
+          "name": "lookup"
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 150,
+      "event": {
+        "run_id": "r1",
+        "seq": 1,
+        "event_id": "r1-1",
+        "kind": "completed",
+        "payload": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "op": "ingest",
+      "now_ms": 180,
+      "event": {
+        "run_id": "r2",
+        "seq": 1,
+        "event_id": "r2-1",
+        "kind": "tool_result",
+        "payload": {
+          "rows": 3
+        }
+      }
+    },
+    {
+      "op": "drain"
+    },
+    {
+      "op": "snapshot"
+    }
+  ]
+}
