@@ -1,0 +1,62 @@
+{
+  "name": "strict_mailhdr",
+  "operations": [
+    {
+      "op": "unfold",
+      "raw": "Subject: alpha\r\n   beta\r\n\tgamma\r\nX-Env: prod\r\n"
+    },
+    {
+      "op": "unfold",
+      "raw": "Subject: bare-lf\n next\r\n"
+    },
+    {
+      "op": "decode_words",
+      "text": "=?UTF-8?q?=E5=91=8A=E8=AD?= \t =?utf-8?b?pumAmuefpQ==?="
+    },
+    {
+      "op": "decode_words",
+      "text": "Keep  =?ISO-8859-1?q?caf=E9?=   tail"
+    },
+    {
+      "op": "decode_words",
+      "text": "ok =?utf-8?B?QR==?= =?utf-8?Q?bad=ZZ?= end",
+      "strict_words": false
+    },
+    {
+      "op": "decode_words",
+      "text": "ok =?utf-8?B?QR==?=",
+      "strict_words": true
+    },
+    {
+      "op": "parse_addresses",
+      "value": "=?utf-8?b?5YC854+t57uE?= (outer (inner \\(ok\\))): \"ops, oncall@v2\"@EXAMPLE.COM, Bob (team (lead)) <bob@team.example>;, undisclosed: (none);"
+    },
+    {
+      "op": "parse_addresses",
+      "value": "Alice (outer (unclosed) <alice@example.com>"
+    },
+    {
+      "op": "parse_addresses",
+      "value": "\"unclosed_local@example.com"
+    },
+    {
+      "op": "parse_addresses",
+      "value": "Alice <alice@example.com"
+    },
+    {
+      "op": "route",
+      "raw": "Subject: =?utf-8?B?5qC45b+D5ZGK6K2m?=\r\nTo: =?utf-8?b?5YC854+t57uE?=: \"ops, oncall@v2\"@example.com,\r\n  bob@ops.example;, empty:;\r\nCc: bob@ops.example, fallback@other.example\r\n",
+      "routes": [
+        {
+          "group": "值班组",
+          "target": "oncall-pager"
+        },
+        {
+          "domain": "other.example",
+          "target": "archive"
+        }
+      ],
+      "default_target": "default-q"
+    }
+  ]
+}

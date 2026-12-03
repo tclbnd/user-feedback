@@ -1,0 +1,28 @@
+{
+  "name": "basic_mailhdr",
+  "operations": [
+    {
+      "op": "unfold",
+      "raw": "Subject: Release Notice\r\n v2\r\nFrom: sender@example.com\r\n"
+    },
+    {
+      "op": "decode_words",
+      "text": "=?utf-8?B?SGVsbG8=?= World"
+    },
+    {
+      "op": "parse_addresses",
+      "value": "Alice <alice@ops.example>, bob@dev.example"
+    },
+    {
+      "op": "route",
+      "raw": "Subject: Daily Report\r\nTo: Alice <alice@ops.example>\r\nCc: bob@dev.example\r\n",
+      "routes": [
+        {
+          "domain": "ops.example",
+          "target": "ops-queue"
+        }
+      ],
+      "default_target": "general-queue"
+    }
+  ]
+}
