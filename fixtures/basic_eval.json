@@ -1,0 +1,42 @@
+{
+  "name": "basic_eval",
+  "operations": [
+    {
+      "op": "text_match",
+      "samples": [
+        {
+          "id": "q1",
+          "prediction": "Paris",
+          "references": [
+            "Paris"
+          ]
+        },
+        {
+          "id": "q2",
+          "prediction": "  Tokyo ",
+          "references": [
+            "tokyo"
+          ]
+        }
+      ]
+    },
+    {
+      "op": "pass_at_k",
+      "k_values": [
+        1
+      ],
+      "problems": [
+        {
+          "id": "p1",
+          "n": 10,
+          "c": 4
+        },
+        {
+          "id": "p2",
+          "n": 10,
+          "c": 6
+        }
+      ]
+    }
+  ]
+}

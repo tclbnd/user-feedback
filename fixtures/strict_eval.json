@@ -1,0 +1,164 @@
+{
+  "name": "strict_eval",
+  "operations": [
+    {
+      "op": "text_match",
+      "samples": [
+        {
+          "id": "m1",
+          "prediction": "The Eiffel Tower!",
+          "references": [
+            "Louvre",
+            "eiffel   tower"
+          ]
+        },
+        {
+          "id": "m2",
+          "prediction": "An apple & a theater.",
+          "references": [
+            "apple theater"
+          ]
+        },
+        {
+          "id": "m3",
+          "prediction": "banana",
+          "references": [
+            "banana"
+          ]
+        },
+        {
+          "id": "m4",
+          "prediction": "the orange",
+          "references": [
+            "apple"
+          ]
+        }
+      ]
+    },
+    {
+      "op": "pass_at_k",
+      "k_values": [
+        1,
+        5,
+        500
+      ],
+      "problems": [
+        {
+          "id": "large_partial",
+          "n": 2000,
+          "c": 5
+        },
+        {
+          "id": "guaranteed",
+          "n": 2000,
+          "c": 1600
+        },
+        {
+          "id": "zero_pass",
+          "n": 2000,
+          "c": 0
+        }
+      ]
+    },
+    {
+      "op": "multilabel_f1",
+      "labels": [
+        "billing",
+        "network",
+        "security",
+        "unused"
+      ],
+      "samples": [
+        {
+          "y_true": [
+            "billing",
+            "security"
+          ],
+          "y_pred": [
+            "billing",
+            "billing"
+          ]
+        },
+        {
+          "y_true": [
+            "network"
+          ],
+          "y_pred": [
+            "network",
+            "security"
+          ]
+        },
+        {
+          "y_true": [],
+          "y_pred": []
+        },
+        {
+          "y_true": [
+            "billing"
+          ],
+          "y_pred": [
+            "billing"
+          ]
+        }
+      ]
+    },
+    {
+      "op": "cohens_kappa",
+      "rater_a": [
+        "pos",
+        "neg",
+        "pos",
+        "neu",
+        "pos",
+        "neg"
+      ],
+      "rater_b": [
+        "pos",
+        "neg",
+        "neu",
+        "neu",
+        "pos",
+        "pos"
+      ]
+    },
+    {
+      "op": "cohens_kappa",
+      "rater_a": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "rater_b": [
+        "pass",
+        "pass",
+        "pass"
+      ]
+    },
+    {
+      "op": "calibration",
+      "num_bins": 4,
+      "predictions": [
+        {
+          "confidence": 0.0,
+          "correct": false
+        },
+        {
+          "confidence": 0.25,
+          "correct": true
+        },
+        {
+          "confidence": 0.3,
+          "correct": false
+        },
+        {
+          "confidence": 0.9,
+          "correct": true
+        },
+        {
+          "confidence": 1.0,
+          "correct": true
+        }
+      ]
+    }
+  ]
+}
