@@ -1,0 +1,187 @@
+{
+  "name": "strict_registry",
+  "operations": [
+    {
+      "op": "audit",
+      "allowed_capabilities": [
+        "fs_read",
+        "db_read"
+      ],
+      "manifests": [
+        {
+          "skill_id": "sql_analyst",
+          "version": "1.0.0",
+          "requires": {
+            "base_io": "^1.0.0"
+          },
+          "capabilities": [
+            "db_read"
+          ],
+          "tools": [
+            "run_sql"
+          ]
+        },
+        {
+          "skill_id": "base_io",
+          "version": "1.2.0",
+          "capabilities": [
+            "fs_read"
+          ],
+          "tools": [
+            "read_file"
+          ]
+        },
+        {
+          "skill_id": "shell_runner",
+          "version": "1.0.0",
+          "capabilities": [
+            "shell_exec"
+          ],
+          "tools": [
+            "exec_sh"
+          ]
+        },
+        {
+          "skill_id": "deploy_bot",
+          "version": "1.0.0",
+          "requires": {
+            "shell_runner": "^1.0.0"
+          },
+          "capabilities": [
+            "fs_read"
+          ],
+          "tools": [
+            "deploy_app"
+          ]
+        },
+        {
+          "skill_id": "cyc_a",
+          "version": "1.0.0",
+          "requires": {
+            "cyc_b": "*"
+          }
+        },
+        {
+          "skill_id": "cyc_b",
+          "version": "1.0.0",
+          "requires": {
+            "cyc_c": "*"
+          }
+        },
+        {
+          "skill_id": "cyc_c",
+          "version": "1.0.0",
+          "requires": {
+            "cyc_a": "*"
+          }
+        },
+        {
+          "skill_id": "bad_ver",
+          "version": "1.0.0",
+          "requires": {
+            "base_io": "^2.0.0"
+          }
+        },
+        {
+          "skill_id": "clash_1",
+          "version": "1.0.0",
+          "tools": [
+            "shared_tool"
+          ]
+        },
+        {
+          "skill_id": "clash_2",
+          "version": "1.0.0",
+          "tools": [
+            "shared_tool"
+          ]
+        }
+      ]
+    },
+    {
+      "op": "plan",
+      "allowed_capabilities": [],
+      "manifests": [
+        {
+          "skill_id": "gamma_top",
+          "version": "1.0.0",
+          "requires": {
+            "beta_mid": "~1.1.0"
+          },
+          "slash_aliases": [
+            "gt"
+          ],
+          "keywords": [
+            "report"
+          ],
+          "negative_keywords": [
+            "draft"
+          ],
+          "priority": 5
+        },
+        {
+          "skill_id": "beta_mid",
+          "version": "1.1.4",
+          "requires": {
+            "alpha_base": ">=1.0.0, <2.0.0"
+          },
+          "intents": [
+            "analyze"
+          ],
+          "keywords": [
+            "sql",
+            "chart"
+          ],
+          "negative_keywords": [
+            "drop"
+          ],
+          "priority": 10
+        },
+        {
+          "skill_id": "alpha_base",
+          "version": "1.4.0",
+          "intents": [
+            "analyze"
+          ],
+          "keywords": [
+            "table"
+          ],
+          "priority": 0
+        },
+        {
+          "skill_id": "blocked_net",
+          "version": "1.0.0",
+          "capabilities": [
+            "net_egress"
+          ],
+          "keywords": [
+            "sql"
+          ],
+          "priority": 50
+        }
+      ],
+      "requests": [
+        {
+          "text": "/gt draft report",
+          "min_score": 50.0
+        },
+        {
+          "text": "/blocked_net run sql"
+        },
+        {
+          "text": "please drop sql table",
+          "intents": [
+            "analyze"
+          ]
+        },
+        {
+          "text": "sql sql nosql chart",
+          "intents": [
+            "analyze"
+          ],
+          "top_k": 2
+        }
+      ]
+    }
+  ]
+}
