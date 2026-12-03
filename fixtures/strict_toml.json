@@ -1,0 +1,64 @@
+{
+  "name": "strict_toml",
+  "operations": [
+    {
+      "op": "parse",
+      "toml": "site.\"a.b\".'c' = 1\n[a.b]\nx = 10\n[a]\ny = 20\n[[products]]\nname = \"hammer\"\n[products.meta]\ngrade = \"pro\"\n[[products]]\nname = \"nail\"\n"
+    },
+    {
+      "op": "parse",
+      "toml": "a = 1\na = 2\n"
+    },
+    {
+      "op": "parse",
+      "toml": "a.b = 1\n[a]\nc = 2\n"
+    },
+    {
+      "op": "parse",
+      "toml": "t = {\n  a = 1\n}\n"
+    },
+    {
+      "op": "parse",
+      "toml": "t = { a = 1, }\n"
+    },
+    {
+      "op": "parse",
+      "toml": "t = { a = 1 }\nt.b = 2\n"
+    },
+    {
+      "op": "parse",
+      "toml": "[products]\nname = \"x\"\n[[products]]\nname = \"y\"\n"
+    },
+    {
+      "op": "parse",
+      "toml": "m_basic = \"\"\"\nalpha \\\n   \t beta\ngamma\"\"\"\"\nm_lit = '''\nkeep \\\n  raw''''\n"
+    },
+    {
+      "op": "parse",
+      "toml": "d = 1_000\nh = 0x00_ff\no = 0o755\nb = 0b1010_0101\nf1 = 1e06\nf2 = -inf\nf3 = +nan\n"
+    },
+    {
+      "op": "parse",
+      "toml": "bad_int = 01\n"
+    },
+    {
+      "op": "parse",
+      "toml": "odt = 2024-02-29 08:30:00.500z\nldt = 2024-02-29t08:30:00.000\nld = 2024-02-29\nlt = 08:30:00.120\n"
+    },
+    {
+      "op": "parse",
+      "toml": "bad_date = 2023-02-29\n"
+    },
+    {
+      "op": "get",
+      "toml": "[[items]]\nid = 1\n[[items.tags]]\nlabel = \"core\"\n",
+      "path": [
+        "items",
+        0,
+        "tags",
+        0,
+        "label"
+      ]
+    }
+  ]
+}
