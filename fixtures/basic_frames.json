@@ -1,0 +1,16 @@
+{
+  "name": "basic_frames",
+  "operations": [
+    {
+      "op": "decode",
+      "raw_hex": "818537fa213d7f9f4d5158888537fa213d3412434452"
+    },
+    {
+      "op": "decode_chunks",
+      "chunks_hex": [
+        "828437fa",
+        "213de9579fd2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "name": "strict_rfc6455",
+  "operations": [
+    {
+      "op": "decode_chunks",
+      "chunks_hex": [
+        "018237",
+        "fa213d",
+        "d34789",
+        "8237fa",
+        "213d5f",
+        "980083",
+        "37fa21",
+        "3d971f",
+        "848085",
+        "37fa21",
+        "3d8a0a",
+        "bea7b7"
+      ]
+    },
+    {
+      "op": "decode",
+      "raw_hex": "81026869"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "81fe000537fa213d5f9f4d5158"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "82ff800000000000000037fa213d"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "418237fa213db705808237fa213dc9fb",
+      "extensions": [
+        "permessage_deflate"
+      ]
+    },
+    {
+      "op": "decode",
+      "raw_hex": "418137fa213d56c08137fa213d55",
+      "extensions": [
+        "permessage_deflate"
+      ]
+    },
+    {
+      "op": "decode",
+      "raw_hex": "098137fa213d4f"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "89fe007e37fa213d569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b405c569b"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "018537fa213d479b534906818337fa213d599f56"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "808637fa213d588851555694"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "018337fa213dda5aa1898537fa213d569c555845"
+    },
+    {
+      "op": "decode",
+      "raw_hex": "888237fa213d3417"
+    }
+  ]
+}
