@@ -1,0 +1,111 @@
+{
+  "name": "strict_rfc4180_7111",
+  "operations": [
+    {
+      "op": "parse",
+      "chunks": [
+        "",
+        "﻿id,note,status\r",
+        "\n1,\"a, \"\"b\"",
+        "\"\r\nc\",ok\r\n",
+        "2,\"plain\",done"
+      ],
+      "header": true
+    },
+    {
+      "op": "parse",
+      "data": "id,note\r\n1,\"unclosed\r\n"
+    },
+    {
+      "op": "parse",
+      "data": "id,note\r\n1,\"abc\"x\r\n"
+    },
+    {
+      "op": "parse",
+      "data": "a,b,c\r\n1,2\r\n"
+    },
+    {
+      "op": "parse",
+      "data": "a,b\r1,2\r\n"
+    },
+    {
+      "op": "select",
+      "data": "id,item,amount\r\n1,apple,10\r\n2,banana,-42.5\r\n3,cherry,=1+1\r\n",
+      "fragment": "row=2,1-1;header=present"
+    },
+    {
+      "op": "select",
+      "data": "id,item,amount\r\n1,apple,10\r\n2,banana,-42.5\r\n",
+      "fragment": "col=3,1;header=present"
+    },
+    {
+      "op": "select",
+      "data": "id,item,amount\r\n1,apple,10\r\n2,banana,-42.5\r\n3,cherry,=1+1\r\n",
+      "fragment": "cell=1,1-2,2;header=present"
+    },
+    {
+      "op": "select",
+      "data": "id,item\r\n1,apple\r\n2,banana\r\n",
+      "fragment": "row=4-2"
+    },
+    {
+      "op": "export",
+      "header": [
+        "=hdr",
+        "val"
+      ],
+      "rows": [
+        [
+          "=SUM(A1:A2)",
+          "-42.5"
+        ],
+        [
+          "+cmd",
+          "@at"
+        ],
+        [
+          "\ttab",
+          "\rcr"
+        ]
+      ],
+      "sanitize": true,
+      "allow_negative_numbers": false,
+      "crlf": true
+    },
+    {
+      "op": "export",
+      "header": [
+        "k",
+        "v"
+      ],
+      "rows": [
+        [
+          "n1",
+          "-42.5"
+        ],
+        [
+          "n2",
+          "-1+2"
+        ],
+        [
+          "n3",
+          "+42.5"
+        ]
+      ],
+      "sanitize": true,
+      "allow_negative_numbers": true,
+      "crlf": false
+    },
+    {
+      "op": "pipeline",
+      "chunks": [
+        "﻿id,val,tag\r",
+        "\n1,-42.5,ok\r\n2,\"=1,2\",warn\r\n3,-1+3,bad"
+      ],
+      "fragment": "cell=1,1-*,2;header=present",
+      "sanitize": true,
+      "allow_negative_numbers": true,
+      "crlf": true
+    }
+  ]
+}
