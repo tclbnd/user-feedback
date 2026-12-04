@@ -1,0 +1,41 @@
+{
+  "name": "strict_nerseqeval",
+  "operations": [
+    {
+      "op": "evaluate",
+      "scheme": "IOB2",
+      "strict": true,
+      "sequences": [
+        {
+          "seq_id": "s1",
+          "gold": ["B-PER", "I-PER", "O", "B-ORG", "I-ORG"],
+          "pred": ["B-PER", "O", "O", "I-ORG", "I-ORG"]
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "scheme": "IOB1",
+      "strict": true,
+      "sequences": [
+        {
+          "seq_id": "s2",
+          "gold": ["I-PER", "B-PER", "I-ORG"],
+          "pred": ["I-PER", "B-PER", "I-ORG"]
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "scheme": "IOBES",
+      "strict": true,
+      "sequences": [
+        {
+          "seq_id": "s3",
+          "gold": ["S-LOC", "B-ORG", "E-ORG"],
+          "pred": ["S-LOC", "B-ORG", "I-ORG"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "basic_nerseqeval",
+  "operations": [
+    {
+      "op": "evaluate",
+      "scheme": "IOB2",
+      "sequences": [
+        {
+          "seq_id": "s1",
+          "gold": ["B-PER", "O", "B-LOC"],
+          "pred": ["B-PER", "O", "B-LOC"]
+        }
+      ]
+    }
+  ]
+}
