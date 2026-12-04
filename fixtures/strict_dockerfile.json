@@ -1,0 +1,14 @@
+{
+  "name": "strict_dockerfile",
+  "operations": [
+    {
+      "op": "parse",
+      "build_args": {"PY_VER": "3.12-slim"},
+      "dockerfile": "# escape=`\nARG PY_VER=3.11-slim\nFROM python:${PY_VER} AS base\n# stage scope before redeclaring arg\nENV PRE_ARG=${PY_VER:-unset}\nARG PY_VER\nENV POST_ARG=${PY_VER}\nUSER nonroot\nRUN echo hello `\n# comment inside continuation\n  world\nFROM base AS final\nCMD [\"echo\", \"$POST_ARG\"]\n"
+    },
+    {
+      "op": "audit",
+      "dockerfile": "FROM alpine:3.19 AS unused\nRUN echo nope\nFROM ubuntu:latest AS builder\nARG API_KEY=hardcoded123\nRUN apt-get update && apt-get install -y curl\nADD local.txt /tmp/local.txt\nFROM registry.local:5000/app\nCOPY --from=builder /tmp/local.txt /app/\nUSER 0:0\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "basic_dockerfile",
+  "operations": [
+    {
+      "op": "parse",
+      "dockerfile": "FROM python:3.11-slim\nWORKDIR /app\nUSER appuser\nCMD [\"python3\", \"app.py\"]\n"
+    },
+    {
+      "op": "audit",
+      "dockerfile": "FROM python:3.11-slim\nWORKDIR /app\nUSER appuser\nCMD [\"python3\", \"app.py\"]\n"
+    }
+  ]
+}
