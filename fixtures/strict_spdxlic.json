@@ -1,0 +1,9 @@
+{
+  "name": "strict_spdxlic",
+  "operations": [
+    {"op": "normalize", "expr": "((mit OR Apache-2.0) AND (MIT OR apache-2.0)) AND bsd-3-clause"},
+    {"op": "normalize", "expr": "(MIT OR Apache-2.0) WITH Classpath-exception-2.0"},
+    {"op": "evaluate", "expr": "(GPL-3.0-only OR MIT) AND (Apache-2.0 OR MIT)", "allowed": null, "denied": ["GPL-3.0-only"]},
+    {"op": "evaluate", "expr": "GPL-2.0-only WITH Classpath-exception-2.0", "allowed": ["MIT", "GPL-2.0-only WITH Classpath-exception-2.0"], "denied": ["GPL-2.0-only"]}
+  ]
+}

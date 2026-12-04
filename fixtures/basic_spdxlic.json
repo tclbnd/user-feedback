@@ -1,0 +1,7 @@
+{
+  "name": "basic_spdxlic",
+  "operations": [
+    {"op": "normalize", "expr": "mit AND apache-2.0"},
+    {"op": "evaluate", "expr": "MIT AND Apache-2.0", "allowed": null, "denied": ["GPL-3.0-only"]}
+  ]
+}
