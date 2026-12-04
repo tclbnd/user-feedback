@@ -1,0 +1,7 @@
+{
+  "name": "basic_mqttwire",
+  "operations": [
+    {"op": "decode_packet", "hex": "30070003612f626869", "protocol_version": 4},
+    {"op": "match_topic", "topic": "sensors/temp/room1", "filters": ["sensors/+/room1", "sensors/#", "other/#"]}
+  ]
+}

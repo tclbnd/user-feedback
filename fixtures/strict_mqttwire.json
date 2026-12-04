@@ -1,0 +1,13 @@
+{
+  "name": "strict_mqttwire",
+  "operations": [
+    {"op": "decode_packet", "hex": "3b0f0008696f742f64657631002a006f6b", "protocol_version": 5},
+    {"op": "decode_packet", "hex": "308000", "protocol_version": 4},
+    {"op": "decode_packet", "hex": "60020001", "protocol_version": 4},
+    {"op": "decode_packet", "hex": "38050001616f6b", "protocol_version": 4},
+    {"op": "decode_packet", "hex": "820a00010005612f2b2f6301", "protocol_version": 4},
+    {"op": "match_topic", "topic": "$SYS/broker/load", "filters": ["#", "+/broker/load", "$SYS/#", "$SYS/+/load"]},
+    {"op": "match_topic", "topic": "sport/tennis/player1", "filters": ["sport/tennis/player1/#", "sport/tennis/+"]},
+    {"op": "validate_filter", "filter": "sport/tennis#"}
+  ]
+}
