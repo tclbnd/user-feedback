@@ -1,0 +1,17 @@
+{
+  "name": "strict_crdtops",
+  "crdt_type": "or_set",
+  "replicas": ["r1", "r2", "r3"],
+  "operations": [
+    {"op": "add", "replica": "r1", "element": "apple"},
+    {"op": "merge", "src": "r1", "dst": "r2"},
+    {"op": "remove", "replica": "r2", "element": "apple"},
+    {"op": "add", "replica": "r3", "element": "apple"},
+    {"op": "add", "replica": "r1", "element": "banana"},
+    {"op": "verify_laws", "replicas": ["r1", "r2", "r3"]},
+    {"op": "merge", "src": "r2", "dst": "r1"},
+    {"op": "merge", "src": "r3", "dst": "r1"},
+    {"op": "merge", "src": "r2", "dst": "r1"},
+    {"op": "query", "replica": "r1"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "basic_crdtops",
+  "crdt_type": "pn_counter",
+  "replicas": ["r1", "r2"],
+  "operations": [
+    {"op": "inc", "replica": "r1", "delta": 5},
+    {"op": "dec", "replica": "r2", "delta": 2},
+    {"op": "merge", "src": "r2", "dst": "r1"},
+    {"op": "query", "replica": "r1"}
+  ]
+}
