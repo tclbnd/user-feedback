@@ -4,8 +4,9 @@ Zero-dependency Python 3.9 RFC 9309 Robots Exclusion Protocol (`robots.txt`) par
 
 ## Layout
 
-- `robotsx/__init__.py`, `robotsx/parser.py`, `robotsx/matcher.py`: Exports `RobotsError`, `parse_robots`, `extract_ua_token`, `normalize_path`, `normalize_pattern`, `pattern_matches`, `select_groups`, `evaluate_url`, `evaluate_case`.
-- `robots_check.py`: CLI entry point; `fixtures/`: JSON cases (`basic_robots.json`, `strict_robots.json`); `tests/test_robotsx.py`: `unittest` suite.
+- `robotsx/__init__.py`, `robotsx/parser.py`, `robotsx/matcher.py`: Exports `RobotsError`, `parse_robots`, `extract_ua_token`, `normalize_path`, `normalize_pattern`, `percent_normalize`, `pattern_matches`, `select_groups`, `evaluate_url`, `evaluate_case`.
+- `robots_check.py`: CLI entry point; `fixtures/`: JSON cases (`basic_robots.json`, `strict_robots.json`).
+- `tests/`: `unittest` suite — `test_robotsx.py` (original basic smoke tests), `test_parser_rules.py` (BOM/comments/lexing/grouping), `test_matcher_rules.py` (token extraction, percent normalization, wildcards, group merge and conflict resolution), `test_strict_fixture.py` (exact `strict_robots.json` decisions plus CLI entry point). Run with `python3 -B -m unittest discover -s tests` (or `python3 -B -m unittest discover` from the repository root).
 
 ## CLI & Input JSON
 
