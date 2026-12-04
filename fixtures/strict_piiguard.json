@@ -1,0 +1,22 @@
+{
+  "name": "strict_piiguard",
+  "operations": [
+    {
+      "op": "detect",
+      "text": "证件 110101199205180008，伪造 110105190002291239，卡号 4532-0151-1283-0366，假卡 4532-0151-1283-0367，版本 v1.2.3.4 与 192.168.01.1，手机 +86 139-8765-4321。"
+    },
+    {
+      "op": "redact",
+      "mode": "token",
+      "text": "注入 <<PII:CN_PHONE:1>> 真实 13812345678"
+    },
+    {
+      "op": "restore",
+      "text": "回显 <<PII:EMAIL:1>> 与 <<PII:EMAIL:2>>",
+      "vault": {
+        "<<PII:EMAIL:1>>": "<<PII:EMAIL:2>>",
+        "<<PII:EMAIL:2>>": "real@example.com"
+      }
+    }
+  ]
+}
