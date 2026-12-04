@@ -1,0 +1,34 @@
+{
+  "name": "strict_stunmsg",
+  "operations": [
+    {
+      "op": "decode",
+      "hex": "010100402112a442b7e7a701bc34d686fa87dfae8022000465646765002000140002a1470113a9faa5d3f179bc25f4b5bed2b9d900080014f5b596dd498fca27218ec5a8d90b9d1ad29bc1f4802800040901551c",
+      "key": "secret123"
+    },
+    {
+      "op": "decode",
+      "hex": "0111001c2112a442b7e7a701bc34d686fa87dfae0009001000000401556e617574686f72697a656480280004c9a5653d"
+    },
+    {
+      "op": "encode",
+      "method": 1,
+      "msg_class": "success_response",
+      "transaction_id": "b7e7a701bc34d686fa87dfae",
+      "attributes": [
+        {
+          "type": "XOR-MAPPED-ADDRESS",
+          "family": "ipv4",
+          "ip": "192.0.2.1",
+          "port": 32853
+        }
+      ],
+      "key": "secret123",
+      "add_fingerprint": true
+    },
+    {
+      "op": "decode",
+      "hex": "c00100002112a442b7e7a701bc34d686fa87dfae"
+    }
+  ]
+}
