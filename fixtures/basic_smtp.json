@@ -1,0 +1,17 @@
+{
+  "name": "basic_smtp",
+  "operations": [
+    {
+      "op": "session",
+      "lines": [
+        "EHLO client.example.com",
+        "MAIL FROM:<alice@example.com>",
+        "RCPT TO:<bob@example.com>",
+        "DATA",
+        "Hello",
+        ".",
+        "QUIT"
+      ]
+    }
+  ]
+}

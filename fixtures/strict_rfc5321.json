@@ -1,0 +1,46 @@
+{
+  "name": "strict_rfc5321",
+  "operations": [
+    {
+      "op": "parse_path",
+      "raw": "<>",
+      "role": "mail_from"
+    },
+    {
+      "op": "parse_path",
+      "raw": "<PostMaster>",
+      "role": "rcpt_to"
+    },
+    {
+      "op": "parse_path",
+      "raw": "<\"ops \\\"lead\\\"\"@[IPv6:2001:0db8::0001]>",
+      "role": "mail_from"
+    },
+    {
+      "op": "session",
+      "config": {"max_message_bytes": 64, "max_recipients": 2},
+      "lines": [
+        "MAIL FROM:<early@example.com>",
+        "EHLO relay.example.com",
+        "MAIL FROM:<> SIZE=30 BODY=8bitmime",
+        "RCPT TO:<User@Example.COM>",
+        "RCPT TO:<User@example.com>",
+        "RCPT TO:<@hop1.test:second@example.com>",
+        "RCPT TO:<third@example.com>",
+        "DATA",
+        "..dot line",
+        "...two dots",
+        ".",
+        "QUIT"
+      ]
+    },
+    {
+      "op": "session",
+      "lines": [
+        "HELO legacy.example.com",
+        "MAIL FROM:<a@example.com> SIZE=10",
+        "QUIT"
+      ]
+    }
+  ]
+}
