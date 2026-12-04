@@ -1,0 +1,419 @@
+{
+  "name": "strict_trace",
+  "config": {
+    "max_repeat": 3,
+    "max_oscillation_cycles": 2,
+    "max_consecutive_errors": 3,
+    "require_final_answer": true
+  },
+  "operations": [
+    {
+      "op": "analyze",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "Try query A",
+          "checkpoint_id": "plan_a"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "c1",
+          "tool": "search",
+          "args": {
+            "q": "old"
+          }
+        },
+        {
+          "step_id": 3,
+          "type": "observation",
+          "call_id": "c1",
+          "status": "error",
+          "output": "timeout"
+        },
+        {
+          "step_id": 4,
+          "type": "thought",
+          "content": "Dead end, revert"
+        },
+        {
+          "step_id": 5,
+          "type": "backtrack",
+          "target_checkpoint": "plan_a",
+          "reason": "switch to parallel lookup"
+        },
+        {
+          "step_id": 6,
+          "type": "actions",
+          "calls": [
+            {
+              "call_id": "c2",
+              "tool": "lookup_doc",
+              "args": {
+                "id": "doc1"
+              }
+            },
+            {
+              "call_id": "c3",
+              "tool": "lookup_meta",
+              "args": {
+                "id": "doc1"
+              }
+            }
+          ]
+        },
+        {
+          "step_id": 7,
+          "type": "observation",
+          "call_id": "c3",
+          "status": "ok",
+          "output": {
+            "ver": 2
+          }
+        },
+        {
+          "step_id": 8,
+          "type": "observation",
+          "call_id": "c2",
+          "status": "ok",
+          "output": {
+            "body": "ok"
+          }
+        },
+        {
+          "step_id": 9,
+          "type": "thought",
+          "content": "Both parallel results arrived"
+        },
+        {
+          "step_id": 10,
+          "type": "final_answer",
+          "content": "Done with doc1 v2"
+        }
+      ]
+    },
+    {
+      "op": "validate",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "try 1"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "r1",
+          "tool": "sql",
+          "args": {
+            "limit": 10,
+            "offset": 0
+          }
+        },
+        {
+          "step_id": 3,
+          "type": "observation",
+          "call_id": "r1",
+          "status": "ok",
+          "output": []
+        },
+        {
+          "step_id": 4,
+          "type": "thought",
+          "content": "try 2"
+        },
+        {
+          "step_id": 5,
+          "type": "action",
+          "call_id": "r2",
+          "tool": "sql",
+          "args": {
+            "offset": 0.0,
+            "limit": 10.0
+          }
+        },
+        {
+          "step_id": 6,
+          "type": "observation",
+          "call_id": "r2",
+          "status": "ok",
+          "output": []
+        },
+        {
+          "step_id": 7,
+          "type": "thought",
+          "content": "try 3"
+        },
+        {
+          "step_id": 8,
+          "type": "action",
+          "call_id": "r3",
+          "tool": "sql",
+          "args": {
+            "limit": 10,
+            "offset": -0.0
+          }
+        },
+        {
+          "step_id": 9,
+          "type": "observation",
+          "call_id": "r3",
+          "status": "ok",
+          "output": []
+        },
+        {
+          "step_id": 10,
+          "type": "thought",
+          "content": "stop"
+        },
+        {
+          "step_id": 11,
+          "type": "final_answer",
+          "content": "no rows"
+        }
+      ]
+    },
+    {
+      "op": "validate",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "a1"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "o1",
+          "tool": "fetch",
+          "args": {
+            "k": "a",
+            "p": 1
+          }
+        },
+        {
+          "step_id": 3,
+          "type": "observation",
+          "call_id": "o1",
+          "status": "ok",
+          "output": "x"
+        },
+        {
+          "step_id": 4,
+          "type": "thought",
+          "content": "b1"
+        },
+        {
+          "step_id": 5,
+          "type": "action",
+          "call_id": "o2",
+          "tool": "parse",
+          "args": {
+            "mode": "strict"
+          }
+        },
+        {
+          "step_id": 6,
+          "type": "observation",
+          "call_id": "o2",
+          "status": "ok",
+          "output": "y"
+        },
+        {
+          "step_id": 7,
+          "type": "thought",
+          "content": "a2"
+        },
+        {
+          "step_id": 8,
+          "type": "action",
+          "call_id": "o3",
+          "tool": "fetch",
+          "args": {
+            "p": 1.0,
+            "k": "a"
+          }
+        },
+        {
+          "step_id": 9,
+          "type": "observation",
+          "call_id": "o3",
+          "status": "ok",
+          "output": "x"
+        },
+        {
+          "step_id": 10,
+          "type": "thought",
+          "content": "b2"
+        },
+        {
+          "step_id": 11,
+          "type": "action",
+          "call_id": "o4",
+          "tool": "parse",
+          "args": {
+            "mode": "strict"
+          }
+        },
+        {
+          "step_id": 12,
+          "type": "observation",
+          "call_id": "o4",
+          "status": "ok",
+          "output": "y"
+        },
+        {
+          "step_id": 13,
+          "type": "thought",
+          "content": "halt"
+        },
+        {
+          "step_id": 14,
+          "type": "final_answer",
+          "content": "stopped"
+        }
+      ]
+    },
+    {
+      "op": "validate",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "e1"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "e1",
+          "tool": "rpc",
+          "args": {
+            "n": 1
+          }
+        },
+        {
+          "step_id": 3,
+          "type": "observation",
+          "call_id": "e1",
+          "status": "error",
+          "output": "503"
+        },
+        {
+          "step_id": 4,
+          "type": "thought",
+          "content": "e2"
+        },
+        {
+          "step_id": 5,
+          "type": "action",
+          "call_id": "e2",
+          "tool": "rpc",
+          "args": {
+            "n": 2
+          }
+        },
+        {
+          "step_id": 6,
+          "type": "observation",
+          "call_id": "e2",
+          "status": "error",
+          "output": "503"
+        },
+        {
+          "step_id": 7,
+          "type": "thought",
+          "content": "e3"
+        },
+        {
+          "step_id": 8,
+          "type": "action",
+          "call_id": "e3",
+          "tool": "rpc",
+          "args": {
+            "n": 3
+          }
+        },
+        {
+          "step_id": 9,
+          "type": "observation",
+          "call_id": "e3",
+          "status": "error",
+          "output": "503"
+        },
+        {
+          "step_id": 10,
+          "type": "thought",
+          "content": "abort"
+        },
+        {
+          "step_id": 11,
+          "type": "final_answer",
+          "content": "service down"
+        }
+      ]
+    },
+    {
+      "op": "analyze",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "start"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "v1",
+          "tool": "ping",
+          "args": {}
+        },
+        {
+          "step_id": 3,
+          "type": "action",
+          "call_id": "v2",
+          "tool": "ping",
+          "args": {
+            "retry": true
+          }
+        },
+        {
+          "step_id": 4,
+          "type": "observation",
+          "call_id": "v_ghost",
+          "status": "ok",
+          "output": "none"
+        },
+        {
+          "step_id": 5,
+          "type": "observation",
+          "call_id": "v1",
+          "status": "ok",
+          "output": "pong"
+        },
+        {
+          "step_id": 6,
+          "type": "observation",
+          "call_id": "v2",
+          "status": "ok",
+          "output": "pong"
+        },
+        {
+          "step_id": 7,
+          "type": "thought",
+          "content": "end"
+        },
+        {
+          "step_id": 8,
+          "type": "final_answer",
+          "content": "done"
+        },
+        {
+          "step_id": 9,
+          "type": "thought",
+          "content": "extra after final"
+        }
+      ]
+    }
+  ]
+}

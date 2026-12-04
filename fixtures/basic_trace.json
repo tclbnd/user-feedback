@@ -1,0 +1,43 @@
+{
+  "name": "basic_trace",
+  "operations": [
+    {
+      "op": "analyze",
+      "steps": [
+        {
+          "step_id": 1,
+          "type": "thought",
+          "content": "Query weather for Tokyo"
+        },
+        {
+          "step_id": 2,
+          "type": "action",
+          "call_id": "c1",
+          "tool": "weather",
+          "args": {
+            "city": "Tokyo"
+          }
+        },
+        {
+          "step_id": 3,
+          "type": "observation",
+          "call_id": "c1",
+          "status": "ok",
+          "output": {
+            "temp_c": 22
+          }
+        },
+        {
+          "step_id": 4,
+          "type": "thought",
+          "content": "Format final reply"
+        },
+        {
+          "step_id": 5,
+          "type": "final_answer",
+          "content": "Tokyo is 22C."
+        }
+      ]
+    }
+  ]
+}
