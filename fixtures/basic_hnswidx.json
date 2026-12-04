@@ -1,0 +1,14 @@
+{
+  "name": "basic_hnswidx",
+  "dim": 2,
+  "metric": "l2",
+  "m": 2,
+  "ef_construction": 4,
+  "select_mode": "simple",
+  "operations": [
+    {"op": "insert", "node_id": "n1", "vector": [0.0, 0.0], "level": 0},
+    {"op": "insert", "node_id": "n2", "vector": [1.0, 0.0], "level": 0},
+    {"op": "insert", "node_id": "n3", "vector": [5.0, 0.0], "level": 0},
+    {"op": "search", "query": [0.2, 0.0], "k": 2, "ef_search": 4}
+  ]
+}

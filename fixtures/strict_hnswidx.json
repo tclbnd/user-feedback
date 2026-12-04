@@ -1,0 +1,19 @@
+{
+  "name": "strict_hnswidx",
+  "dim": 2,
+  "metric": "l2",
+  "m": 1,
+  "ef_construction": 8,
+  "select_mode": "heuristic",
+  "keep_pruned": false,
+  "operations": [
+    {"op": "insert", "node_id": "c1", "vector": [1.0, 0.0], "level": 1},
+    {"op": "insert", "node_id": "c2", "vector": [1.1, 0.0], "level": 0},
+    {"op": "insert", "node_id": "far_opp", "vector": [-2.0, 0.0], "level": 1},
+    {"op": "insert", "node_id": "origin", "vector": [0.0, 0.0], "level": 2},
+    {"op": "inspect"},
+    {"op": "delete", "node_id": "origin"},
+    {"op": "search", "query": [0.9, 0.0], "k": 2, "ef_search": 4},
+    {"op": "inspect"}
+  ]
+}
