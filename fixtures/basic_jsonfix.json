@@ -1,0 +1,7 @@
+{
+  "name": "basic_jsonfix",
+  "operations": [
+    {"op": "repair", "raw": "{\"a\": 1, \"b\": [2, 3]}"},
+    {"op": "repair", "raw": "```json\n{\"a\": 1, \"b\": [2, 3,],}\n```"}
+  ]
+}

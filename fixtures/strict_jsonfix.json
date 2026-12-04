@@ -1,0 +1,21 @@
+{
+  "name": "strict_jsonfix",
+  "operations": [
+    {
+      "op": "repair",
+      "raw": "Here is your response:\n```json\n{\n  // keep urls intact!\n  url: 'https://example.com/a//b/*c*/',\n  flags: [True, False, None, undefined, NaN, -Infinity],\n  nums: [+42, .5, 5., 1.2e+],\n  note: \"line1\nline2\",\n}\n```\nHope this helps!"
+    },
+    {
+      "op": "repair",
+      "raw": "{\"items\": [{\"id\": 1 \"name\": 'it\\'s \"ok\"'}, {\"id\": 2, \"pending\""
+    },
+    {
+      "op": "repair",
+      "raw": "{\"md\": \"```py\\nprint(1)\\n```\", \"path\": \"C:\\temp\\new\",}"
+    },
+    {
+      "op": "repair",
+      "raw": "Sorry, I cannot fulfill that request."
+    }
+  ]
+}
