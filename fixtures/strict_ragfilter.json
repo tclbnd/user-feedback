@@ -1,0 +1,44 @@
+{
+  "name": "strict_ragfilter",
+  "operations": [
+    {
+      "op": "execute",
+      "capabilities": {"indexed_fields": ["lang", "score"]},
+      "filter": {
+        "op": "and",
+        "args": [
+          {"op": "gte", "field": "score", "value": 10},
+          {"op": "gt", "field": "score", "value": 5},
+          {"op": "not", "arg": {"op": "gt", "field": "score", "value": 20}},
+          {
+            "op": "or",
+            "args": [
+              {"op": "eq", "field": "lang", "value": "zh"},
+              {"op": "regex", "field": "title", "pattern": "^RFC"}
+            ]
+          }
+        ]
+      },
+      "documents": [
+        {"id": "d1", "meta": {"lang": "zh", "score": 15, "title": "notes"}},
+        {"id": "d2", "meta": {"lang": "en", "score": 15, "title": "RFC 9110"}},
+        {"id": "d3", "meta": {"lang": "zh", "title": "missing score"}},
+        {"id": "d4", "meta": {"lang": "en", "score": 25, "title": "RFC 9112"}}
+      ]
+    },
+    {
+      "op": "execute",
+      "capabilities": {"indexed_fields": ["score"]},
+      "filter": {
+        "op": "and",
+        "args": [
+          {"op": "gt", "field": "score", "value": 10},
+          {"op": "lte", "field": "score", "value": 10}
+        ]
+      },
+      "documents": [
+        {"id": "d1", "meta": {"score": 10}}
+      ]
+    }
+  ]
+}

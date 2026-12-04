@@ -1,0 +1,21 @@
+{
+  "name": "basic_ragfilter",
+  "operations": [
+    {
+      "op": "execute",
+      "capabilities": {"indexed_fields": ["lang", "score"]},
+      "filter": {
+        "op": "and",
+        "args": [
+          {"op": "eq", "field": "lang", "value": "zh"},
+          {"op": "gte", "field": "score", "value": 80}
+        ]
+      },
+      "documents": [
+        {"id": "d1", "meta": {"lang": "zh", "score": 90}},
+        {"id": "d2", "meta": {"lang": "en", "score": 95}},
+        {"id": "d3", "meta": {"lang": "zh", "score": 70}}
+      ]
+    }
+  ]
+}
