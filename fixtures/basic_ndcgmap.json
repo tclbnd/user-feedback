@@ -1,0 +1,17 @@
+{
+  "name": "basic_ndcgmap",
+  "operations": [
+    {
+      "op": "evaluate",
+      "k": 2,
+      "gain_mode": "linear",
+      "queries": [
+        {
+          "query_id": "q1",
+          "qrels": {"d1": 1, "d2": 1},
+          "ranking": ["d1", "d2"]
+        }
+      ]
+    }
+  ]
+}
