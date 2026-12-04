@@ -1,0 +1,13 @@
+{
+  "name": "strict_vcard4",
+  "operations": [
+    {
+      "op": "parse",
+      "text": "BEGIN:VCARD\r\nVERSION:4.0\r\nFN;PREF=2:Secondary Name\r\nFN;PREF=1:Primary\r\n  Name\r\nItem1.ADR;TYPE=work,home;LABEL=\"Room 1: A, B; ^'VIP^'^nFloor 2\":;;123 Main\\;St\\,Apt 4;City;;;\r\nN:Doe\\,Sr.;John,Jon;;;Jr.\r\nCATEGORIES:ai\\,ml,backend\r\nEND:VCARD\r\n"
+    },
+    {
+      "op": "canonicalize",
+      "text": "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:张伟是一位专注于分布式系统与人工智能基础架构研发的高级工程师兼技术负责人\r\nEMAIL;PREF=2:b@example.com\r\nEMAIL;PREF=1;TYPE=work;TYPE=internet:a@example.com\r\nEND:VCARD\r\n"
+    }
+  ]
+}

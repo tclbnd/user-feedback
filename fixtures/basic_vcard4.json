@@ -1,0 +1,13 @@
+{
+  "name": "basic_vcard4",
+  "operations": [
+    {
+      "op": "parse",
+      "text": "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Smith\r\nEMAIL;TYPE=work:alice@example.com\r\nEND:VCARD\r\n"
+    },
+    {
+      "op": "canonicalize",
+      "text": "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice Smith\r\nEMAIL;TYPE=work:alice@example.com\r\nEND:VCARD\r\n"
+    }
+  ]
+}
