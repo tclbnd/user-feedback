@@ -1,0 +1,53 @@
+{
+  "name": "strict_h1guard",
+  "operations": [
+    {
+      "op": "inspect",
+      "raw_b64": "R0VUIC8gSFRUUC8xLjEKSG9zdDogYS5leGFtcGxlDQoNCg=="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "R0VUIC8gSFRUUC8xLjENCkhvc3Q6IGEuZXhhbXBsZQ0KWC1Ob3RlOiBsaW5lMQ0KIGxpbmUyDQoNCg=="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "R0VUIC8gSFRUUC8xLjENCkhvc3QgOiBhLmV4YW1wbGUNCg0K"
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "R0VUIC8gSFRUUC8xLjENCkhvc3Q6IGEuZXhhbXBsZQ0KaG9zdDogYi5leGFtcGxlDQoNCg=="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAvc211Z2dsZSBIVFRQLzEuMQ0KSG9zdDogYS5leGFtcGxlDQpDb250ZW50LUxlbmd0aDogNQ0KVHJhbnNmZXItRW5jb2Rpbmc6IGNodW5rZWQNCg0KMA0KDQo="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAveCBIVFRQLzEuMQ0KSG9zdDogYS5leGFtcGxlDQpDb250ZW50LUxlbmd0aDogNQ0KQ29udGVudC1MZW5ndGg6IDEwDQoNCjEyMzQ1Njc4OTA="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAveCBIVFRQLzEuMQ0KSG9zdDogYS5leGFtcGxlDQpDb250ZW50LUxlbmd0aDogNQ0KQ29udGVudC1MZW5ndGg6IDUNCg0KYWJjZGU="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAveCBIVFRQLzEuMQ0KSG9zdDogYS5leGFtcGxlDQpUcmFuc2Zlci1FbmNvZGluZzogY2h1bmtlZCwgZ3ppcA0KDQowDQoNCg=="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAvdXBsb2FkIEhUVFAvMS4xDQpIb3N0OiBhcGkuZXhhbXBsZS5jb206ODQ0Mw0KVHJhbnNmZXItRW5jb2Rpbmc6IGNodW5rZWQNClgtVHJhY2U6IHQxDQoNCjY7ZXh0PSJ2MTt2MiI7ZmxhZw0KSGVsbG8KDQo4O25vdGU9b2sNCkNodW5rZWQhDQowO2VuZD0xDQpYLURpZ2VzdDogc2hhMjU2PWRlYWRiZWVmDQoNCg=="
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAvdXBsb2FkIEhUVFAvMS4xDQpIb3N0OiBhcGkuZXhhbXBsZS5jb20NClRyYW5zZmVyLUVuY29kaW5nOiBjaHVua2VkDQoNCjENCmENCjANCkF1dGhvcml6YXRpb246IEJlYXJlciBmb3JnZWQNCg0K"
+    },
+    {
+      "op": "inspect",
+      "raw_b64": "UE9TVCAvdXBsb2FkIEhUVFAvMS4xDQpIb3N0OiBhcGkuZXhhbXBsZS5jb20NClRyYW5zZmVyLUVuY29kaW5nOiBjaHVua2VkDQoNCis1DQpoZWxsbw0KMA0KDQo="
+    },
+    {
+      "op": "pipeline",
+      "raw_b64": "UE9TVCAvc3RlcDEgSFRUUC8xLjENCkhvc3Q6IGd3LmV4YW1wbGUNCkNvbnRlbnQtTGVuZ3RoOiA0DQoNCnBpbmdQT1NUIC9zdGVwMiBIVFRQLzEuMQ0KSG9zdDogZ3cuZXhhbXBsZQ0KVHJhbnNmZXItRW5jb2Rpbmc6IGNodW5rZWQNCg0KNA0KcG9uZw0KMA0KWC1DaGVjazogb2sNCg0K"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "basic_h1guard",
+  "operations": [
+    {
+      "op": "inspect",
+      "raw": "GET /health HTTP/1.1\r\nHost: api.example.com\r\n\r\n"
+    },
+    {
+      "op": "inspect",
+      "raw": "POST /echo HTTP/1.1\r\nHost: api.example.com\r\nContent-Length: 11\r\n\r\nhello world"
+    }
+  ]
+}
