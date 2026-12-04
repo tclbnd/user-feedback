@@ -51,3 +51,26 @@ python3 -B dockerfile_check.py <input1.json> [input2.json ...]
 
 - `parse`：`{"op": "parse", "ok": bool, "error_code": str|None, "escape": str, "stages": [{"index": int, "alias": str|None, "base_image": str, "env": dict, "user": str|None, "instructions": [{"cmd": str, "args": str|list, "exec_form": bool}]}]}`
 - `audit`：`{"op": "audit", "ok": issue_count == 0, "error_code": str|None, "stage_count": int, "issue_count": int, "issues": [{"code": str, "stage_index": int, "detail": str}]}`
+
+## 实现与验证
+
+- 解析/审计核心实现位于 `dockerfile/parser.py`，仅依赖 Python 3.9+ 标准库；CLI 入口为 `dockerfile_check.py`。
+- 解析失败的 `error_code` 取值：`NO_FROM`（无任何 `FROM`）、`INVALID_ESCAPE`（非法或重复的 `escape` 指令）、`DUPLICATE_STAGE_ALIAS`（`AS` 别名大小写无关重复）、`COPY_FROM_INVALID`（`COPY --from` 数字索引越界/引用自身或后续阶段、命名引用指向自身或后续阶段）。
+
+运行单元测试（覆盖解析器指令块、续行中注释/空行、两种 escape、全部变量算子、作用域隔离、阶段继承、Exec 数组、多阶段校验与六条审计规则的边界场景）：
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+运行两份夹具验证 CLI 输出：
+
+```bash
+python3 -B dockerfile_check.py fixtures/basic_dockerfile.json fixtures/strict_dockerfile.json
+```
+
+当前预期结果：
+
+- `basic_dockerfile`：parse 识别 `CMD ["python3", "app.py"]` 为 `exec_form: true` 的数组；audit `issue_count: 0`、`ok: true`。
+- `strict_dockerfile` 的 parse 操作：`escape` 为反引号；`FROM python:${PY_VER}` 经 `build_args` 覆盖解析为 `python:3.12-slim`；阶段 `base` 中重新声明 `ARG PY_VER` 之前 `ENV PRE_ARG=${PY_VER:-unset}` 展开为 `unset`，之后 `ENV POST_ARG=${PY_VER}` 展开为 `3.12-slim`；反引号续行与中间注释行合并为单条 `RUN echo hello world`；`final` 阶段经 `FROM base` 继承 `env` 与 `user: nonroot`；`CMD ["echo", "$POST_ARG"]` 保持 Exec 数组且不展开。
+- `strict_dockerfile` 的 audit 操作：`stage_count: 3`、`issue_count: 7`，按序为 `ADD_FOR_LOCAL_FILE`(stage 1)、`LATEST_TAG`(stage 1 `ubuntu:latest`)、`LATEST_TAG`(stage 2 `registry.local:5000/app`，端口不被误判为 tag)、`RUN_AS_ROOT`(stage 2 `USER 0:0`)、`SECRET_IN_ENV_OR_ARG`(stage 1 `ARG API_KEY=hardcoded123`)、`UNPINNED_APT_CACHE`(stage 1 未清理 `/var/lib/apt/lists`)、`UNUSED_STAGE`(stage 0 `unused`)。
