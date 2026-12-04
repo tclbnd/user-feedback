@@ -1,0 +1,17 @@
+{
+  "name": "strict_pagedkv",
+  "num_blocks": 4,
+  "block_size": 2,
+  "enable_prefix_caching": true,
+  "operations": [
+    {"op": "allocate", "seq_id": "s1", "tokens": [1, 2, 3]},
+    {"op": "fork", "src_seq_id": "s1", "dst_seq_id": "s2"},
+    {"op": "append", "seq_id": "s2", "token": 4},
+    {"op": "append", "seq_id": "s1", "token": 5},
+    {"op": "swap_out", "seq_id": "s1"},
+    {"op": "allocate", "seq_id": "s3", "tokens": [1, 2, 3, 5]},
+    {"op": "allocate", "seq_id": "s4", "tokens": [9, 9, 8, 8, 7, 7]},
+    {"op": "swap_in", "seq_id": "s1"},
+    {"op": "inspect"}
+  ]
+}

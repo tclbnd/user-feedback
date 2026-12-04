@@ -1,0 +1,13 @@
+{
+  "name": "basic_pagedkv",
+  "num_blocks": 4,
+  "block_size": 2,
+  "enable_prefix_caching": false,
+  "operations": [
+    {"op": "allocate", "seq_id": "s1", "tokens": [10, 20, 30]},
+    {"op": "append", "seq_id": "s1", "token": 40},
+    {"op": "inspect"},
+    {"op": "free", "seq_id": "s1"},
+    {"op": "inspect"}
+  ]
+}
