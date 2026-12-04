@@ -1,0 +1,35 @@
+{
+  "name": "strict_shapgame",
+  "operations": [
+    {
+      "op": "exact_shapley",
+      "features": ["a", "b", "c"],
+      "coalitions": {
+        "": 0.0,
+        "a": 2.0,
+        "b": 2.0,
+        "c": 0.0,
+        "b,a": 10.0,
+        "a,c": 2.0,
+        "c,b": 2.0,
+        "a,b,c": 10.0
+      }
+    },
+    {
+      "op": "kernel_shap",
+      "features": ["a", "b", "c"],
+      "base_value": 0.0,
+      "full_value": 10.0,
+      "samples": [
+        {"mask": [0, 0, 0], "value": 0.0},
+        {"mask": [1, 0, 0], "value": 2.0},
+        {"mask": [0, 1, 0], "value": 2.0},
+        {"mask": [0, 0, 1], "value": 0.0},
+        {"mask": [1, 1, 0], "value": 10.0},
+        {"mask": [1, 0, 1], "value": 2.0},
+        {"mask": [0, 1, 1], "value": 2.0},
+        {"mask": [1, 1, 1], "value": 10.0}
+      ]
+    }
+  ]
+}
