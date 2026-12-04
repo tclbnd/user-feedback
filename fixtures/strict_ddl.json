@@ -1,0 +1,20 @@
+{
+  "name": "strict_ddl",
+  "operations": [
+    {
+      "op": "audit",
+      "existing_schema": {
+        "users": {"columns": {"id": {"type": "INT", "nullable": false}, "bio": {"type": "VARCHAR(50)", "nullable": true}}},
+        "orders": {"columns": {"id": {"type": "BIGINT", "nullable": false}, "user_id": {"type": "INT", "nullable": true}}}
+      },
+      "sql": "-- safe widening with comment; not split\nALTER TABLE users ALTER COLUMN bio TYPE TEXT, ADD COLUMN tag VARCHAR(20) DEFAULT 'a;b' NOT NULL;\nBEGIN;\nALTER TABLE orders ADD CONSTRAINT fk_ord_user FOREIGN KEY (user_id) REFERENCES users (id) NOT VALID;\nALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT NOW() NOT NULL;\nCOMMIT;\nALTER TABLE orders VALIDATE CONSTRAINT fk_ord_user;\n"
+    },
+    {
+      "op": "audit",
+      "existing_schema": {
+        "orders": {"columns": {"id": {"type": "INT", "nullable": false}}}
+      },
+      "sql": "BEGIN;\nCREATE INDEX CONCURRENTLY idx_bad ON orders (id);\nCOMMIT;\n"
+    }
+  ]
+}

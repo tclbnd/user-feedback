@@ -1,0 +1,12 @@
+{
+  "name": "basic_ddl",
+  "operations": [
+    {
+      "op": "audit",
+      "existing_schema": {
+        "users": {"columns": {"id": {"type": "BIGINT", "nullable": false}, "email": {"type": "TEXT", "nullable": true}}}
+      },
+      "sql": "CREATE INDEX CONCURRENTLY idx_users_email ON users (email);"
+    }
+  ]
+}
