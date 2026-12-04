@@ -1,0 +1,53 @@
+{
+  "name": "strict_weralign",
+  "operations": [
+    {
+      "op": "evaluate",
+      "unit": "word",
+      "normalize": true,
+      "strip_diacritics": true,
+      "remove_fillers": ["uh", "um"],
+      "pairs": [
+        {
+          "utt_id": "u1",
+          "reference": "Café, 打开 空调!",
+          "hypothesis": "cafe uh 打 开 空调"
+        },
+        {
+          "utt_id": "u2",
+          "reference": "one two three four",
+          "hypothesis": "one four"
+        },
+        {
+          "utt_id": "u3",
+          "reference": "go",
+          "hypothesis": "go alpha beta gamma delta"
+        },
+        {
+          "utt_id": "u4",
+          "reference": "!!!",
+          "hypothesis": "noise"
+        }
+      ]
+    },
+    {
+      "op": "evaluate",
+      "unit": "char",
+      "normalize": true,
+      "strip_diacritics": false,
+      "remove_fillers": [],
+      "pairs": [
+        {
+          "utt_id": "c1",
+          "reference": "深度学习模型!",
+          "hypothesis": "深度学"
+        },
+        {
+          "utt_id": "c2",
+          "reference": "语音识别",
+          "hypothesis": "语音实别"
+        }
+      ]
+    }
+  ]
+}

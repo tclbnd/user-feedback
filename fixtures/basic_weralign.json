@@ -1,0 +1,22 @@
+{
+  "name": "basic_weralign",
+  "operations": [
+    {
+      "op": "evaluate",
+      "unit": "word",
+      "normalize": true,
+      "pairs": [
+        {
+          "utt_id": "utt_1",
+          "reference": "hello world",
+          "hypothesis": "hello world"
+        },
+        {
+          "utt_id": "utt_2",
+          "reference": "open the door",
+          "hypothesis": "open a door"
+        }
+      ]
+    }
+  ]
+}
