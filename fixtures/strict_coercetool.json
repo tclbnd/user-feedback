@@ -1,0 +1,34 @@
+{
+  "name": "strict_coercetool",
+  "operations": [
+    {
+      "op": "coerce",
+      "mode": "coerce",
+      "schema": {
+        "type": "object",
+        "required": ["q", "dry_run", "tags"],
+        "additionalProperties": false,
+        "properties": {
+          "q": {"type": "string", "aliases": ["query"]},
+          "dry_run": {"type": "boolean"},
+          "tags": {"type": "array", "items": {"type": "integer"}},
+          "mode": {"type": "string", "enum": ["Fast", "Deep"], "default": "Fast"}
+        }
+      },
+      "arguments": {"query": "rag", "dry_run": "false", "tags": "[\"1\", 2.0]", "mode": "deep"}
+    },
+    {
+      "op": "coerce",
+      "mode": "coerce",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "count": {"type": "integer"},
+          "flag": {"type": "integer"},
+          "val": {"anyOf": [{"type": "string"}, {"type": "integer"}]}
+        }
+      },
+      "arguments": {"count": "3.14", "flag": true, "val": 42}
+    }
+  ]
+}

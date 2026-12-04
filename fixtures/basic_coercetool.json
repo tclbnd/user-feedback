@@ -1,0 +1,18 @@
+{
+  "name": "basic_coercetool",
+  "operations": [
+    {
+      "op": "coerce",
+      "mode": "coerce",
+      "schema": {
+        "type": "object",
+        "required": ["query", "limit"],
+        "properties": {
+          "query": {"type": "string"},
+          "limit": {"type": "integer", "minimum": 1}
+        }
+      },
+      "arguments": {"query": "hello", "limit": "10"}
+    }
+  ]
+}
