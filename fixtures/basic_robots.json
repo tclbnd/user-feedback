@@ -1,0 +1,19 @@
+{
+  "name": "basic_robots",
+  "operations": [
+    {
+      "op": "parse",
+      "robots_txt": "User-agent: *\nDisallow: /admin/\nAllow: /admin/help\nSitemap: https://example.com/sitemap.xml\n"
+    },
+    {
+      "op": "check",
+      "robots_txt": "User-agent: *\nDisallow: /admin/\nAllow: /admin/help\nSitemap: https://example.com/sitemap.xml\n",
+      "user_agent": "mybot",
+      "targets": [
+        "/admin/panel",
+        "/admin/help",
+        "/public/index.html"
+      ]
+    }
+  ]
+}

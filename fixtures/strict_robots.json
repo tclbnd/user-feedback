@@ -1,0 +1,54 @@
+{
+  "name": "strict_robots",
+  "operations": [
+    {
+      "op": "parse",
+      "robots_txt": "﻿# Leading comment\r\nDisallow: /orphan\r\n  USER-AGENT  :  Googlebot  # inline\r\nSitemap : https://example.com/s1.xml # map1\r\nUser-agent: Bingbot\r\nmalformed line without colon\r\nDisallow: /shared-private/\r\n\r\nUser-agent: Googlebot-News\r\nAllow: /news/public/\r\nSitemap: https://example.com/s2.xml\r\nSitemap: https://example.com/s1.xml\r\n\rUser-agent: *\rDisallow: /secret/\r"
+    },
+    {
+      "op": "check",
+      "robots_txt": "User-agent: Googlebot\nDisallow: /\nUser-agent: Googlebot-News\nDisallow: /news/private/\nUser-agent: *\nDisallow: /public\nUser-agent: googlebot-news\nAllow: /news/private/open\nDisallow: /draft/\n",
+      "user_agent": "Googlebot-News/2.1 (+https://example.com/bot)",
+      "targets": [
+        "/news/private/a",
+        "/news/private/open",
+        "/draft/1",
+        "/public"
+      ]
+    },
+    {
+      "op": "check",
+      "robots_txt": "User-agent: *\nDisallow: /admin/\nDisallow: /%7Euser/secret\nDisallow: /a%2fb\nDisallow: /中文\n",
+      "user_agent": "TestBot/1.0",
+      "targets": [
+        "/admin/panel",
+        "/admin%2fsecret",
+        "/~user/secret",
+        "/a/b",
+        "/%e4%b8%ad%e6%96%87"
+      ]
+    },
+    {
+      "op": "check",
+      "robots_txt": "User-agent: *\nDisallow: /search$\nDisallow: /price$10/\nDisallow: /*/secret/*.json$\nDisallow: /tie/\nAllow: /tie/\nDisallow: /p*q$\nAllow: /p/q\n",
+      "user_agent": "TestBot/1.0",
+      "targets": [
+        "/search",
+        "/search?q=1",
+        "/price$10/item",
+        "https://example.com/tie/page#sec",
+        "/v1/secret/data.json?raw=1",
+        "/p/q"
+      ]
+    },
+    {
+      "op": "check",
+      "robots_txt": "User-agent: OtherBot\nDisallow: \nUser-agent: *\nDisallow: /private/\nAllow: \n",
+      "user_agent": "UnknownCrawler/1.0",
+      "targets": [
+        "/home",
+        "/private/x"
+      ]
+    }
+  ]
+}
