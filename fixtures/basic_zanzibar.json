@@ -1,0 +1,18 @@
+{
+  "name": "basic_zanzibar",
+  "namespaces": {
+    "doc": {
+      "owner": {"op": "this"},
+      "viewer": {"op": "union", "children": [{"op": "this"}, {"op": "computed_userset", "relation": "owner"}]}
+    }
+  },
+  "tuples": [
+    {"object": "doc:1", "relation": "owner", "subject": "user:alice"},
+    {"object": "doc:2", "relation": "viewer", "subject": "user:bob"}
+  ],
+  "operations": [
+    {"op": "check", "object": "doc:1", "relation": "viewer", "subject": "user:alice"},
+    {"op": "check", "object": "doc:1", "relation": "viewer", "subject": "user:bob"},
+    {"op": "list_objects", "object_type": "doc", "relation": "viewer", "subject": "user:bob"}
+  ]
+}

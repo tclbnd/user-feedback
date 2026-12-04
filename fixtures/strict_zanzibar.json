@@ -1,0 +1,59 @@
+{
+  "name": "strict_zanzibar",
+  "namespaces": {
+    "group": {
+      "member": {"op": "this"}
+    },
+    "folder": {
+      "parent": {"op": "this"},
+      "viewer": {
+        "op": "union",
+        "children": [
+          {"op": "this"},
+          {"op": "tuple_to_userset", "tupleset": "parent", "computed_userset": "viewer"}
+        ]
+      }
+    },
+    "doc": {
+      "parent": {"op": "this"},
+      "banned": {"op": "this"},
+      "approved": {"op": "this"},
+      "viewer": {
+        "op": "exclusion",
+        "base": {
+          "op": "union",
+          "children": [
+            {"op": "this"},
+            {"op": "tuple_to_userset", "tupleset": "parent", "computed_userset": "viewer"}
+          ]
+        },
+        "subtract": {"op": "computed_userset", "relation": "banned"}
+      },
+      "publish": {
+        "op": "intersection",
+        "children": [
+          {"op": "computed_userset", "relation": "viewer"},
+          {"op": "computed_userset", "relation": "approved"}
+        ]
+      }
+    }
+  },
+  "tuples": [
+    {"object": "group:a", "relation": "member", "subject": "group:b#member"},
+    {"object": "group:b", "relation": "member", "subject": "group:a#member"},
+    {"object": "folder:root", "relation": "viewer", "subject": "user:*"},
+    {"object": "folder:sub", "relation": "parent", "subject": "folder:root"},
+    {"object": "doc:1", "relation": "parent", "subject": "folder:sub"},
+    {"object": "doc:1", "relation": "banned", "subject": "user:eve"},
+    {"object": "doc:1", "relation": "approved", "subject": "user:alice"},
+    {"object": "doc:2", "relation": "viewer", "subject": "group:a#member"}
+  ],
+  "operations": [
+    {"op": "check", "object": "doc:1", "relation": "viewer", "subject": "user:alice"},
+    {"op": "check", "object": "doc:1", "relation": "viewer", "subject": "user:eve"},
+    {"op": "check", "object": "doc:1", "relation": "viewer", "subject": "bot:ci"},
+    {"op": "check", "object": "doc:1", "relation": "publish", "subject": "user:alice"},
+    {"op": "check", "object": "doc:2", "relation": "viewer", "subject": "user:nobody"},
+    {"op": "list_objects", "object_type": "doc", "relation": "viewer", "subject": "user:alice"}
+  ]
+}
