@@ -1,0 +1,28 @@
+{
+  "name": "strict_sshauthz",
+  "operations": [
+    {
+      "op": "evaluate",
+      "authorized_keys": "restrict,from=\"!10.0.0.0/8\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA line1\nrestrict,pty,port-forwarding,from=\"10.0.0.0/8,!10.0.0.5\",permitopen=\"[2001:db8::1]:443\",environment=\"ROLE=ops\",command=\"/bin/backup --tags a,b\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA line2\n",
+      "request": {
+        "keytype": "ssh-ed25519",
+        "key_base64": "AAAAC3NzaC1lZDI1NTE5AAAA",
+        "source_ip": "10.0.0.9",
+        "now_utc": "2026-12-04T12:00:00Z",
+        "requested_command": "rm -rf /",
+        "requested_pty": true,
+        "requested_forward": "[2001:0db8:0000::1]:443"
+      }
+    },
+    {
+      "op": "evaluate",
+      "authorized_keys": "from=\"10.0.0.0/8,!10.0.0.5\",expiry-time=\"20261204120000Z\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA exp\n",
+      "request": {
+        "keytype": "ssh-ed25519",
+        "key_base64": "AAAAC3NzaC1lZDI1NTE5AAAA",
+        "source_ip": "10.0.0.9",
+        "now_utc": "2026-12-04T12:00:00Z"
+      }
+    }
+  ]
+}

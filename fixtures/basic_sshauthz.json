@@ -1,0 +1,17 @@
+{
+  "name": "basic_sshauthz",
+  "operations": [
+    {
+      "op": "evaluate",
+      "authorized_keys": "# admin key\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA alice@host\n",
+      "request": {
+        "keytype": "ssh-ed25519",
+        "key_base64": "AAAAC3NzaC1lZDI1NTE5AAAA",
+        "source_ip": "192.0.2.10",
+        "now_utc": "2026-12-04T12:00:00Z",
+        "requested_command": "uptime",
+        "requested_pty": true
+      }
+    }
+  ]
+}
