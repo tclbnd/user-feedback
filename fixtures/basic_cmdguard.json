@@ -1,0 +1,10 @@
+{
+  "name": "basic_cmdguard",
+  "operations": [
+    {
+      "op": "audit",
+      "policy": {"workspace_root": "/workspace", "commands": {"cat": {}}},
+      "command": "cat src/app.py"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "name": "strict_cmdguard",
+  "operations": [
+    {
+      "op": "audit",
+      "policy": {
+        "workspace_root": "/workspace",
+        "allowed_env_keys": ["TARGET_DIR"],
+        "symlinks": {"/workspace/link_out": "/etc", "/workspace/link_in": "src"},
+        "commands": {
+          "grep": {"path_arg_start": 1, "blocked_flags": ["-P"], "approval_flags": ["-r"]},
+          "rm": {"blocked_flags": ["--no-preserve-root"], "approval_flags": ["-r", "-f"]},
+          "cat": {}
+        }
+      },
+      "command": "grep 'a|b$(id)' \"$TARGET_DIR/app.py\"",
+      "env": {"TARGET_DIR": "link_in", "SECRET_KEY": "topsecret"}
+    },
+    {
+      "op": "audit",
+      "policy": {
+        "workspace_root": "/workspace",
+        "allowed_env_keys": ["TARGET_DIR"],
+        "symlinks": {"/workspace/link_out": "/etc"},
+        "commands": {"cat": {}, "rm": {"approval_flags": ["-r", "-f"]}}
+      },
+      "command": "cat link_out/passwd"
+    },
+    {
+      "op": "audit",
+      "policy": {
+        "workspace_root": "/workspace",
+        "allowed_env_keys": ["TARGET_DIR"],
+        "commands": {"rm": {"approval_flags": ["-r", "-f"]}}
+      },
+      "command": "rm -rf build/cache"
+    },
+    {
+      "op": "audit",
+      "policy": {
+        "workspace_root": "/workspace",
+        "allowed_env_keys": ["TARGET_DIR"],
+        "commands": {"cat": {}}
+      },
+      "command": "cat \"$SECRET_KEY\""
+    },
+    {
+      "op": "audit",
+      "policy": {
+        "workspace_root": "/workspace",
+        "commands": {"cat": {}}
+      },
+      "command": "cat a.txt | sh"
+    }
+  ]
+}
