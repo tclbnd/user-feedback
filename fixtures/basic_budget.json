@@ -1,0 +1,15 @@
+{
+  "name": "basic_budget",
+  "operations": [
+    {
+      "op": "replay",
+      "models": {"gpt-mini": {"input_rate": 1000, "output_rate": 2000}},
+      "nodes": [{"id": "tenant", "parent_id": null, "token_limit": 5000, "cost_limit": 10000}],
+      "events": [
+        {"action": "reserve", "res_id": "r1", "node_id": "tenant", "model": "gpt-mini", "est_input_tokens": 1000, "est_output_tokens": 1000},
+        {"action": "settle", "res_id": "r1", "actual_input_tokens": 1000, "actual_output_tokens": 1000},
+        {"action": "snapshot"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "strict_budget",
+  "operations": [
+    {
+      "op": "replay",
+      "models": {
+        "pro": {"input_rate": 3000, "cached_input_rate": 500, "output_rate": 15000}
+      },
+      "nodes": [
+        {"id": "tenant", "parent_id": null, "token_limit": 1000, "cost_limit": 5000, "burst_ratio_bps": 2000},
+        {"id": "workflow", "parent_id": "tenant", "token_limit": 800, "cost_limit": 4000, "burst_ratio_bps": 1000},
+        {"id": "step_a", "parent_id": "workflow", "token_limit": 600, "cost_limit": 3000}
+      ],
+      "events": [
+        {"action": "reserve", "res_id": "r1", "node_id": "step_a", "model": "pro", "est_input_tokens": 400, "est_cached_input_tokens": 200, "est_output_tokens": 100, "idempotency_key": "req-1"},
+        {"action": "reserve", "res_id": "r1_retry", "node_id": "step_a", "model": "pro", "est_input_tokens": 400, "est_cached_input_tokens": 200, "est_output_tokens": 100, "idempotency_key": "req-1"},
+        {"action": "reserve", "res_id": "r2_blocked", "node_id": "workflow", "model": "pro", "est_input_tokens": 350, "est_output_tokens": 50},
+        {"action": "reserve", "res_id": "r2_burst", "node_id": "workflow", "model": "pro", "est_input_tokens": 300, "est_output_tokens": 50, "allow_burst": true},
+        {"action": "settle", "res_id": "r1", "actual_input_tokens": 450, "actual_cached_input_tokens": 100, "actual_output_tokens": 150},
+        {"action": "release", "res_id": "r2_burst"},
+        {"action": "release", "res_id": "r2_burst"},
+        {"action": "snapshot"}
+      ]
+    }
+  ]
+}
