@@ -1,0 +1,27 @@
+{
+  "name": "basic_cfgmask",
+  "operations": [
+    {
+      "op": "audit_grammar",
+      "start": "S",
+      "rules": {
+        "S": [[{"lit": "hi"}, {"nt": "N"}]],
+        "N": [[{"charset": "0-9"}]]
+      }
+    },
+    {
+      "op": "mask",
+      "start": "S",
+      "rules": {
+        "S": [[{"lit": "hi"}, {"nt": "N"}]],
+        "N": [[{"charset": "0-9"}]]
+      },
+      "prefix": "hi",
+      "vocab": [
+        {"id": 0, "text": "<EOS>", "is_eos": true},
+        {"id": 1, "text": "5"},
+        {"id": 2, "text": "x"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "strict_cfgmask",
+  "operations": [
+    {
+      "op": "audit_grammar",
+      "start": "E",
+      "rules": {
+        "E": [[{"nt": "E"}, {"lit": "+"}, {"nt": "T"}], [{"nt": "T"}]],
+        "T": [[{"nt": "Opt"}, {"charset": "0-9"}]],
+        "Opt": [[{"lit": "-"}], []],
+        "Dead": [[{"nt": "Dead"}, {"lit": "x"}]],
+        "Ghost": [[{"lit": "z"}]]
+      }
+    },
+    {
+      "op": "mask",
+      "start": "E",
+      "rules": {
+        "E": [[{"nt": "E"}, {"lit": "+"}, {"nt": "T"}], [{"nt": "T"}], [{"lit": "a"}, {"nt": "Dead"}]],
+        "T": [[{"nt": "Opt"}, {"charset": "0-9"}]],
+        "Opt": [[{"lit": "-"}], []],
+        "Dead": [[{"nt": "Dead"}, {"lit": "x"}]]
+      },
+      "prefix": "1+-2",
+      "vocab": [
+        {"id": 0, "text": "<EOS>", "is_eos": true},
+        {"id": 1, "text": "+3"},
+        {"id": 2, "text": "+-"},
+        {"id": 3, "text": "++"},
+        {"id": 4, "text": "a"}
+      ]
+    },
+    {
+      "op": "mask",
+      "start": "E",
+      "rules": {
+        "E": [[{"lit": "a"}, {"nt": "Dead"}], [{"lit": "ok"}]],
+        "Dead": [[{"nt": "Dead"}, {"lit": "x"}]]
+      },
+      "prefix": "",
+      "vocab": [
+        {"id": 0, "text": "a"},
+        {"id": 1, "text": "o"},
+        {"id": 2, "text": "ok"}
+      ]
+    }
+  ]
+}
