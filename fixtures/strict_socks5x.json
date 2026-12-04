@@ -1,0 +1,28 @@
+{
+  "name": "strict_socks5x",
+  "operations": [
+    {
+      "op": "run_session",
+      "server_methods": [2, 0],
+      "credentials": {"alice": "s3cr3t"},
+      "frames": [
+        "05020002",
+        "0105616c69636506733363723374",
+        "050100030b6578616d706c652e636f6d01bb"
+      ]
+    },
+    {
+      "op": "run_session",
+      "server_methods": [2],
+      "frames": ["050100"]
+    },
+    {
+      "op": "parse_udp",
+      "hex": "0000000420010db800000000000000000000000100356869"
+    },
+    {
+      "op": "parse_udp",
+      "hex": "000001010101010100356869"
+    }
+  ]
+}

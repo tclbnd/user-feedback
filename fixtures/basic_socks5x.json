@@ -1,0 +1,10 @@
+{
+  "name": "basic_socks5x",
+  "operations": [
+    {
+      "op": "run_session",
+      "server_methods": [0],
+      "frames": ["050100", "05010001c000020101bb"]
+    }
+  ]
+}
