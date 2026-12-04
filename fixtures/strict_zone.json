@@ -1,0 +1,17 @@
+{
+  "name": "strict_zone",
+  "operations": [
+    {
+      "op": "parse",
+      "origin": "example.com.",
+      "default_ttl": null,
+      "zone_text": "$TTL 1h\n@ IN 30m SOA ns1 hostmaster (\n  2026120502 ; serial\n  1h ; refresh\n  15m ; retry\n  2w ; expire\n  5m ; minimum\n)\n  IN NS ns1\nns1 IN A 192.0.2.1\ntxt1 IN TXT \"v=spf1; (keep)\" \" ~all\"\n$ORIGIN sub\napi IN AAAA 2001:db8:0:0::1\n"
+    },
+    {
+      "op": "audit",
+      "origin": "example.com.",
+      "default_ttl": 300,
+      "zone_text": "@ IN SOA ns1.example.com. admin.example.com. (\n  2026120502 3600 600 86400 300 )\n@ IN NS ns1.example.com.\nns1 IN A 192.0.2.1\nnotexample.com. IN A 192.0.2.99\nmail IN CNAME gw.example.com.\ngw IN CNAME mail.example.com.\n@ IN MX 10 MAIL.EXAMPLE.COM.\nchild IN NS ns1.child.example.com.\nwww 300 IN A 192.0.2.5\nwww 600 IN A 192.0.2.6\n"
+    }
+  ]
+}
