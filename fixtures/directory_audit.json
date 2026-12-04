@@ -1,0 +1,44 @@
+{
+  "name": "directory_audit",
+  "filter": "(&(|(ou:dn:2.5.13.5:=SecOps)(!(legacyFlag=true)))(cn=Lu\\c4\\8di\\c4\\87*\\28admin\\29)(level>=3)(mail=*))",
+  "schema": {
+    "cn": {"syntax": "string", "case_exact": false, "ordering": true, "approx": true},
+    "ou": {"syntax": "string", "case_exact": false, "ordering": true, "approx": false},
+    "mail": {"syntax": "string", "case_exact": false, "ordering": false, "approx": false},
+    "level": {"syntax": "integer", "case_exact": true, "ordering": true, "approx": false}
+  },
+  "entries": [
+    {
+      "dn": "cn=Lučić Core,ou=SecOps,dc=corp",
+      "attrs": {
+        "cn": ["Lučić Core (admin)"],
+        "mail": ["lucic@corp.example"],
+        "level": ["5"]
+      }
+    },
+    {
+      "dn": "cn=Lučić Guest,ou=secops,dc=corp",
+      "attrs": {
+        "cn": ["Lučić Guest (admin)"],
+        "mail": ["guest@corp.example"],
+        "level": ["4"]
+      }
+    },
+    {
+      "dn": "cn=Jane Doe,ou=secops,dc=corp",
+      "attrs": {
+        "cn": ["Jane Doe"],
+        "mail": ["jane@corp.example"],
+        "level": ["4"]
+      }
+    },
+    {
+      "dn": "cn=Low Tier,ou=SecOps,dc=corp",
+      "attrs": {
+        "cn": ["Lučić Low (admin)"],
+        "mail": ["low@corp.example"],
+        "level": ["2"]
+      }
+    }
+  ]
+}
