@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from zonecheck import run_operations
+from zonecheck import run_operations, normalize_origin
 
 
 def _is_strict_int(v):
@@ -30,6 +30,10 @@ def validate_payload(payload):
         origin = item.get("origin")
         if not isinstance(origin, str) or not origin.strip():
             return f"operations[{i}].origin must be a non-empty string"
+        try:
+            normalize_origin(origin)
+        except Exception:
+            return f"operations[{i}].origin must be a legal absolute domain name: {origin!r}"
         if "default_ttl" in item and item["default_ttl"] is not None:
             dt = item["default_ttl"]
             if not _is_strict_int(dt) or dt < 0 or dt > 2147483647:
