@@ -1,0 +1,73 @@
+{
+  "name": "basic_sshchan",
+  "events": [
+    {
+      "op": "open",
+      "window": 4096,
+      "max_packet": 1024
+    },
+    {
+      "op": "confirm",
+      "channel": 0,
+      "sender": 7,
+      "window": 8192,
+      "max_packet": 2048
+    },
+    {
+      "op": "send_data",
+      "channel": 0,
+      "length": 1500
+    },
+    {
+      "op": "recv_data",
+      "channel": 0,
+      "length": 1000
+    },
+    {
+      "op": "recv_adjust",
+      "channel": 0,
+      "bytes": 1500
+    },
+    {
+      "op": "send_adjust",
+      "channel": 0,
+      "bytes": 1000
+    },
+    {
+      "op": "send_data",
+      "channel": 0,
+      "length": 5000
+    },
+    {
+      "op": "send_eof",
+      "channel": 0
+    },
+    {
+      "op": "recv_eof",
+      "channel": 0
+    },
+    {
+      "op": "send_close",
+      "channel": 0
+    },
+    {
+      "op": "recv_close",
+      "channel": 0
+    },
+    {
+      "op": "open",
+      "window": 2048,
+      "max_packet": 512
+    },
+    {
+      "op": "send_data",
+      "channel": 0,
+      "length": 10
+    },
+    {
+      "op": "recv_data",
+      "channel": 3,
+      "length": 10
+    }
+  ]
+}
