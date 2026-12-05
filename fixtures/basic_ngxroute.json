@@ -1,0 +1,98 @@
+{
+  "name": "basic_ngxroute",
+  "server": {
+    "locations": [
+      {
+        "match": "=",
+        "path": "/healthz",
+        "return": [
+          200,
+          "ok"
+        ]
+      },
+      {
+        "path": "/",
+        "try_files": [
+          "$uri",
+          "$uri/",
+          "/index.html"
+        ]
+      },
+      {
+        "match": "^~",
+        "path": "/assets/",
+        "try_files": [
+          "$uri",
+          "=404"
+        ]
+      },
+      {
+        "match": "~",
+        "path": "^/api/",
+        "rewrites": [
+          [
+            "^/api/(.*)$",
+            "/backend/$1",
+            "break"
+          ]
+        ],
+        "try_files": [
+          "$uri",
+          "=502"
+        ]
+      },
+      {
+        "path": "/blog/",
+        "rewrites": [
+          [
+            "^/blog/(.*)$",
+            "https://blog.example.test/$1",
+            "permanent"
+          ]
+        ]
+      }
+    ],
+    "files": [
+      "/index.html",
+      "/assets/app.css",
+      "/about.html"
+    ],
+    "dirs": [
+      "/docs/"
+    ]
+  },
+  "operations": [
+    {
+      "op": "route",
+      "uri": "/healthz"
+    },
+    {
+      "op": "route",
+      "uri": "/about.html"
+    },
+    {
+      "op": "route",
+      "uri": "/docs/"
+    },
+    {
+      "op": "route",
+      "uri": "/missing?x=1"
+    },
+    {
+      "op": "route",
+      "uri": "/assets/app.css"
+    },
+    {
+      "op": "route",
+      "uri": "/assets/none.css"
+    },
+    {
+      "op": "route",
+      "uri": "/api/users?page=2"
+    },
+    {
+      "op": "route",
+      "uri": "/blog/2024/post"
+    }
+  ]
+}
