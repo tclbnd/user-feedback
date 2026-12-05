@@ -1,0 +1,52 @@
+{
+  "name": "basic_iampolicy",
+  "layers": {
+    "identity": [
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "ReadReports",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:ListBucket"
+            ],
+            "Resource": [
+              "arn:aws:s3:::reports",
+              "arn:aws:s3:::reports/*"
+            ]
+          },
+          {
+            "Sid": "NoSecrets",
+            "Effect": "Deny",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::reports/secret/*"
+          }
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "r1",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::reports/2026/q4.csv"
+    },
+    {
+      "id": "r2",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::reports/secret/keys.txt"
+    },
+    {
+      "id": "r3",
+      "action": "s3:PutObject",
+      "resource": "arn:aws:s3:::reports/2026/q4.csv"
+    },
+    {
+      "id": "r4",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::reports"
+    }
+  ]
+}

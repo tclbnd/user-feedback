@@ -1,0 +1,146 @@
+{
+  "name": "strict_iampolicy",
+  "layers": {
+    "scp": [
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "FullAccess",
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Sid": "EuRegionGuard",
+            "Effect": "Deny",
+            "NotAction": [
+              "iam:*",
+              "sts:*"
+            ],
+            "Resource": "*",
+            "Condition": {
+              "StringLike": {
+                "aws:RequestedRegion": [
+                  "eu-*"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "boundary": [
+      {
+        "Version": "2012-10-17",
+        "Statement": {
+          "Sid": "Ceiling",
+          "Effect": "Allow",
+          "Action": [
+            "s3:*",
+            "dynamodb:GetItem"
+          ],
+          "Resource": "*"
+        }
+      }
+    ],
+    "identity": [
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "DataFromOffice",
+            "Effect": "Allow",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::data/*",
+            "Condition": {
+              "IpAddress": {
+                "aws:SourceIp": [
+                  "10.0.0.0/8",
+                  "2001:db8::/32"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "dynamodb:*",
+            "Resource": "*"
+          },
+          {
+            "Sid": "Describe",
+            "Effect": "Allow",
+            "Action": "ec2:DescribeInstances",
+            "Resource": "*"
+          }
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "s1",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::data/a.parquet",
+      "context": {
+        "aws:SourceIp": "10.1.2.3",
+        "aws:RequestedRegion": "us-east-1"
+      }
+    },
+    {
+      "id": "s2",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::data/a.parquet",
+      "context": {
+        "aws:SourceIp": "2001:db8::5",
+        "aws:RequestedRegion": "us-east-1"
+      }
+    },
+    {
+      "id": "s3",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::data/a.parquet",
+      "context": {
+        "aws:SourceIp": "192.168.1.1",
+        "aws:RequestedRegion": "us-east-1"
+      }
+    },
+    {
+      "id": "s4",
+      "action": "dynamodb:GetItem",
+      "resource": "arn:aws:dynamodb:eu-west-1:111122223333:table/orders",
+      "context": {
+        "aws:RequestedRegion": "eu-west-1"
+      }
+    },
+    {
+      "id": "s5",
+      "action": "dynamodb:GetItem",
+      "resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders",
+      "context": {
+        "aws:RequestedRegion": "us-east-1"
+      }
+    },
+    {
+      "id": "s6",
+      "action": "dynamodb:PutItem",
+      "resource": "arn:aws:dynamodb:us-east-1:111122223333:table/orders",
+      "context": {
+        "aws:RequestedRegion": "us-east-1"
+      }
+    },
+    {
+      "id": "s7",
+      "action": "ec2:DescribeInstances",
+      "resource": "*",
+      "context": {
+        "aws:RequestedRegion": "us-east-1"
+      }
+    }
+  ]
+}
