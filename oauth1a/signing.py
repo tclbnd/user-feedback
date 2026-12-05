@@ -52,7 +52,14 @@ def _header_pairs(headers):
             m = HEADER_PARAM.match(piece)
             if not m:
                 raise Reject("MALFORMED_HEADER")
-            pairs.append((unquote(m.group(1)), unquote(m.group(2))))
+            key = unquote(m.group(1))
+            # RFC 5849 §3.5.1: the Authorization-header "realm" parameter
+            # is a protection-realm hint and is never part of the signature
+            # base string.  A "realm" carried in the query or body is an
+            # ordinary request parameter and must be signed.
+            if key == "realm":
+                continue
+            pairs.append((key, unquote(m.group(2))))
         return pairs
     return []
 
@@ -64,7 +71,7 @@ def collect(req):
     ctype = (req.get("content_type") or "").split(";")[0].strip().lower()
     if ctype == FORM:
         body = _form_pairs(req.get("body") or "")
-    return [p for p in header + query + body if p[0] != "realm"]
+    return header + query + body
 
 
 def base_uri(url):
@@ -72,12 +79,21 @@ def base_uri(url):
     scheme = parts.scheme.lower()
     host = (parts.hostname or "").lower()
     port = parts.port
-    netloc = host if port in (None, 80) else f"{host}:{port}"
+    default_port = DEFAULT_PORTS.get(scheme)
+    # RFC 5849 §3.4.1.2: strip the port when it is the default for the
+    # scheme (80 for http, 443 for https); keep every explicit non-default
+    # port.
+    netloc = host if port is None or port == default_port else f"{host}:{port}"
     return f"{scheme}://{netloc}{parts.path or '/'}"
 
 
 def normalize(params):
-    pairs = [(percent_encode(k), percent_encode(v)) for k, v in sorted(params) if k != "oauth_signature"]
+    # RFC 5849 §3.4.1.3: encode first, then sort the encoded name/value
+    # pairs by byte value (Python strings are ASCII here, so code-point
+    # order equals byte order).  Sorting decoded tuples mis-orders pairs
+    # such as "c@" (encoded c%40) against "c2".
+    pairs = [(percent_encode(k), percent_encode(v)) for k, v in params if k != "oauth_signature"]
+    pairs.sort()
     return "&".join(f"{k}={v}" for k, v in pairs)
 
 
@@ -90,8 +106,10 @@ def base_string(req):
 
 
 def signing_key(consumer_secret, token_secret):
-    key = percent_encode(consumer_secret)
-    return key + "&" + percent_encode(token_secret) if token_secret else key
+    # RFC 5849 §3.4.2: key = encode(consumer_secret) + "&" +
+    # encode(token_secret); with no token the token secret is the empty
+    # string, so the trailing ampersand is still present.
+    return percent_encode(consumer_secret) + "&" + percent_encode(token_secret or "")
 
 
 def signature(method, text, consumer_secret, token_secret):
@@ -146,15 +164,18 @@ def verify(req, creds, now, seen):
             raise Reject("BAD_TIMESTAMP")
         if abs(now - int(stamp)) > WINDOW:
             raise Reject("TIMESTAMP_EXPIRED")
+    expected = signature(method, text, creds["consumer_secret"], creds.get("token_secret"))
+    if not hmac.compare_digest(expected.encode("utf-8"), proto["oauth_signature"].encode("utf-8")):
+        raise Reject("SIGNATURE_MISMATCH")
+    # The replay record is only consulted/updated after every other check
+    # (including the signature) has passed, so a failed attempt can never
+    # burn a nonce for the genuine retry that follows.
     nonce = proto.get("oauth_nonce")
     if nonce is not None:
         key = (proto["oauth_consumer_key"], token or "", stamp or "", nonce)
         if key in seen:
             raise Reject("NONCE_REUSED")
         seen.add(key)
-    expected = signature(method, text, creds["consumer_secret"], creds.get("token_secret"))
-    if not hmac.compare_digest(expected.encode("utf-8"), proto["oauth_signature"].encode("utf-8")):
-        raise Reject("SIGNATURE_MISMATCH")
     return {"consumer_key": proto["oauth_consumer_key"], "token": token or None}
 
 
