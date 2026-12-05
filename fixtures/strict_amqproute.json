@@ -1,0 +1,209 @@
+{
+  "name": "strict_amqproute",
+  "exchanges": [
+    {
+      "name": "app",
+      "type": "topic"
+    },
+    {
+      "name": "docs",
+      "type": "headers"
+    },
+    {
+      "name": "retry",
+      "type": "direct"
+    },
+    {
+      "name": "dead",
+      "type": "fanout"
+    }
+  ],
+  "queues": [
+    {
+      "name": "audit"
+    },
+    {
+      "name": "work",
+      "dlx": "dead"
+    },
+    {
+      "name": "pdf-eu"
+    },
+    {
+      "name": "graveyard"
+    },
+    {
+      "name": "retry-a",
+      "ttl": 100,
+      "dlx": "retry",
+      "dlrk": "to-b"
+    },
+    {
+      "name": "retry-b",
+      "ttl": 100,
+      "dlx": "retry",
+      "dlrk": "to-a"
+    }
+  ],
+  "bindings": [
+    {
+      "exchange": "app",
+      "queue": "audit",
+      "key": "audit.#"
+    },
+    {
+      "exchange": "app",
+      "queue": "work",
+      "key": "job.*"
+    },
+    {
+      "exchange": "app",
+      "queue": "work",
+      "key": "*.urgent"
+    },
+    {
+      "exchange": "docs",
+      "queue": "pdf-eu",
+      "args": {
+        "x-match": "any",
+        "format": "pdf",
+        "region": "eu"
+      }
+    },
+    {
+      "exchange": "docs",
+      "queue": "audit",
+      "args": {
+        "x-match": "all",
+        "format": "pdf",
+        "pages": 3
+      }
+    },
+    {
+      "exchange": "dead",
+      "queue": "graveyard"
+    },
+    {
+      "exchange": "retry",
+      "queue": "retry-a",
+      "key": "to-a"
+    },
+    {
+      "exchange": "retry",
+      "queue": "retry-b",
+      "key": "to-b"
+    }
+  ],
+  "events": [
+    {
+      "op": "publish",
+      "at": 0,
+      "exchange": "app",
+      "key": "audit",
+      "id": "a1"
+    },
+    {
+      "op": "publish",
+      "at": 1,
+      "exchange": "app",
+      "key": "job.urgent",
+      "id": "j1"
+    },
+    {
+      "op": "publish",
+      "at": 2,
+      "exchange": "app",
+      "key": "job.normal",
+      "id": "j2"
+    },
+    {
+      "op": "publish",
+      "at": 3,
+      "exchange": "app",
+      "key": "job.urgent",
+      "id": "j3"
+    },
+    {
+      "op": "publish",
+      "at": 4,
+      "exchange": "docs",
+      "key": "",
+      "id": "d1",
+      "headers": {
+        "format": "pdf",
+        "region": "us"
+      }
+    },
+    {
+      "op": "publish",
+      "at": 5,
+      "exchange": "docs",
+      "key": "",
+      "id": "d2",
+      "headers": {
+        "format": "pdf",
+        "pages": 3
+      }
+    },
+    {
+      "op": "publish",
+      "at": 6,
+      "exchange": "app",
+      "key": "job.batch",
+      "id": "j4"
+    },
+    {
+      "op": "consume",
+      "at": 10,
+      "queue": "work",
+      "consumer": "w1",
+      "prefetch": 3
+    },
+    {
+      "op": "nack",
+      "at": 11,
+      "consumer": "w1",
+      "tag": 1,
+      "requeue": true
+    },
+    {
+      "op": "ack",
+      "at": 12,
+      "consumer": "w1",
+      "tag": 3,
+      "multiple": true
+    },
+    {
+      "op": "reject",
+      "at": 13,
+      "consumer": "w1",
+      "tag": 4,
+      "requeue": false
+    },
+    {
+      "op": "publish",
+      "at": 20,
+      "exchange": "retry",
+      "key": "to-a",
+      "id": "r1"
+    },
+    {
+      "op": "tick",
+      "at": 120
+    },
+    {
+      "op": "tick",
+      "at": 220
+    },
+    {
+      "op": "tick",
+      "at": 320
+    },
+    {
+      "op": "ack",
+      "at": 321,
+      "consumer": "w1",
+      "tag": 9
+    }
+  ]
+}

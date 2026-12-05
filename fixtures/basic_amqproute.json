@@ -1,0 +1,122 @@
+{
+  "name": "basic_amqproute",
+  "exchanges": [
+    {
+      "name": "orders",
+      "type": "direct"
+    },
+    {
+      "name": "events",
+      "type": "topic"
+    },
+    {
+      "name": "broadcast",
+      "type": "fanout"
+    },
+    {
+      "name": "dlx",
+      "type": "direct"
+    }
+  ],
+  "queues": [
+    {
+      "name": "billing",
+      "ttl": 5000,
+      "dlx": "dlx"
+    },
+    {
+      "name": "audit"
+    },
+    {
+      "name": "shipping"
+    },
+    {
+      "name": "parking"
+    }
+  ],
+  "bindings": [
+    {
+      "exchange": "orders",
+      "queue": "billing",
+      "key": "order.created"
+    },
+    {
+      "exchange": "events",
+      "queue": "audit",
+      "key": "order.*"
+    },
+    {
+      "exchange": "broadcast",
+      "queue": "audit"
+    },
+    {
+      "exchange": "broadcast",
+      "queue": "shipping"
+    },
+    {
+      "exchange": "dlx",
+      "queue": "parking",
+      "key": "order.created"
+    }
+  ],
+  "events": [
+    {
+      "op": "publish",
+      "at": 0,
+      "exchange": "orders",
+      "key": "order.created",
+      "id": "m1"
+    },
+    {
+      "op": "publish",
+      "at": 10,
+      "exchange": "events",
+      "key": "order.paid",
+      "id": "m2"
+    },
+    {
+      "op": "publish",
+      "at": 20,
+      "exchange": "broadcast",
+      "key": "",
+      "id": "m3"
+    },
+    {
+      "op": "consume",
+      "at": 30,
+      "queue": "audit",
+      "consumer": "c-audit",
+      "prefetch": 1
+    },
+    {
+      "op": "ack",
+      "at": 40,
+      "consumer": "c-audit",
+      "tag": 1
+    },
+    {
+      "op": "nack",
+      "at": 50,
+      "consumer": "c-audit",
+      "tag": 2,
+      "requeue": true
+    },
+    {
+      "op": "ack",
+      "at": 60,
+      "consumer": "c-audit",
+      "tag": 3
+    },
+    {
+      "op": "tick",
+      "at": 5000
+    },
+    {
+      "op": "publish",
+      "at": 5100,
+      "exchange": "orders",
+      "key": "order.unknown",
+      "id": "m4"
+    }
+  ]
+}
