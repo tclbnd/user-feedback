@@ -1,0 +1,14 @@
+{
+  "name": "strict_patchapply",
+  "files": {
+    "src/server.py": "x0\nx1\nx2\ns1\ns2\ns3\ns4\ns5\ns6\ns7\ns8\ns9\ns10\ns11\ns12\ns13\ns14\ns15\ns16\ns17\ns18\ns19\ns20\n",
+    "config/app.ini": "[core]\r\nport=80\r\nmode=prod\r\n",
+    "scripts/run.sh": "#!/bin/sh\nexec app",
+    "docs/old.md": "# Old\nbody\n",
+    "tmp/cache.txt": "k=1\nk=2\n"
+  },
+  "patch": "Subject: sync service layout\n\ndiff --git a/src/server.py b/src/server.py\n--- a/src/server.py\n+++ b/src/server.py\n@@ -2,3 +2,7 @@\n s2\n s3\n+n1\n+n2\n+n3\n+n4\n s4\n@@ -12 +16 @@\n-s12\n+S12\n@@ -18,2 +22,2 @@ tail\n s18\n-s19\n+S19\n--- a/config/app.ini\n+++ b/config/app.ini\n@@ -1,3 +1,3 @@\n [core]\n-port=80\n+port=8080\n mode=prod\n--- a/scripts/run.sh\n+++ b/scripts/run.sh\n@@ -1,2 +1,3 @@\n #!/bin/sh\n-exec app\n\\ No newline at end of file\n+set -e\n+exec app --serve\ndiff --git a/docs/old.md b/docs/guide.md\nsimilarity index 80%\nrename from docs/old.md\nrename to docs/guide.md\n--- a/docs/old.md\n+++ b/docs/guide.md\n@@ -1,2 +1,2 @@\n-# Old\n+# Guide\n body\n--- a/tmp/cache.txt\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-k=1\n-k=2\n--- /dev/null\n+++ b/src/version.py\n@@ -0,0 +1 @@\n+VERSION = \"2.0\"\n\\ No newline at end of file\n",
+  "options": {
+    "max_fuzz": 3
+  }
+}

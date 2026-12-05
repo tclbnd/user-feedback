@@ -1,0 +1,8 @@
+{
+  "name": "basic_patchapply",
+  "files": {
+    "src/app.py": "import json\n\n\ndef handler(event):\n    return None\n\n\nif __name__ == \"__main__\":\n    print(handler({}))\n",
+    "README.md": "# demo\n"
+  },
+  "patch": "diff --git a/src/app.py b/src/app.py\nindex 1111111..2222222 100644\n--- a/src/app.py\n+++ b/src/app.py\n@@ -3,4 +3,5 @@\n \n def handler(event):\n-    return None\n+    body = json.dumps(event)\n+    return {\"status\": 200, \"body\": body}\n \n--- /dev/null\n+++ b/docs/notes.md\n@@ -0,0 +1,2 @@\n+# Notes\n+handler returns a response object\n"
+}
