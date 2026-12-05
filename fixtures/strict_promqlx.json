@@ -1,0 +1,37 @@
+{
+  "name": "strict_promqlx",
+  "series": [
+    {
+      "metric": {"__name__": "http_requests_total", "job": "api", "instance": "i1", "code": "200"},
+      "samples": [[100, 50.0], [130, 80.0], [145, 20.0], [160, 50.0]]
+    },
+    {
+      "metric": {"__name__": "http_requests_total", "job": "api", "instance": "i2", "code": "204"},
+      "samples": [[100, 10.0], [160, 40.0]]
+    },
+    {
+      "metric": {"__name__": "http_requests_total", "job": "api", "instance": "i3", "code": "500"},
+      "samples": [[100, 1.0], [160, 7.0]]
+    },
+    {
+      "metric": {"__name__": "http_requests_total", "job": "batch", "instance": "b1", "code": "200"},
+      "samples": [[155, 9.0]]
+    },
+    {
+      "metric": {"__name__": "service_meta", "job": "api", "tier": "gold"},
+      "samples": [[160, 2.0]]
+    },
+    {
+      "metric": {"__name__": "service_meta", "job": "batch", "tier": "silver"},
+      "samples": [[160, 1.0]]
+    }
+  ],
+  "operations": [
+    {"op": "eval", "query": "rate(http_requests_total{code=~\"2..\"}[1m])", "eval_time": 160},
+    {"op": "eval", "query": "sum by (job) (increase(http_requests_total{code=~\"2..\"}[2m]))", "eval_time": 160},
+    {"op": "eval", "query": "rate(http_requests_total{code=~\"2..\"}[1m]) * on(job) group_left(tier) service_meta", "eval_time": 160},
+    {"op": "eval", "query": "http_requests_total{job=\"api\"} > bool 45", "eval_time": 160},
+    {"op": "eval", "query": "-2 ^ 3 + 2 ^ 3 ^ 2", "eval_time": 160},
+    {"op": "eval", "query": "http_requests_total{job=\"api\"} unless on(instance) http_requests_total{code=\"500\"}", "eval_time": 160}
+  ]
+}
