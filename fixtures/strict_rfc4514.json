@@ -1,0 +1,10 @@
+{
+  "name": "strict_rfc4514",
+  "operations": [
+    {"op": "parse", "dn": "2.5.4.11=\\E7\\A0\\94\\E5\\8F\\91+CN=\\ Alice\\, Jr.\\ ,dc=Example,dc=COM"},
+    {"op": "canonicalize", "dn": "cn=\\#hash\\+plus\\=eq\\20,ou=#04024869,0.9.2342.19200300.100.1.25=Corp"},
+    {"op": "equals", "left": "cn=\\  Alice   Smith\\ +2.5.4.11=Ops,dc=example,dc=com", "right": "ou=OPS+CN=alice smith,0.9.2342.19200300.100.1.25=example,dc=COM"},
+    {"op": "is_ancestor", "ancestor": "", "target": "dc=com", "strict": true},
+    {"op": "is_ancestor", "ancestor": "ou=eng,dc=com", "target": "ou=myeng,dc=com", "strict": false}
+  ]
+}
