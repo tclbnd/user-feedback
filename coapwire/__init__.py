@@ -1,4 +1,4 @@
 """coapwire package."""
-from .wire import CoapError, decode, encode, evaluate_case, reassemble
+from .wire import CoapError, Reject, decode, encode, evaluate_case, reassemble
 
-__all__ = ["CoapError", "decode", "encode", "reassemble", "evaluate_case"]
+__all__ = ["CoapError", "Reject", "decode", "encode", "reassemble", "evaluate_case"]

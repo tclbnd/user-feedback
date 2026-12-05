@@ -2,8 +2,13 @@
 import re
 
 TYPES = ["CON", "NON", "ACK", "RST"]
+# RFC 7252 §3.1 option extensions: a nibble of 13 adds an 8-bit extension
+# (value = 13 + ext8); a nibble of 14 adds a 16-bit extension on top of the
+# 13 base plus the 256 range that the 8-bit form could not cover, i.e.
+# value = 13 + 256 + ext16 = 269 + ext16.
 EXT8_BASE = 13
-EXT16_BASE = 256
+EXT16_BASE = 269
+MAX_TOKEN_LENGTH = 8
 PAYLOAD_MARKER = 0xFF
 # number: (min_len, max_len, repeatable)
 KNOWN_OPTIONS = {
@@ -48,30 +53,35 @@ def _ext(nibble, data, pos):
 
 def _filter_options(raw):
     kept = []
+    nonrepeatable_seen = set()
     for number, value in raw:
         spec = KNOWN_OPTIONS.get(number)
-        recognized = spec is not None and spec[0] <= len(value) <= spec[1]
-        if recognized:
-            kept.append((number, value))
-        elif number & 1:
+        if spec is None:
+            # RFC 7252 §5.4.1: odd option numbers are critical.  An unknown
+            # critical option makes the message unusable; unknown even
+            # (elective) options are simply skipped.
+            if number & 1:
+                raise Reject("BAD_OPTION")
+            continue
+        min_len, max_len, repeatable = spec
+        if not (min_len <= len(value) <= max_len):  # RFC 7252 §5.4.3
             raise Reject("BAD_OPTION")
+        if not repeatable:  # RFC 7252 §5.4.5: no duplicates for these options
+            if number in nonrepeatable_seen:
+                raise Reject("BAD_OPTION")
+            nonrepeatable_seen.add(number)
+        kept.append((number, value))
     return kept
 
 
-def decode(data):
-    if len(data) < 4:
-        raise Reject("TRUNCATED")
-    if data[0] >> 6 != 1:
-        raise Reject("BAD_VERSION")
-    tkl = data[0] & 0x0F
-    code = data[1]
-    if len(data) < 4 + tkl:
-        raise Reject("TRUNCATED")
-    if code == 0 and len(data) != 4 + tkl:
-        raise Reject("BAD_EMPTY")
-    if code >> 5 in (1, 6, 7):
-        raise Reject("BAD_CODE")
-    pos = 4 + tkl
+def _parse_options(data, pos):
+    """Parse the option section; return ``(raw_options, payload)``.
+
+    Wire-level problems (truncated extensions/values, reserved nibbles,
+    option number overflow, a payload marker without any payload bytes)
+    raise ``Reject``.  Semantic validation (known-option length ranges and
+    duplicate non-repeatable options) happens in :func:`_filter_options`.
+    """
     number = 0
     raw = []
     payload = b""
@@ -79,6 +89,10 @@ def decode(data):
         head = data[pos]
         pos += 1
         if head == PAYLOAD_MARKER:
+            # A bare 0xFF at the very end declares an empty payload via the
+            # marker, which RFC 7252 does not permit as a valid framing.
+            if pos == len(data):
+                raise Reject("BAD_PAYLOAD_MARKER")
             payload = data[pos:]
             break
         delta, length = head >> 4, head & 0x0F
@@ -93,6 +107,30 @@ def decode(data):
             raise Reject("TRUNCATED")
         raw.append((number, data[pos:pos + length]))
         pos += length
+    return raw, payload
+
+
+def decode(data):
+    if isinstance(data, str):
+        data = bytes.fromhex(data)
+    if len(data) < 4:
+        raise Reject("TRUNCATED")
+    if data[0] >> 6 != 1:
+        raise Reject("BAD_VERSION")
+    tkl = data[0] & 0x0F
+    code = data[1]
+    # RFC 7252 §3: the Token Length is 0..8; values 9..15 are reserved.
+    if tkl > MAX_TOKEN_LENGTH:
+        raise Reject("BAD_TOKEN_LENGTH")
+    if len(data) < 4 + tkl:
+        raise Reject("TRUNCATED")
+    # RFC 7252 §4.1: an Empty message (code 0.00) has no Token, Options or
+    # Payload, so its total length is exactly the 4-byte header (TKL = 0).
+    if code == 0 and (tkl != 0 or len(data) != 4 + tkl):
+        raise Reject("BAD_EMPTY")
+    if code >> 5 in (1, 6, 7):
+        raise Reject("BAD_CODE")
+    raw, payload = _parse_options(data, 4 + tkl)
     options = _filter_options(raw)
     return {
         "type": TYPES[(data[0] >> 4) & 0x03],
@@ -105,10 +143,13 @@ def decode(data):
 
 
 def _nibble(value):
-    if value < EXT8_BASE:
+    # Shortest RFC 7252 §3.1 form: 0..12 inline; 13..268 use the 8-bit
+    # extension (value - 13); 269.. use the 16-bit extension
+    # (value - 269).
+    if value <= EXT8_BASE - 1:
         return value, b""
-    if value < EXT16_BASE:
-        return 13, bytes([value - EXT8_BASE])
+    if value <= EXT8_BASE + 0xFF:
+        return EXT8_BASE, bytes([value - EXT8_BASE])
     return 14, (value - EXT16_BASE).to_bytes(2, "big")
 
 
@@ -161,27 +202,58 @@ def _uint(value_hex):
     return int(value_hex, 16) if value_hex else 0
 
 
+def _block_fields(value):
+    """Decode a Block option unsigned integer per RFC 7959 §2.2."""
+    szx = value & 0x07
+    more = (value >> 3) & 1
+    num = value >> 4
+    return szx, more, num
+
+
+def _etag_value(message):
+    etags = [o["value"] for o in message["options"] if o["number"] == OPT_ETAG]
+    # A missing ETag participates in the comparison as the empty value.
+    return etags[0] if etags else ""
+
+
 def reassemble(kind, parts):
     number = OPT_BLOCK1 if kind == "block1" else OPT_BLOCK2
     buf = bytearray()
+    expected_etag = None
     done = False
-    for index, part in enumerate(parts):
-        msg = decode(part)
+    for part in parts:
+        if isinstance(part, str):
+            part = bytes.fromhex(part)
+        elif not isinstance(part, (bytes, bytearray)):
+            raise CoapError("parts must be hex strings or bytes")
+        msg = decode(bytes(part))
         opts = msg["options"]
         block = [o for o in opts if o["number"] == number]
         if not block:
             raise Reject("BAD_BLOCK")
-        value = _uint(block[0]["value"])
-        szx, more, num = value & 0x07, (value >> 3) & 1, value >> 4
-        if szx == 7:
+        szx, more, num = _block_fields(_uint(block[0]["value"]))
+        if szx == 7:  # RFC 7959 §2.2: SZX=7 is reserved
             raise Reject("BAD_BLOCK")
         if done:
             raise Reject("EXTRA_BLOCK")
-        size = 1 << (szx + 4)
-        if num != index:
+        if kind == "block2":
+            etag = _etag_value(msg)
+            if expected_etag is None:
+                expected_etag = etag
+            elif etag != expected_etag:
+                raise Reject("ETAG_CHANGED")
+        block_size = 1 << (szx + 4)
+        # The block number is counted in units of THIS block's size
+        # (RFC 7959 §2.2/§2.4): when the sender shrinks SZX mid-transfer the
+        # NUM of the following blocks jumps to the finer granularity, so the
+        # absolute offset num * block_size stays contiguous with the bytes
+        # already reassembled.  Comparing against the arrival index with one
+        # fixed size would reject exactly that legal size change.
+        offset = num * block_size
+        if offset != len(buf):
             raise Reject("OUT_OF_ORDER")
         payload = bytes.fromhex(msg["payload"])
-        if (more and len(payload) != size) or len(payload) > size:
+        if (more and len(payload) != block_size) or len(payload) > block_size:
             raise Reject("BLOCK_SIZE_MISMATCH")
         buf += payload
         done = not more
