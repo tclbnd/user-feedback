@@ -1,0 +1,12 @@
+{
+  "name": "strict_makefilex",
+  "operations": [
+    {
+      "op": "plan",
+      "makefile": "A = $(B)\nB := early\nC := $(A)\nB = late\nEMPTY :=\nEMPTY ?= fallback\n.PHONY: all\nall: build/app\nbuild/app: a.o b.o a.o | build\n\t$(CC) $+ -o $@ # dedup: $^ stem:$* dollar:$$HOME\n%.o: %.c | build\n\t$(CC) -DVAL=$(A) -DOLD=$(C) -c $< -o $@\nbuild:\n\tmkdir -p $@\n",
+      "targets": ["all"],
+      "fs_mtimes": {"a.c": 100, "a.o": 200, "b.c": 300, "b.o": 200, "build/app": 250, "build": 999},
+      "overrides": {"CC": "clang"}
+    }
+  ]
+}
