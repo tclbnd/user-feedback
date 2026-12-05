@@ -1,0 +1,73 @@
+{
+  "name": "strict_specdecode",
+  "operations": [
+    {
+      "op": "simulate",
+      "config": {
+        "vocab_size": 3,
+        "temperature": 1.0,
+        "top_k": null,
+        "top_p": null,
+        "eos_token_id": 0,
+        "max_new_tokens": 5,
+        "init_k": 2,
+        "min_k": 1,
+        "max_k": 4,
+        "grow_step": 1,
+        "shrink_step": 1,
+        "low_threshold": 0.6,
+        "ema_alpha": 0.5
+      },
+      "steps": [
+        {
+          "draft_tokens": [1, 2],
+          "draft_logits": [[1000.0, 1002.0, 1000.0], [0.0, 0.0, 1.0]],
+          "target_logits": [[1000.0, 1000.0, 1003.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+          "u_accept": [0.95, 0.1],
+          "u_sample": 0.01
+        },
+        {
+          "draft_tokens": [0, 1],
+          "draft_logits": [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
+          "target_logits": [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]],
+          "u_accept": [0.1, 0.1],
+          "u_sample": 0.5
+        },
+        {
+          "draft_tokens": [1],
+          "draft_logits": [[0.0, 2.0, 0.0]],
+          "target_logits": [[0.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
+          "u_accept": [0.1],
+          "u_sample": 0.5
+        }
+      ]
+    },
+    {
+      "op": "simulate",
+      "config": {
+        "vocab_size": 3,
+        "temperature": 0.0,
+        "top_k": null,
+        "top_p": null,
+        "eos_token_id": null,
+        "max_new_tokens": 2,
+        "init_k": 2,
+        "min_k": 1,
+        "max_k": 4,
+        "grow_step": 1,
+        "shrink_step": 1,
+        "low_threshold": 0.5,
+        "ema_alpha": 0.5
+      },
+      "steps": [
+        {
+          "draft_tokens": [1, 2],
+          "draft_logits": [[0.0, 5.0, 0.0], [0.0, 0.0, 5.0]],
+          "target_logits": [[0.0, 5.0, 5.0], [0.0, 0.0, 5.0], [5.0, 0.0, 0.0]],
+          "u_accept": [0.99, 0.99],
+          "u_sample": 0.99
+        }
+      ]
+    }
+  ]
+}

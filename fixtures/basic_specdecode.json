@@ -1,0 +1,32 @@
+{
+  "name": "basic_specdecode",
+  "operations": [
+    {
+      "op": "simulate",
+      "config": {
+        "vocab_size": 3,
+        "temperature": 1.0,
+        "top_k": null,
+        "top_p": null,
+        "eos_token_id": 0,
+        "max_new_tokens": 10,
+        "init_k": 2,
+        "min_k": 1,
+        "max_k": 4,
+        "grow_step": 1,
+        "shrink_step": 1,
+        "low_threshold": 0.5,
+        "ema_alpha": 0.5
+      },
+      "steps": [
+        {
+          "draft_tokens": [1, 2],
+          "draft_logits": [[0.0, 2.0, 0.0], [0.0, 0.0, 2.0]],
+          "target_logits": [[0.0, 2.0, 0.0], [0.0, 0.0, 2.0], [0.0, 5.0, 0.0]],
+          "u_accept": [0.1, 0.1],
+          "u_sample": 0.5
+        }
+      ]
+    }
+  ]
+}
