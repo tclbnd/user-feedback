@@ -1,0 +1,31 @@
+{
+  "name": "basic_h3prio",
+  "events": [
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 0,
+      "size": 3,
+      "priority": "u=3"
+    },
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 4,
+      "size": 2,
+      "priority": "u=1"
+    },
+    {
+      "op": "open",
+      "at": 1,
+      "stream": 8,
+      "size": 2
+    },
+    {
+      "op": "update",
+      "at": 2,
+      "stream": 0,
+      "priority": "u=0"
+    }
+  ]
+}
