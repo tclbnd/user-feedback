@@ -1,0 +1,12 @@
+{
+  "name": "basic_cite",
+  "operations": [
+    {
+      "op": "audit",
+      "sources": [
+        {"id": "doc1", "text": "Redis supports streams and pubsub messaging."}
+      ],
+      "answer": "Redis supports streams [1]."
+    }
+  ]
+}
