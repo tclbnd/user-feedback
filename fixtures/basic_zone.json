@@ -1,0 +1,17 @@
+{
+  "name": "basic_zone",
+  "operations": [
+    {
+      "op": "parse",
+      "origin": "example.com.",
+      "default_ttl": 300,
+      "zone_text": "$TTL 600\n@ IN SOA ns1.example.com. hostmaster.example.com. 2026120501 3600 900 1209600 300\n  IN NS ns1.example.com.\nns1 IN A 192.0.2.10\nwww IN CNAME app.example.com.\napp IN A 192.0.2.20\n"
+    },
+    {
+      "op": "audit",
+      "origin": "example.com.",
+      "default_ttl": 300,
+      "zone_text": "$TTL 600\n@ IN SOA ns1.example.com. hostmaster.example.com. 2026120501 3600 900 1209600 300\n  IN NS ns1.example.com.\nns1 IN A 192.0.2.10\nwww IN CNAME app.example.com.\napp IN A 192.0.2.20\n"
+    }
+  ]
+}
