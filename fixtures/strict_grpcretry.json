@@ -1,0 +1,114 @@
+{
+  "name": "strict_grpcretry",
+  "config": {
+    "retryPolicy": {
+      "maxAttempts": 6,
+      "initialBackoff": "0.1s",
+      "maxBackoff": "0.3s",
+      "backoffMultiplier": 2,
+      "retryableStatusCodes": [
+        "UNAVAILABLE",
+        "resource_exhausted"
+      ]
+    },
+    "retryThrottling": {
+      "maxTokens": 20,
+      "tokenRatio": 0.25
+    },
+    "jitterFactor": 0.8
+  },
+  "rpcs": [
+    {
+      "id": "list-1",
+      "start": 0,
+      "attempts": [
+        {
+          "status": "UNAVAILABLE",
+          "latency": 20
+        },
+        {
+          "status": "UNAVAILABLE",
+          "latency": 20
+        },
+        {
+          "status": "UNAVAILABLE",
+          "latency": 20
+        },
+        {
+          "status": "OK",
+          "latency": 10
+        }
+      ]
+    },
+    {
+      "id": "list-2",
+      "start": 50,
+      "attempts": [
+        {
+          "status": "RESOURCE_EXHAUSTED",
+          "latency": 10,
+          "pushback": "400"
+        },
+        {
+          "status": "UNAVAILABLE",
+          "latency": 10
+        },
+        {
+          "status": "OK",
+          "latency": 5
+        }
+      ]
+    },
+    {
+      "id": "list-3",
+      "start": 70,
+      "attempts": [
+        {
+          "status": "UNAVAILABLE",
+          "latency": 5,
+          "pushback": "-1"
+        }
+      ]
+    },
+    {
+      "id": "list-4",
+      "start": 90,
+      "attempts": [
+        {
+          "status": "DEADLINE_EXCEEDED",
+          "latency": 30
+        }
+      ]
+    },
+    {
+      "id": "list-5",
+      "start": 100,
+      "attempts": [
+        {
+          "status": 14,
+          "latency": 10
+        },
+        {
+          "status": 14,
+          "latency": 10
+        },
+        {
+          "status": 14,
+          "latency": 10
+        },
+        {
+          "status": 14,
+          "latency": 10
+        },
+        {
+          "status": 14,
+          "latency": 10
+        },
+        {
+          "status": 14,
+          "latency": 10
+        }
+      ]
+    }
+  ]
+}

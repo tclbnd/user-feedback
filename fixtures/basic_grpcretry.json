@@ -1,0 +1,50 @@
+{
+  "name": "basic_grpcretry",
+  "config": {
+    "retryPolicy": {
+      "maxAttempts": 3,
+      "initialBackoff": "0.2s",
+      "maxBackoff": "1s",
+      "backoffMultiplier": 2,
+      "retryableStatusCodes": [
+        "UNAVAILABLE"
+      ]
+    }
+  },
+  "rpcs": [
+    {
+      "id": "get-1",
+      "start": 0,
+      "attempts": [
+        {
+          "status": "UNAVAILABLE",
+          "latency": 30
+        },
+        {
+          "status": "OK",
+          "latency": 20
+        }
+      ]
+    },
+    {
+      "id": "get-2",
+      "start": 100,
+      "attempts": [
+        {
+          "status": "OK",
+          "latency": 15
+        }
+      ]
+    },
+    {
+      "id": "put-1",
+      "start": 500,
+      "attempts": [
+        {
+          "status": "INTERNAL",
+          "latency": 40
+        }
+      ]
+    }
+  ]
+}
