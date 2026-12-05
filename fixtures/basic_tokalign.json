@@ -1,0 +1,13 @@
+{
+  "name": "basic_tokalign",
+  "vocab": ["hello", "world", "play", "##ing", "ai"],
+  "operations": [
+    {"op": "tokenize", "text": "hello playing world"},
+    {
+      "op": "align_entities",
+      "text": "hello playing world",
+      "entities": [{"start": 6, "end": 13, "label": "ACT"}],
+      "scheme": "BIO"
+    }
+  ]
+}

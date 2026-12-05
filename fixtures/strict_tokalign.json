@@ -1,0 +1,38 @@
+{
+  "name": "strict_tokalign",
+  "vocab": ["fi", "##nan", "##ce", "cafe", "i", "i\u0307", "##stan", "##bul", "北", "京", "!", "un", "##known_tail"],
+  "operations": [
+    {
+      "op": "tokenize",
+      "text": "\ufb01nance cafe\u0301 \u0130stanbul 北京!",
+      "nfkc": true,
+      "strip_accents": true,
+      "lowercase": true,
+      "add_special_tokens": true
+    },
+    {
+      "op": "align_entities",
+      "text": "\ufb01nance cafe\u0301 \u0130stanbul 北京!",
+      "nfkc": true,
+      "strip_accents": true,
+      "lowercase": true,
+      "add_special_tokens": true,
+      "scheme": "BIOES",
+      "overlap_policy": "strict",
+      "entities": [
+        {"start": 0, "end": 6, "label": "TOPIC"},
+        {"start": 7, "end": 12, "label": "PLACE"},
+        {"start": 22, "end": 24, "label": "LOC"},
+        {"start": 23, "end": 25, "label": "BAD_OV"},
+        {"start": 30, "end": 35, "label": "OOB"}
+      ]
+    },
+    {
+      "op": "decode_tags",
+      "text": "Alice visited Paris",
+      "offsets": [[0, 5], [6, 13], [14, 19]],
+      "tags": ["B-PER", "O", "I-LOC"],
+      "scheme": "BIOES"
+    }
+  ]
+}
