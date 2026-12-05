@@ -37,16 +37,21 @@ class Halt(Exception):
 
 
 def args_hash(value):
-    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def check_history(events):
+    closed = False
     for index, ev in enumerate(events):
         if ev["id"] != index + 1:
             raise Failure("CORRUPTED_HISTORY", "EVENT_ID", ev["id"])
+        if closed:
+            raise Failure("CORRUPTED_HISTORY", "AFTER_CLOSE", ev["id"])
         if (index == 0) != (ev["type"] == "WorkflowStarted"):
             raise Failure("CORRUPTED_HISTORY", "FIRST_EVENT", ev["id"])
+        if ev["type"] in TERMINAL:
+            closed = True
 
 
 class Replayer:
@@ -113,16 +118,22 @@ class Replayer:
 
     def _get_version(self, step, where):
         change, low, high = step["change_id"], step["min"], step["max"]
-        j = self._next_command()
-        if j is not None and self.events[j]["type"] == "MarkerRecorded" and self.events[j].get("change_id") == change:
-            version = self.events[j]["version"]
-            self.cursor = j + 1
-            self.matched += 1
+        if change in self.versions:
+            version = self.versions[change]
         else:
-            version = high
-            if j is None:
+            j = self._next_command()
+            if j is not None and self.events[j]["type"] == "MarkerRecorded" and self.events[j].get("change_id") == change:
+                version = self.events[j]["version"]
+                self.cursor = j + 1
+                self.matched += 1
+            elif j is None:
+                # New execution: record the marker with max supported version.
+                version = high
                 self.new_commands.append({"cmd": "RecordMarker", "id": change, "args_hash": args_hash(high)})
-        self.versions[change] = version
+            else:
+                # Replaying an old history that predates this change: default version.
+                version = DEFAULT_VERSION
+            self.versions[change] = version
         if not low <= version <= high:
             raise Failure("UNSUPPORTED_VERSION", "VERSION", None, where)
         return version
@@ -138,16 +149,18 @@ class Replayer:
                 continue
             if not is_cancel and ev.get("name") != step["name"]:
                 continue
-            b = k
+            # Inputs are delivered at the first workflow task boundary after them.
+            b = self._boundary_after(k)
             if b is None:
                 continue
-            rank = (b, k)
+            # Prefer the earliest boundary; on the same boundary cancellation wins.
+            rank = (b, 0 if is_cancel else 1, k)
             if best is None or rank < best[0]:
-                best = (rank, k, is_cancel)
+                best = (rank, k, b, is_cancel)
         if best is None:
             self.status = "blocked"
             raise Halt()
-        (b, _k), k, is_cancel = best
+        _rank, k, b, is_cancel = best
         self.delivered.add(k)
         if b + 1 > self.cursor:
             j = self._next_command()
