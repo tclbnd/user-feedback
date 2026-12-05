@@ -1,0 +1,25 @@
+{
+  "name": "basic_ixdtf",
+  "operations": [
+    {
+      "op": "parse",
+      "text": "1996-12-19T16:39:57-08:00"
+    },
+    {
+      "op": "parse",
+      "text": "1996-12-19T16:39:57-08:00[America/Los_Angeles]"
+    },
+    {
+      "op": "parse",
+      "text": "2022-07-08T00:14:07+01:00[Europe/London][u-ca=gregory]"
+    },
+    {
+      "op": "parse",
+      "text": "2024-06-01T12:00:00.500Z[Asia/Tokyo]"
+    },
+    {
+      "op": "parse",
+      "text": "2024-06-01T12:00:00+09:00[America/New_York]"
+    }
+  ]
+}
