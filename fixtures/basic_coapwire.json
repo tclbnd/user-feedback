@@ -1,0 +1,41 @@
+{
+  "name": "basic_coapwire",
+  "operations": [
+    {
+      "op": "decode",
+      "hex": "40017d34bb74656d7065726174757265"
+    },
+    {
+      "op": "decode",
+      "hex": "60457d34ff32322e332043"
+    },
+    {
+      "op": "encode",
+      "message": {
+        "type": "CON",
+        "code": "0.02",
+        "mid": 4660,
+        "token": "71",
+        "options": [
+          {
+            "number": 12,
+            "value": "32"
+          },
+          {
+            "number": 11,
+            "value": "6c6f67"
+          }
+        ],
+        "payload": "6869"
+      }
+    },
+    {
+      "op": "reassemble",
+      "block": "block2",
+      "parts": [
+        "6045000ad10a08ff41414141414141414141414141414141",
+        "6045000bd10a10ff7461696c"
+      ]
+    }
+  ]
+}
