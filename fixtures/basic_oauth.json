@@ -1,0 +1,22 @@
+{
+  "name": "basic_oauth",
+  "operations": [
+    {
+      "op": "replay",
+      "clients": [
+        {
+          "client_id": "web_srv",
+          "client_type": "confidential",
+          "client_secret": "sec-123",
+          "redirect_uris": ["https://srv.example/cb"],
+          "allowed_scopes": ["read", "write"]
+        }
+      ],
+      "events": [
+        {"action": "authorize", "now": 1000, "client_id": "web_srv", "redirect_uri": "https://srv.example/cb", "scope": "read", "user_id": "alice", "state": "s1"},
+        {"action": "token", "now": 1010, "grant_type": "authorization_code", "client_id": "web_srv", "client_secret": "sec-123", "code": "code_1", "redirect_uri": "https://srv.example/cb"},
+        {"action": "introspect", "now": 1050, "token": "at_1"}
+      ]
+    }
+  ]
+}
