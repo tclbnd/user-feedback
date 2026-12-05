@@ -1,0 +1,18 @@
+{
+  "name": "strict_minhashlsh",
+  "documents": [
+    {"doc_id": "a", "text": "alpha beta gamma delta epsilon"},
+    {"doc_id": "b", "text": "alpha beta gamma delta epsilon zeta"},
+    {"doc_id": "c", "text": "alpha beta gamma delta epsilon zeta eta"},
+    {"doc_id": "empty1", "text": "   "},
+    {"doc_id": "empty2", "text": ""},
+    {"doc_id": "short1", "text": "大模"},
+    {"doc_id": "short2", "text": "大模"}
+  ],
+  "operations": [
+    {"op": "pair_similarity", "doc_a": "empty1", "doc_b": "empty2", "shingle_mode": "word", "shingle_k": 3, "num_perm": 32, "seed": 7},
+    {"op": "pair_similarity", "doc_a": "short1", "doc_b": "short2", "shingle_mode": "word", "shingle_k": 3, "num_perm": 32, "seed": 7},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 3, "num_perm": 64, "seed": 7, "bands": 32, "rows": 2, "threshold": 0.55, "verify_mode": "exact", "keep_policy": "longest"},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 3, "num_perm": 16, "seed": 7, "bands": 5, "rows": 4, "threshold": 0.5, "verify_mode": "exact"}
+  ]
+}
