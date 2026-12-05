@@ -1,0 +1,7 @@
+{
+  "name": "basic_bcp47",
+  "operations": [
+    {"op": "parse", "tag": "zh-hans-cn"},
+    {"op": "basic_filter", "ranges": ["en-US"], "tags": ["en-US", "fr-FR"]}
+  ]
+}

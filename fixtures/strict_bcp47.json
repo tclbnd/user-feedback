@@ -1,0 +1,25 @@
+{
+  "name": "strict_bcp47",
+  "operations": [
+    {"op": "parse", "tag": "en-latn-us-u-ca-gregory-a-bb-x-priv"},
+    {"op": "parse", "tag": "i-klingon"},
+    {"op": "parse", "tag": "sl-rozaj-ROZAJ"},
+    {"op": "parse", "tag": "en-u-ca-iso-U-nu-latn"},
+    {
+      "op": "basic_filter",
+      "ranges": ["de-de"],
+      "tags": ["de-Deva", "de-DE", "de-DE-1996", "de-CH"]
+    },
+    {
+      "op": "extended_filter",
+      "ranges": ["de-DE"],
+      "tags": ["de-DE", "de-Latn-DE", "de-Latf-DE-1996", "de-x-DE", "de-u-co-phonebk-DE"]
+    },
+    {
+      "op": "lookup",
+      "ranges": ["*", "zh-Hant-CN-x-private1-private2"],
+      "tags": ["en-US", "zh-Hant", "zh-Hant-CN-x-other"],
+      "default": "en-US"
+    }
+  ]
+}
