@@ -1,0 +1,126 @@
+{
+  "name": "strict_tokexch",
+  "policy": {
+    "targets": [
+      "https://orders.example.com",
+      "https://billing.example.com",
+      "urn:svc:ledger"
+    ],
+    "max_chain_depth": 2,
+    "lifetime": 900
+  },
+  "tokens": {
+    "user-alice": {
+      "sub": "alice",
+      "scope": "orders:read orders:write profile",
+      "iat": 0,
+      "exp": 5000,
+      "may_act": {
+        "sub": "svc-gateway"
+      }
+    },
+    "svc-gateway": {
+      "sub": "svc-gateway",
+      "scope": "orders:read orders:write",
+      "iat": 0,
+      "exp": 3000
+    },
+    "svc-batch": {
+      "sub": "svc-batch",
+      "scope": "orders:read",
+      "iat": 0,
+      "exp": 9000
+    },
+    "user-bob": {
+      "sub": "bob",
+      "scope": "orders:read billing:read",
+      "iat": 100,
+      "exp": 2000
+    },
+    "svc-ledger": {
+      "sub": "svc-ledger",
+      "scope": "orders:read billing:read",
+      "iat": 0,
+      "exp": 9000
+    }
+  },
+  "requests": [
+    {
+      "actor_token": "svc-gateway",
+      "audience": [
+        "https://orders.example.com"
+      ],
+      "subject_token": "user-alice",
+      "now": 2500
+    },
+    {
+      "actor_token": "svc-batch",
+      "subject_token": "user-alice",
+      "now": 2500
+    },
+    {
+      "actor_token": "svc-ledger",
+      "scope": "orders:read",
+      "resource": [
+        "urn:svc:ledger"
+      ],
+      "subject_token": "issued-1",
+      "now": 2600
+    },
+    {
+      "actor_token": "svc-batch",
+      "subject_token": "issued-2",
+      "now": 2700
+    },
+    {
+      "actor_token": "svc-gateway",
+      "subject_token": "issued-1",
+      "now": 2700
+    },
+    {
+      "subject_token": "issued-1",
+      "now": 2700
+    },
+    {
+      "subject_token": "user-bob",
+      "now": 2000
+    },
+    {
+      "scope": "orders:read  billing:read",
+      "subject_token": "user-bob",
+      "now": 1999
+    },
+    {
+      "scope": "orders:read billing:read orders:read",
+      "audience": [
+        "https://billing.example.com"
+      ],
+      "resource": [
+        "https://evil.example.com"
+      ],
+      "subject_token": "user-bob",
+      "now": 1500
+    },
+    {
+      "scope": "orders:read billing:read orders:read",
+      "audience": [
+        "https://billing.example.com"
+      ],
+      "resource": [
+        "https://billing.example.com"
+      ],
+      "subject_token": "user-bob",
+      "now": 1500
+    },
+    {
+      "actor_token": "svc-batch",
+      "scope": "billing:read",
+      "subject_token": "user-bob",
+      "now": 1500
+    },
+    {
+      "subject_token": "ghost",
+      "now": 1500
+    }
+  ]
+}

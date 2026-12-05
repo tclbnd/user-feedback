@@ -1,0 +1,52 @@
+{
+  "name": "basic_tokexch",
+  "policy": {
+    "targets": [
+      "https://orders.example.com",
+      "https://billing.example.com"
+    ]
+  },
+  "tokens": {
+    "tok-alice": {
+      "sub": "alice",
+      "scope": "orders:read orders:write",
+      "iat": 0,
+      "exp": 100000
+    }
+  },
+  "requests": [
+    {
+      "scope": "orders:read",
+      "audience": [
+        "https://orders.example.com"
+      ],
+      "subject_token": "tok-alice",
+      "now": 100
+    },
+    {
+      "scope": "orders:admin",
+      "subject_token": "tok-alice",
+      "now": 200
+    },
+    {
+      "audience": [
+        "https://evil.example.com"
+      ],
+      "subject_token": "tok-alice",
+      "now": 300
+    },
+    {
+      "subject_token": "tok-alice",
+      "now": 400
+    },
+    {
+      "scope": "orders:read orders:write",
+      "audience": [
+        "https://orders.example.com",
+        "https://billing.example.com"
+      ],
+      "subject_token": "tok-alice",
+      "now": 500
+    }
+  ]
+}
