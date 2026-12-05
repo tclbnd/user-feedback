@@ -1,0 +1,35 @@
+{
+  "name": "strict_systemd",
+  "operations": [
+    {
+      "op": "analyze",
+      "target_units": ["app@blue.service"],
+      "units": [
+        {
+          "name": "app@blue.service",
+          "content": "[Unit]\nDescription=App %p (%i) #keep\nRequires=db.service cache.service\nAfter=db.service\n[Service]\nExecStart=/usr/bin/old\nEnvironment=A=1\n",
+          "dropins": {
+            "20-override.conf": "[Service]\nExecStart=/usr/bin/final \\\n# comment skipped\n--id=%i --unit=%n --pct=%%\n",
+            "10-reset.conf": "[Service]\nExecStart=\nExecStart=/usr/bin/mid\n[Unit]\nAfter=\nAfter=cache.service\n"
+          }
+        },
+        {
+          "name": "db.service",
+          "content": "[Unit]\nDescription=DB\nBefore=cache.service\nConflicts=legacy.service\n"
+        },
+        {
+          "name": "cache.service",
+          "content": "[Unit]\nDescription=Cache\nWants=legacy.service\n"
+        },
+        {
+          "name": "legacy.service",
+          "content": "[Unit]\nDescription=Legacy\n"
+        },
+        {
+          "name": "unused.service",
+          "content": "[Unit]\nDescription=Unused\n"
+        }
+      ]
+    }
+  ]
+}

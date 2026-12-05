@@ -1,0 +1,12 @@
+{
+  "name": "basic_systemd",
+  "operations": [
+    {
+      "op": "analyze",
+      "units": [
+        {"name": "db.service", "content": "[Unit]\nDescription=Database\n[Service]\nExecStart=/usr/bin/db\n"},
+        {"name": "web.service", "content": "[Unit]\nDescription=Web\nAfter=db.service\nRequires=db.service\n[Service]\nExecStart=/usr/bin/web\n"}
+      ]
+    }
+  ]
+}
