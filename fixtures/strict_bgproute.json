@@ -1,0 +1,261 @@
+{
+  "name": "strict_bgproute",
+  "router": {
+    "asn": 65000,
+    "router_id": "10.0.0.1",
+    "cluster_id": null,
+    "local_addresses": [
+      "10.0.0.1",
+      "192.0.2.254"
+    ]
+  },
+  "igp": {
+    "192.0.2.1": 0,
+    "192.0.2.2": 0,
+    "198.51.100.1": 0,
+    "10.0.0.9": 10,
+    "10.0.0.10": 10,
+    "10.0.0.20": 30
+  },
+  "operations": [
+    {
+      "op": "best",
+      "routes": [
+        {
+          "id": "seq2",
+          "peer_ip": "192.0.2.1",
+          "peer_router_id": "203.0.113.1",
+          "peer_type": "ebgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                100,
+                200
+              ]
+            }
+          ],
+          "next_hop": "192.0.2.1",
+          "origin": "egp"
+        },
+        {
+          "id": "set",
+          "peer_ip": "192.0.2.2",
+          "peer_router_id": "203.0.113.2",
+          "peer_type": "ebgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            },
+            {
+              "type": "set",
+              "asns": [
+                1,
+                2,
+                3
+              ]
+            }
+          ],
+          "next_hop": "192.0.2.2"
+        }
+      ]
+    },
+    {
+      "op": "best",
+      "routes": [
+        {
+          "id": "a50",
+          "peer_ip": "192.0.2.1",
+          "peer_router_id": "203.0.113.1",
+          "peer_type": "ebgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                100
+              ]
+            }
+          ],
+          "next_hop": "192.0.2.1",
+          "med": 50
+        },
+        {
+          "id": "b10",
+          "peer_ip": "198.51.100.1",
+          "peer_router_id": "203.0.113.3",
+          "peer_type": "ebgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                200
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.20",
+          "med": 10
+        },
+        {
+          "id": "a20",
+          "peer_ip": "192.0.2.2",
+          "peer_router_id": "203.0.113.2",
+          "peer_type": "ebgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                100
+              ]
+            }
+          ],
+          "next_hop": "192.0.2.2",
+          "med": 20
+        }
+      ]
+    },
+    {
+      "op": "best",
+      "routes": [
+        {
+          "id": "r10",
+          "peer_ip": "10.0.0.10",
+          "peer_router_id": "10.0.0.10",
+          "peer_type": "ibgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.10"
+        },
+        {
+          "id": "r9",
+          "peer_ip": "10.0.0.9",
+          "peer_router_id": "10.0.0.9",
+          "peer_type": "ibgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.9"
+        }
+      ]
+    },
+    {
+      "op": "best",
+      "routes": [
+        {
+          "id": "via9",
+          "peer_ip": "10.0.0.9",
+          "peer_router_id": "10.0.0.9",
+          "peer_type": "ibgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.9",
+          "originator_id": "10.0.0.200",
+          "cluster_list": [
+            "10.0.0.9"
+          ]
+        },
+        {
+          "id": "via10",
+          "peer_ip": "10.0.0.10",
+          "peer_router_id": "10.0.0.10",
+          "peer_type": "ibgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.10",
+          "originator_id": "10.0.0.100",
+          "cluster_list": [
+            "10.0.0.10"
+          ]
+        },
+        {
+          "id": "loop",
+          "peer_ip": "10.0.0.20",
+          "peer_router_id": "10.0.0.20",
+          "peer_type": "ibgp",
+          "as_path": [
+            {
+              "type": "seq",
+              "asns": [
+                300
+              ]
+            }
+          ],
+          "next_hop": "10.0.0.20",
+          "cluster_list": [
+            "10.0.0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "op": "advertise",
+      "route": {
+        "id": "nc",
+        "peer_ip": "10.0.0.9",
+        "peer_router_id": "10.0.0.9",
+        "peer_type": "ibgp",
+        "as_path": [
+          {
+            "type": "seq",
+            "asns": [
+              300
+            ]
+          }
+        ],
+        "next_hop": "10.0.0.9"
+      },
+      "to": {
+        "peer_ip": "10.0.0.10",
+        "type": "non_client"
+      }
+    },
+    {
+      "op": "advertise",
+      "route": {
+        "id": "cl",
+        "peer_ip": "10.0.0.9",
+        "peer_router_id": "10.0.0.9",
+        "peer_type": "ibgp",
+        "as_path": [
+          {
+            "type": "seq",
+            "asns": [
+              300
+            ]
+          }
+        ],
+        "next_hop": "10.0.0.9",
+        "peer_role": "client"
+      },
+      "to": {
+        "peer_ip": "10.0.0.10",
+        "type": "non_client"
+      }
+    }
+  ]
+}
