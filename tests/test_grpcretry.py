@@ -29,6 +29,35 @@ class BasicScheduleTest(unittest.TestCase):
             evaluate_case({"name": "t", "config": {}, "rpcs": [{"id": "a", "start": 0,
                                                                "attempts": [{"status": "TIMEOUT", "latency": 1}]}]})
 
+    def test_strict_fixture_full_timeline(self):
+        rep = load("strict_grpcretry.json")
+        by_id = {r["id"]: r for r in rep["rpcs"]}
+
+        # exponential backoff with jitter 0.8: floor(100*.8)=80, floor(200*.8)=160,
+        # floor(300*.8)=240.
+        list1 = by_id["list-1"]
+        self.assertEqual([(a["n"], a["start"], a["end"]) for a in list1["attempts"]],
+                         [(1, 0, 20), (2, 100, 120), (3, 280, 300), (4, 540, 550)])
+        self.assertEqual((list1["status"], list1["reason"], list1["committed"]),
+                         ("OK", "SUCCESS", 4))
+
+        # 400ms pushback overrides backoff and resets the sequence to 100ms.
+        list2 = by_id["list-2"]
+        self.assertEqual([a["start"] for a in list2["attempts"]], [50, 460, 550])
+        self.assertEqual(list2["reason"], "SUCCESS")
+
+        # negative pushback stops retrying immediately.
+        self.assertEqual((by_id["list-3"]["reason"], by_id["list-3"]["committed"]),
+                         ("PUSHBACK_STOP", 1))
+        # non-retryable status is fatal.
+        self.assertEqual((by_id["list-4"]["status"], by_id["list-4"]["reason"]),
+                         ("DEADLINE_EXCEEDED", "FATAL_STATUS"))
+        # maxAttempts 6 is capped at 5.
+        self.assertEqual(len(by_id["list-5"]["attempts"]), 5)
+        self.assertEqual(by_id["list-5"]["reason"], "ATTEMPTS_EXHAUSTED")
+        # shared token bucket: 17.5 = 20 - 3 failures + 2 * 0.5 success refill.
+        self.assertEqual(rep["tokens"], 17.5)
+
 
 if __name__ == "__main__":
     unittest.main()

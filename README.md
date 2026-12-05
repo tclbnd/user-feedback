@@ -21,8 +21,10 @@ stdout 为与参数同序的 JSON 数组。无参数打印用法并退出 `2`，
 
 ## 调度口径
 
-- `maxAttempts` 超过 5 按 5 计。退避延迟取 `floor(当前退避 × jitterFactor)` 毫秒，当前退避自 `initialBackoff` 起按 `backoffMultiplier` 倍增、封顶 `maxBackoff`；合法 pushback 覆写下次延迟并使退避回到 `initialBackoff`。
-- 全部 RPC 共用一个令牌桶；同一毫秒先处理响应再发出尝试，同类按 `rpcs` 下标、序号。
+- `maxAttempts` 超过 5 按 5 计。退避延迟取 `floor(当前退避 × jitterFactor)` 毫秒，当前退避自 `initialBackoff` 起按 `backoffMultiplier` 倍增、封顶 `maxBackoff`；合法 pushback 覆写下次延迟并使退避回到 `initialBackoff`，负值 pushback（如 `"-1"`）立即以 `PUSHBACK_STOP` 结束、不再重试；无法解析的 pushback 视为未携带。
+- Hedging 按 `hedgingDelay` 固定节奏发出副本，只要上一尝试仍在途且未被阻断：任一尝试 `OK` 即提交并取消其余在途尝试（`CANCELLED`）；致命状态（不在 `nonFatalStatusCodes` 中）立即以 `FATAL_STATUS` 提交；非致命失败或任意 pushback 停止后续 hedge，待在途尝试全部落定后以 `ATTEMPTS_EXHAUSTED` 结束，`status`/`committed` 取第一个阻断尝试，`end` 取最后落定时刻。`hedgingDelay` 为 `"0s"` 时同一毫秒内连续派发，但同一毫秒仍先处理响应再派发，因此即时失败会阻断后续零延迟副本。
+- 全部 RPC 共用一个令牌桶，初始满桶：仅在 RPC 终态结算一次——失败扣 1 枚、成功加 `tokenRatio` 枚并封顶 `maxTokens`，允许为负；被限流的 RPC 不改动令牌桶。限流只检查每个 RPC 的首个尝试，桶内无令牌时该 RPC 立即以 `UNAVAILABLE`/`THROTTLED` 结束（`committed` 为 0、无尝试记录），已接纳 RPC 的重试与 hedge 永不被限流。
+- 同一毫秒先处理全部响应再发出全部尝试，两个阶段内部按 `rpcs` 下标、尝试序号排序。
 
 ## 输出
 

@@ -1,0 +1,50 @@
+{
+  "name": "hedging_grpcretry",
+  "config": {
+    "hedgingPolicy": {
+      "maxAttempts": 4,
+      "hedgingDelay": "0.1s",
+      "nonFatalStatusCodes": [
+        "UNAVAILABLE"
+      ]
+    },
+    "retryThrottling": {
+      "maxTokens": 10,
+      "tokenRatio": 0.5
+    }
+  },
+  "rpcs": [
+    {
+      "id": "quote-1",
+      "start": 0,
+      "attempts": [
+        {"status": "UNAVAILABLE", "latency": 150},
+        {"status": "UNAVAILABLE", "latency": 120}
+      ]
+    },
+    {
+      "id": "quote-2",
+      "start": 0,
+      "attempts": [
+        {"status": "UNAVAILABLE", "latency": 250},
+        {"status": "OK", "latency": 80}
+      ]
+    },
+    {
+      "id": "quote-3",
+      "start": 0,
+      "attempts": [
+        {"status": "UNAVAILABLE", "latency": 150},
+        {"status": "INTERNAL", "latency": 50}
+      ]
+    },
+    {
+      "id": "quote-4",
+      "start": 0,
+      "attempts": [
+        {"status": "UNAVAILABLE", "latency": 150},
+        {"status": "UNAVAILABLE", "latency": 100, "pushback": "-1"}
+      ]
+    }
+  ]
+}
