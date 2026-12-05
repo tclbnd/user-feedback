@@ -1,0 +1,24 @@
+{
+  "name": "strict_tplguard",
+  "operations": [
+    {
+      "op": "render",
+      "template": "{# header #}{% raw %}{{ keep }}{% endraw %}\n{%- for item in items -%}\n{{ loop.index }}:{{ item.text | trim }}{% if not loop.last %};{% endif %}\n{%- else -%}EMPTY{%- endfor -%}\nMISSING:{{ ghost | default(\"N/A\") }}",
+      "context": {
+        "items": [
+          {"text": "  <tag>a&b</tag>  "},
+          {"text": "ok"}
+        ]
+      },
+      "untrusted_vars": ["items"],
+      "escape_mode": "xml"
+    },
+    {
+      "op": "render",
+      "template": "{{ doc }}",
+      "context": {"doc": "code ```py\nprint(1)\n``` end"},
+      "untrusted_vars": ["doc"],
+      "escape_mode": "markdown_fence"
+    }
+  ]
+}

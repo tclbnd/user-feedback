@@ -1,0 +1,10 @@
+{
+  "name": "basic_tplguard",
+  "operations": [
+    {
+      "op": "render",
+      "template": "Hello, {{ name }}!",
+      "context": {"name": "Alice"}
+    }
+  ]
+}
