@@ -1,0 +1,29 @@
+{
+  "name": "strict_logitsamp",
+  "operations": [
+    {
+      "op": "process_logits",
+      "logits": [-2.0, 3.0, 2.5, 0.5, -0.5],
+      "generated_ids": [0, 1, 1],
+      "repetition_penalty": 1.5,
+      "frequency_penalty": 0.4,
+      "presence_penalty": 0.2,
+      "temperature": 0.8,
+      "top_p": 0.75,
+      "min_p": 0.2,
+      "min_tokens_to_keep": 2
+    },
+    {
+      "op": "process_logits",
+      "logits": [1.0, 4.0, 4.0],
+      "temperature": 0.0
+    },
+    {
+      "op": "mirostat_v2",
+      "logits": [4.0, 2.5, 1.0, -3.0],
+      "tau": 1.5,
+      "eta": 0.1,
+      "chosen_token_id": 1
+    }
+  ]
+}

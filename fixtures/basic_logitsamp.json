@@ -1,0 +1,11 @@
+{
+  "name": "basic_logitsamp",
+  "operations": [
+    {
+      "op": "process_logits",
+      "logits": [2.0, 1.0, 0.0],
+      "temperature": 1.0,
+      "top_k": 2
+    }
+  ]
+}
