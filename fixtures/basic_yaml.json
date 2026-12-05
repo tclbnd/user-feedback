@@ -1,0 +1,9 @@
+{
+  "name": "basic_yaml",
+  "operations": [
+    {
+      "op": "parse_stream",
+      "yaml": "service: api\nport: 8080\nenabled: true\n"
+    }
+  ]
+}

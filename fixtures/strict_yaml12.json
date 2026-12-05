@@ -1,0 +1,22 @@
+{
+  "name": "strict_yaml12",
+  "operations": [
+    {
+      "op": "parse_stream",
+      "yaml": "---\ndefaults: &def\n  region: no\n  retry: yes\n  mode: on\n  octal: 0o10\n  dec: 010\nservice:\n  <<: *def\n  retry: false\n  note: |-\n    line one\n    line two\n  summary: >\n    alpha\n    beta\n\n    gamma\n---\nsecond: [1, {k: \"true\"}, ~]\n...\n"
+    },
+    {
+      "op": "parse_stream",
+      "yaml": "a: &a\n  x: [1, 2]\nb: &b [*a, *a]\nc: &c [*b, *b]\nd: &d [*c, *c]\ne: [*d, *d]\n",
+      "max_expanded_nodes": 20
+    },
+    {
+      "op": "parse_stream",
+      "yaml": "a: 1\na: 2\n"
+    },
+    {
+      "op": "parse_stream",
+      "yaml": "root:\n\tchild: 1\n"
+    }
+  ]
+}
