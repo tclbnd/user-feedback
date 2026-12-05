@@ -1,0 +1,271 @@
+{
+  "name": "strict_kafkagroup",
+  "operations": [
+    {
+      "op": "assign",
+      "strategy": "range",
+      "topics": {
+        "orders": 5,
+        "refunds": 2
+      },
+      "members": [
+        {
+          "id": "c3",
+          "subscription": [
+            "orders",
+            "refunds"
+          ],
+          "owned": [],
+          "generation": -1
+        },
+        {
+          "id": "c1",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        },
+        {
+          "id": "c2",
+          "subscription": [
+            "orders",
+            "refunds"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "assign",
+      "strategy": "roundrobin",
+      "topics": {
+        "orders": 3,
+        "refunds": 3
+      },
+      "members": [
+        {
+          "id": "c1",
+          "subscription": [
+            "orders",
+            "refunds"
+          ],
+          "owned": [],
+          "generation": -1
+        },
+        {
+          "id": "c2",
+          "subscription": [
+            "orders",
+            "refunds"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "assign",
+      "strategy": "cooperative-sticky",
+      "topics": {
+        "orders": 4,
+        "payments": 3
+      },
+      "members": [
+        {
+          "id": "a",
+          "subscription": [
+            "orders",
+            "payments"
+          ],
+          "owned": [
+            [
+              "orders",
+              0
+            ],
+            [
+              "orders",
+              1
+            ],
+            [
+              "orders",
+              2
+            ],
+            [
+              "orders",
+              3
+            ]
+          ],
+          "generation": 5
+        },
+        {
+          "id": "b",
+          "subscription": [
+            "orders",
+            "payments"
+          ],
+          "owned": [
+            [
+              "payments",
+              0
+            ],
+            [
+              "payments",
+              1
+            ],
+            [
+              "payments",
+              2
+            ],
+            [
+              "orders",
+              3
+            ]
+          ],
+          "generation": 4
+        },
+        {
+          "id": "c",
+          "subscription": [
+            "orders",
+            "payments"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "group",
+      "strategy": "cooperative-sticky",
+      "topics": {
+        "orders": 4
+      },
+      "session_timeout_ms": 1000,
+      "events": [
+        {
+          "type": "join",
+          "now": 0,
+          "member": "a",
+          "subscription": [
+            "orders"
+          ]
+        },
+        {
+          "type": "join",
+          "now": 500,
+          "member": "b",
+          "subscription": [
+            "orders"
+          ]
+        },
+        {
+          "type": "commit",
+          "now": 600,
+          "member": "a",
+          "generation": 3,
+          "offsets": [
+            [
+              "orders",
+              3,
+              9
+            ]
+          ]
+        },
+        {
+          "type": "commit",
+          "now": 700,
+          "member": "a",
+          "generation": 3,
+          "offsets": [
+            [
+              "orders",
+              0,
+              11
+            ]
+          ]
+        },
+        {
+          "type": "heartbeat",
+          "now": 1500,
+          "member": "b",
+          "generation": 3
+        },
+        {
+          "type": "commit",
+          "now": 1700,
+          "member": "a",
+          "generation": 3,
+          "offsets": [
+            [
+              "orders",
+              1,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "commit",
+          "now": 1800,
+          "member": "zz",
+          "generation": 1,
+          "offsets": [
+            [
+              "orders",
+              1,
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "lso",
+      "high_watermark": 8,
+      "records": [
+        {
+          "offset": 0,
+          "transactional": true,
+          "pid": 1
+        },
+        {
+          "offset": 1,
+          "kind": "abort",
+          "pid": 1
+        },
+        {
+          "offset": 2,
+          "transactional": true,
+          "pid": 1
+        },
+        {
+          "offset": 3,
+          "transactional": true,
+          "pid": 2
+        },
+        {
+          "offset": 4,
+          "kind": "commit",
+          "pid": 1
+        },
+        {
+          "offset": 5
+        },
+        {
+          "offset": 6,
+          "transactional": true,
+          "pid": 2
+        },
+        {
+          "offset": 7
+        },
+        {
+          "offset": 8,
+          "kind": "commit",
+          "pid": 2
+        }
+      ]
+    }
+  ]
+}

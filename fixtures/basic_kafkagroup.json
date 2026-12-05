@@ -1,0 +1,158 @@
+{
+  "name": "basic_kafkagroup",
+  "operations": [
+    {
+      "op": "assign",
+      "strategy": "range",
+      "topics": {
+        "orders": 5
+      },
+      "members": [
+        {
+          "id": "c1",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        },
+        {
+          "id": "c2",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "assign",
+      "strategy": "roundrobin",
+      "topics": {
+        "orders": 5
+      },
+      "members": [
+        {
+          "id": "c1",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        },
+        {
+          "id": "c2",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "assign",
+      "strategy": "cooperative-sticky",
+      "topics": {
+        "orders": 4
+      },
+      "members": [
+        {
+          "id": "a",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [
+            [
+              "orders",
+              0
+            ],
+            [
+              "orders",
+              1
+            ]
+          ],
+          "generation": 3
+        },
+        {
+          "id": "b",
+          "subscription": [
+            "orders"
+          ],
+          "owned": [],
+          "generation": -1
+        }
+      ]
+    },
+    {
+      "op": "group",
+      "strategy": "range",
+      "topics": {
+        "orders": 4
+      },
+      "events": [
+        {
+          "type": "join",
+          "now": 0,
+          "member": "c1",
+          "subscription": [
+            "orders"
+          ]
+        },
+        {
+          "type": "join",
+          "now": 100,
+          "member": "c2",
+          "subscription": [
+            "orders"
+          ]
+        },
+        {
+          "type": "commit",
+          "now": 200,
+          "member": "c1",
+          "generation": 2,
+          "offsets": [
+            [
+              "orders",
+              0,
+              42
+            ]
+          ]
+        },
+        {
+          "type": "heartbeat",
+          "now": 300,
+          "member": "c2",
+          "generation": 2
+        }
+      ]
+    },
+    {
+      "op": "lso",
+      "high_watermark": 5,
+      "records": [
+        {
+          "offset": 0
+        },
+        {
+          "offset": 1,
+          "transactional": true,
+          "pid": 7
+        },
+        {
+          "offset": 2
+        },
+        {
+          "offset": 3,
+          "kind": "commit",
+          "pid": 7
+        },
+        {
+          "offset": 4
+        }
+      ]
+    }
+  ]
+}
