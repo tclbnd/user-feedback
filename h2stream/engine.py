@@ -115,14 +115,21 @@ class Connection:
 
     def state_of(self, sid):
         stream = self.streams.get(sid)
-        return stream.state if stream is not None else "idle"
+        if stream is not None:
+            return stream.state
+        # RFC 9113 5.1.1: use of a new, higher stream ID implicitly closes
+        # every lower-numbered stream of the same initiator that is still idle.
+        if sid <= self.max_id[initiator(sid)]:
+            return "closed"
+        return "idle"
 
     def limit_for(self, role):
         owner = "peer" if role == self.role else "local"
         return self.settings[owner]["max_concurrent_streams"]
 
     def active_count(self, role):
-        return sum(1 for s in self.streams.values() if s.state == "open" and initiator(s.id) == role)
+        active = ("open", "half_closed_local", "half_closed_remote")
+        return sum(1 for s in self.streams.values() if s.state in active and initiator(s.id) == role)
 
     def new_stream(self, sid, state):
         stream = Stream(sid, state, self.settings["peer"]["initial_window_size"],
@@ -153,7 +160,12 @@ class Connection:
             raise ConnectionFailure("PROTOCOL_ERROR")
         stream = self.streams.get(sid)
         if stream is None:
-            if sender != "client" or initiator(sid) != "client" or sid <= self.max_id["client"]:
+            if self.state_of(sid) == "closed":
+                # The identifier was implicitly closed by a higher one from the
+                # same initiator (RFC 9113 5.1.1). Trying to establish a stream
+                # with it is an unexpected stream identifier.
+                raise ConnectionFailure("PROTOCOL_ERROR")
+            if sender != "client" or initiator(sid) != "client":
                 raise ConnectionFailure("PROTOCOL_ERROR")
             stream = self.new_stream(sid, "idle")
             last = self.goaway[sender]
@@ -170,6 +182,8 @@ class Connection:
         if stream.state == other_reserved:
             raise ConnectionFailure("PROTOCOL_ERROR")
         if stream.state == own_reserved:
+            # README: a reserved stream entering a half-closed state is
+            # subject to the concurrency limit, refused as REFUSED_STREAM.
             self.admit(stream, initiator(sid))
             stream.state = "half_closed_remote" if local_side else "half_closed_local"
             if es:
@@ -191,14 +205,16 @@ class Connection:
         sid = f["stream"]
         if sid == 0:
             raise ConnectionFailure("PROTOCOL_ERROR")
-        state = self.state_of(sid)
-        if state in ("idle", "reserved_local", "reserved_remote"):
-            raise ConnectionFailure("PROTOCOL_ERROR")
-        size = f["length"] + (f["padding"] or 0)
+        # RFC 9113 6.9.1: the entire DATA payload counts, including the Pad
+        # Length octet and the padding itself when PADDED is set.
+        size = f["length"] + (f["padding"] + 1 if f["padding"] is not None else 0)
         attr = "send_window" if f["dir"] == "send" else "recv_window"
         if size > getattr(self, attr):
             raise ConnectionFailure("FLOW_CONTROL_ERROR")
         setattr(self, attr, getattr(self, attr) - size)
+        state = self.state_of(sid)
+        if state in ("idle", "reserved_local", "reserved_remote"):
+            raise ConnectionFailure("PROTOCOL_ERROR")
         closed_side = "half_closed_local" if f["dir"] == "send" else "half_closed_remote"
         if state in (closed_side, "closed"):
             self.reset(sid, "STREAM_CLOSED")
@@ -212,7 +228,9 @@ class Connection:
         sid, inc = f["stream"], f["increment"]
         attr = "send_window" if f["dir"] == "recv" else "recv_window"
         if sid == 0:
-            if getattr(self, attr) + inc >= MAX_WINDOW:
+            if inc == 0:
+                raise ConnectionFailure("PROTOCOL_ERROR")
+            if getattr(self, attr) + inc > MAX_WINDOW:
                 raise ConnectionFailure("FLOW_CONTROL_ERROR")
             setattr(self, attr, getattr(self, attr) + inc)
             return
@@ -221,8 +239,10 @@ class Connection:
             raise ConnectionFailure("PROTOCOL_ERROR")
         if state == "closed":
             return
+        if inc == 0:
+            self.reset(sid, "PROTOCOL_ERROR")
         stream = self.streams[sid]
-        if getattr(stream, attr) + inc >= MAX_WINDOW:
+        if getattr(stream, attr) + inc > MAX_WINDOW:
             self.reset(sid, "FLOW_CONTROL_ERROR")
         setattr(stream, attr, getattr(stream, attr) + inc)
 
@@ -250,7 +270,8 @@ class Connection:
                 raise ConnectionFailure("FLOW_CONTROL_ERROR")
             for s in live:
                 setattr(s, attr, getattr(s, attr) + delta)
-            setattr(self, attr, getattr(self, attr) + delta)
+            # RFC 9113 6.9.2: SETTINGS_INITIAL_WINDOW_SIZE only affects
+            # stream-level windows; the connection-level window is unchanged.
             target["initial_window_size"] = size
         if f["max_concurrent_streams"] is not None:
             target["max_concurrent_streams"] = f["max_concurrent_streams"]
@@ -270,6 +291,11 @@ class Connection:
     def on_push_promise(self, f):
         sid, promised = f["stream"], f["promised_stream"]
         if self.sender(f["dir"]) != "server" or sid == 0:
+            raise ConnectionFailure("PROTOCOL_ERROR")
+        # RFC 9113 6.6: PUSH_PROMISE rides on a peer-initiated stream that the
+        # server may still send on. For the server the peer is the client, so
+        # the associated stream is client-initiated (odd).
+        if initiator(sid) != "client":
             raise ConnectionFailure("PROTOCOL_ERROR")
         sendable = ("open", "half_closed_remote") if f["dir"] == "send" else ("open", "half_closed_local")
         if self.state_of(sid) not in sendable:
