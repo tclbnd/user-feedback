@@ -1,0 +1,9 @@
+{
+  "name": "basic_openmetrics",
+  "operations": [
+    {
+      "op": "parse",
+      "text": "# TYPE up gauge\n# HELP up Target availability\nup 1\n# EOF\n"
+    }
+  ]
+}

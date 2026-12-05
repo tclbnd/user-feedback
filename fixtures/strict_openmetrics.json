@@ -1,0 +1,25 @@
+{
+  "name": "strict_openmetrics",
+  "operations": [
+    {
+      "op": "parse",
+      "text": "# TYPE req_duration_seconds histogram\n# UNIT req_duration_seconds seconds\n# HELP req_duration_seconds Request latency in \\\"sec\\\"\\nline2\nreq_duration_seconds_bucket{route=\"/api\",le=\"0.1\"} 2\nreq_duration_seconds_bucket{route=\"/api\",le=\"0.5\"} 5\nreq_duration_seconds_bucket{route=\"/api\",le=\"+Inf\"} 6\nreq_duration_seconds_sum{route=\"/api\"} 1.45\nreq_duration_seconds_count{route=\"/api\"} 6\n# TYPE build info\nbuild_info{version=\"1.2.3\"} 1\n# EOF\n"
+    },
+    {
+      "op": "parse",
+      "text": "# TYPE lat histogram\nlat_bucket{le=\"0.1\"} 4\nlat_bucket{le=\"0.5\"} 3\nlat_bucket{le=\"+Inf\"} 5\n# EOF\n"
+    },
+    {
+      "op": "parse",
+      "text": "# TYPE jobs counter\njobs_total -1\n# EOF\n"
+    },
+    {
+      "op": "parse",
+      "text": "# TYPE up gauge\nup{a=\"1\",a=\"2\"} 1\n# EOF\n"
+    },
+    {
+      "op": "parse",
+      "text": "# TYPE up gauge\nup 1\n"
+    }
+  ]
+}
