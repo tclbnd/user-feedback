@@ -1,0 +1,102 @@
+{
+  "name": "basic_vfsguard",
+  "lower": [
+    {
+      "path": "/etc/app.conf",
+      "type": "file",
+      "content": "v=1"
+    },
+    {
+      "path": "/src/main.py",
+      "type": "file",
+      "content": "print(1)"
+    },
+    {
+      "path": "/src/util.py",
+      "type": "file",
+      "content": "x = 1"
+    },
+    {
+      "path": "/docs",
+      "type": "dir"
+    },
+    {
+      "path": "/link",
+      "type": "symlink",
+      "target": "src/main.py"
+    }
+  ],
+  "ops": [
+    {
+      "op": "read",
+      "path": "/src/main.py"
+    },
+    {
+      "op": "write",
+      "path": "/src/new.py",
+      "content": "n = 2"
+    },
+    {
+      "op": "read",
+      "path": "/src/new.py"
+    },
+    {
+      "op": "delete",
+      "path": "/src/util.py"
+    },
+    {
+      "op": "list",
+      "path": "/src"
+    },
+    {
+      "op": "read",
+      "path": "/link"
+    },
+    {
+      "op": "mkdir",
+      "path": "/build"
+    },
+    {
+      "op": "symlink",
+      "path": "/build/out",
+      "target": "../src/new.py"
+    },
+    {
+      "op": "read",
+      "path": "/build/out"
+    },
+    {
+      "op": "write",
+      "path": "/etc/app.conf",
+      "content": "v=2"
+    },
+    {
+      "op": "commit"
+    },
+    {
+      "op": "write",
+      "path": "/docs/a.md",
+      "content": "a"
+    },
+    {
+      "op": "rollback"
+    },
+    {
+      "op": "list",
+      "path": "/docs"
+    },
+    {
+      "op": "stat",
+      "path": "/link",
+      "follow": false
+    },
+    {
+      "op": "read",
+      "path": "/missing"
+    },
+    {
+      "op": "mkdir",
+      "path": "/build"
+    }
+  ]
+}

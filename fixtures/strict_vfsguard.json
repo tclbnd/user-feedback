@@ -1,0 +1,85 @@
+{
+  "name": "strict_vfsguard",
+  "lower": [
+    {
+      "path": "/proj/a.txt",
+      "type": "file",
+      "content": "old"
+    },
+    {
+      "path": "/proj/b.txt",
+      "type": "file",
+      "content": "keep"
+    },
+    {
+      "path": "/cache/x.bin",
+      "type": "file",
+      "content": "1"
+    },
+    {
+      "path": "/cache/sub/y.bin",
+      "type": "file",
+      "content": "2"
+    },
+    {
+      "path": "/data/report.csv",
+      "type": "file",
+      "content": "r"
+    },
+    {
+      "path": "/proj-x/z",
+      "type": "file",
+      "content": "z"
+    }
+  ],
+  "ops": [
+    {
+      "op": "write",
+      "path": "/proj/a.txt",
+      "content": "new"
+    },
+    {
+      "op": "delete",
+      "path": "/proj/a.txt"
+    },
+    {
+      "op": "read",
+      "path": "/proj/a.txt"
+    },
+    {
+      "op": "delete",
+      "path": "/cache",
+      "recursive": true
+    },
+    {
+      "op": "mkdir",
+      "path": "/cache"
+    },
+    {
+      "op": "list",
+      "path": "/cache"
+    },
+    {
+      "op": "symlink",
+      "path": "/proj/up",
+      "target": "../../etc"
+    },
+    {
+      "op": "read",
+      "path": "/proj/up/passwd"
+    },
+    {
+      "op": "write",
+      "path": "/data",
+      "content": "x"
+    },
+    {
+      "op": "write",
+      "path": "/proj-x/w",
+      "content": "w"
+    },
+    {
+      "op": "commit"
+    }
+  ]
+}
