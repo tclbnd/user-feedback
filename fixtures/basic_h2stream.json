@@ -1,0 +1,60 @@
+{
+  "name": "basic_h2stream",
+  "role": "client",
+  "frames": [
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 1
+    },
+    {
+      "dir": "send",
+      "type": "DATA",
+      "stream": 1,
+      "length": 1000,
+      "end_stream": true
+    },
+    {
+      "dir": "recv",
+      "type": "HEADERS",
+      "stream": 1
+    },
+    {
+      "dir": "recv",
+      "type": "DATA",
+      "stream": 1,
+      "length": 2000
+    },
+    {
+      "dir": "send",
+      "type": "WINDOW_UPDATE",
+      "stream": 0,
+      "increment": 2000
+    },
+    {
+      "dir": "send",
+      "type": "WINDOW_UPDATE",
+      "stream": 1,
+      "increment": 2000
+    },
+    {
+      "dir": "recv",
+      "type": "DATA",
+      "stream": 1,
+      "length": 10,
+      "end_stream": true
+    },
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 3,
+      "end_stream": true
+    },
+    {
+      "dir": "recv",
+      "type": "RST_STREAM",
+      "stream": 3,
+      "error_code": "CANCEL"
+    }
+  ]
+}

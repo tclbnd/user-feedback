@@ -1,0 +1,87 @@
+{
+  "name": "strict_h2stream",
+  "role": "client",
+  "settings": {
+    "peer": {
+      "max_concurrent_streams": 2
+    }
+  },
+  "frames": [
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 1,
+      "end_stream": true
+    },
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 3
+    },
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 5
+    },
+    {
+      "dir": "recv",
+      "type": "DATA",
+      "stream": 1,
+      "length": 100,
+      "padding": 9
+    },
+    {
+      "dir": "recv",
+      "type": "SETTINGS",
+      "stream": 0,
+      "initial_window_size": 16384
+    },
+    {
+      "dir": "send",
+      "type": "DATA",
+      "stream": 3,
+      "length": 10000
+    },
+    {
+      "dir": "recv",
+      "type": "SETTINGS",
+      "stream": 0,
+      "initial_window_size": 0
+    },
+    {
+      "dir": "recv",
+      "type": "WINDOW_UPDATE",
+      "stream": 3,
+      "increment": 0
+    },
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 7
+    },
+    {
+      "dir": "recv",
+      "type": "WINDOW_UPDATE",
+      "stream": 7,
+      "increment": 2147483647
+    },
+    {
+      "dir": "recv",
+      "type": "HEADERS",
+      "stream": 1,
+      "end_stream": true
+    },
+    {
+      "dir": "send",
+      "type": "HEADERS",
+      "stream": 11,
+      "end_stream": true
+    },
+    {
+      "dir": "recv",
+      "type": "DATA",
+      "stream": 9,
+      "length": 50
+    }
+  ]
+}
