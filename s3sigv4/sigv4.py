@@ -2,7 +2,7 @@
 import hashlib
 import hmac
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 ALGORITHM = "AWS4-HMAC-SHA256"
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
@@ -10,7 +10,11 @@ UNSIGNED = "UNSIGNED-PAYLOAD"
 UNRESERVED = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")
 DATE_RE = re.compile(r"\d{8}T\d{6}Z", re.ASCII)
 MAX_SKEW = 900
+MIN_EXPIRES = 1
+MAX_EXPIRES = 604800
 PRESIGN_KEYS = ("X-Amz-Algorithm", "X-Amz-Credential", "X-Amz-Date", "X-Amz-Expires", "X-Amz-SignedHeaders", "X-Amz-Signature")
+PRESIGN_KEY_SET = frozenset(PRESIGN_KEYS)
+HEADER_WS_RE = re.compile(r"\s+")
 
 
 class SigV4Error(ValueError):
@@ -88,8 +92,18 @@ def _remove_dot_segments(path):
 
 
 def canonical_uri(path, service):
+    # The contract hands us the raw, unencoded Unicode path, so apply the
+    # RFC 3986 path normalization (remove dot segments, collapse repeated
+    # slashes) before any percent encoding.
     path = _remove_dot_segments(re.sub(r"/{2,}", "/", path))
-    return "/".join(uri_encode(seg) for seg in path.split("/")) or "/"
+    segments = [uri_encode(seg) for seg in path.split("/")]
+    if service != "s3":
+        # SigV4's canonical URI rule: Amazon S3 encodes each path segment
+        # once; every other AWS-style service percent-encodes the path
+        # twice (the first pass turns e.g. a space into %20, the second pass
+        # turns the '%' into %25, yielding %2520).
+        segments = [uri_encode(seg) for seg in segments]
+    return "/".join(segments) or "/"
 
 
 def canonical_query(pairs, skip=()):
@@ -97,16 +111,44 @@ def canonical_query(pairs, skip=()):
     return "&".join(f"{uri_encode(k)}={uri_encode(v)}" if v else uri_encode(k) for k, v in items)
 
 
+def normalize_header_value(value):
+    """Normalize a header value for the canonical headers block.
+
+    SigV4 requires trimming leading/trailing whitespace and collapsing runs
+    of whitespace (spaces/tabs/folding) to a single space.
+    """
+    return HEADER_WS_RE.sub(" ", value).strip()
+
+
 def header_map(headers):
+    """Build the lower-cased canonical header map.
+
+    Header names are case-insensitive. Repeated names (including names that
+    only differ in case) are combined in request order into one comma
+    separated value, as required for the canonical headers list.
+    """
     merged = {}
     for name, value in headers:
-        merged[name.lower()] = value.strip()
+        key = name.lower()
+        normalized = normalize_header_value(value)
+        if key in merged:
+            merged[key] = f"{merged[key]},{normalized}"
+        else:
+            merged[key] = normalized
     return merged
 
 
 def _payload_hash(req, presigned):
-    if presigned:
-        return UNSIGNED if req["service"] == "s3" else sha256_hex(req["payload"].encode("utf-8"))
+    # Query-string presigned S3 requests never bind the body: the canonical
+    # payload hash is fixed to UNSIGNED-PAYLOAD.
+    if presigned and req["service"] == "s3":
+        return UNSIGNED
+    headers = header_map(req["headers"])
+    if "x-amz-content-sha256" in headers:
+        # When the caller supplies x-amz-content-sha256 its value is the
+        # payload hash used in the canonical request (a real digest or the
+        # UNSIGNED-PAYLOAD streaming marker). The header is signed too.
+        return headers["x-amz-content-sha256"]
     return sha256_hex(req["payload"].encode("utf-8"))
 
 
@@ -138,7 +180,7 @@ def _signed_list(req):
     names = req.get("signed_headers")
     if names is None:
         names = header_map(req["headers"]).keys()
-    return sorted({n.lower() for n in names})
+    return sorted({name.strip().lower() for name in names if name.strip()})
 
 
 # ---------------------------------------------------------------- operations
@@ -167,7 +209,7 @@ def op_sign(req, cred):
 
 def op_presign(req, cred, amz_date, expires):
     parse_amz_date(amz_date)
-    if expires < 1:
+    if isinstance(expires, bool) or not isinstance(expires, int) or not (MIN_EXPIRES <= expires <= MAX_EXPIRES):
         raise Reject("EXPIRES_OUT_OF_RANGE")
     signed = _signed_list(req)
     scope = _scope(amz_date[:8], req)
@@ -181,17 +223,54 @@ def op_presign(req, cred, amz_date, expires):
     return {"string_to_sign": sts, "signature": sig, "query": canonical_query(pairs) + "&X-Amz-Signature=" + sig}
 
 
-AUTH_RE = re.compile(r"AWS4-HMAC-SHA256 Credential=([^,\s]+),\s*SignedHeaders=([^,\s]+),\s*Signature=([0-9a-f]{64})")
+AUTH_RE = re.compile(
+    r"^AWS4-HMAC-SHA256\s+Credential=([^,\s]+)\s*,\s*"
+    r"SignedHeaders=([^,\s]+)\s*,\s*Signature=([0-9a-f]{64})$"
+)
+EXPIRES_RE = re.compile(r"[0-9]+", re.ASCII)
+
+
+def _parse_expires(raw):
+    """Validate an X-Amz-Expires value: digits only within 1..604800."""
+    if not isinstance(raw, str) or not EXPIRES_RE.fullmatch(raw):
+        raise Reject("EXPIRES_OUT_OF_RANGE")
+    value = int(raw)
+    if not (MIN_EXPIRES <= value <= MAX_EXPIRES):
+        raise Reject("EXPIRES_OUT_OF_RANGE")
+    return value
+
+
+def _check_scope(credential_text, cred, req, amz_date, malformed_code):
+    """Validate the Credential scope. Raises the documented rejection codes."""
+    parts = credential_text.split("/")
+    if len(parts) != 5 or parts[4] != "aws4_request":
+        raise Reject(malformed_code)
+    if parts[0] != cred["access_key"]:
+        raise Reject("UNKNOWN_ACCESS_KEY")
+    expected_scope = _scope(amz_date[:8], req)
+    if "/".join(parts[1:]) != expected_scope:
+        raise Reject("SCOPE_MISMATCH")
+
+
+def _parse_signed_headers(text, malformed_code):
+    """Normalize a SignedHeaders list to the sorted, lower-cased unique names."""
+    names = sorted({part.strip().lower() for part in text.split(";") if part.strip()})
+    if not names:
+        raise Reject(malformed_code)
+    return names
 
 
 def _check_credential(cred_text, cred, req, amz_date):
+    """Legacy credential-scope check retained for compatibility.
+
+    Returns the sentinel ``"MALFORMED"`` for a structurally bad scope and
+    raises ``UNKNOWN_ACCESS_KEY`` / ``SCOPE_MISMATCH`` otherwise, matching
+    the original helper contract.
+    """
     parts = cred_text.split("/")
     if len(parts) != 5 or parts[4] != "aws4_request":
         return "MALFORMED"
-    if parts[0] != cred["access_key"]:
-        raise Reject("UNKNOWN_ACCESS_KEY")
-    if parts[1] != amz_date[:8] or parts[2] != req["region"] or parts[3] != req["service"]:
-        raise Reject("SCOPE_MISMATCH")
+    _check_scope(cred_text, cred, req, amz_date, "MALFORMED_AUTH")
     return None
 
 
@@ -201,51 +280,56 @@ def _verify_sig(req, cred, amz_date, signed, pairs, ph, given, skip=()):
     text, _ = build_canonical(req, signed, pairs, ph, skip)
     sts = _string_to_sign(amz_date, _scope(amz_date[:8], req), text)
     want = hmac.new(signing_key(cred["secret_key"], amz_date[:8], req["region"], req["service"]), sts.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(want, given):
+    if not isinstance(given, str) or not hmac.compare_digest(want, given):
         raise Reject("SIGNATURE_MISMATCH")
 
 
 def op_verify(req, cred, now_text):
     now = parse_amz_date(now_text)
     hdrs = header_map(req["headers"])
-    query_keys = [k for k, _ in req["query"]]
+
+    # Header-based Authorization signing takes precedence when present.
     if "authorization" in hdrs:
-        m = AUTH_RE.fullmatch(hdrs["authorization"])
+        m = AUTH_RE.match(hdrs["authorization"])
         if not m:
             raise Reject("MALFORMED_AUTH")
         if "x-amz-date" not in hdrs:
             raise Reject("MISSING_DATE")
         amz_date = hdrs["x-amz-date"]
         stamp = parse_amz_date(amz_date)
-        if _check_credential(m.group(1), cred, req, amz_date):
-            raise Reject("MALFORMED_AUTH")
-        signed = m.group(2).split(";")
+        _check_scope(m.group(1), cred, req, amz_date, "MALFORMED_AUTH")
+        signed = _parse_signed_headers(m.group(2), "MALFORMED_AUTH")
         if abs((now - stamp).total_seconds()) > MAX_SKEW:
             raise Reject("REQUEST_TIME_SKEWED")
-        _verify_sig(req, cred, amz_date, signed, req["query"], _payload_hash(req, False), m.group(3))
+        _verify_sig(req, cred, amz_date, signed, req["query"],
+                    _payload_hash(req, False), m.group(3))
         return {"mode": "header", "access_key": cred["access_key"]}
-    if "X-Amz-Signature" in query_keys:
-        values = {}
-        for k, v in req["query"]:
-            if k in PRESIGN_KEYS:
-                if k in values:
+
+    # Query-string presigned URL authentication.
+    if any(key == "X-Amz-Signature" for key, _ in req["query"]):
+        preset = {}
+        for key, value in req["query"]:
+            if key in PRESIGN_KEY_SET:
+                if key in preset:
+                    # Duplicate X-Amz-* authentication parameters are ambiguous.
                     raise Reject("MALFORMED_QUERY")
-                values[k] = v
-        if set(values) != set(PRESIGN_KEYS) or values["X-Amz-Algorithm"] != ALGORITHM:
+                preset[key] = value
+        if set(preset) != PRESIGN_KEY_SET or preset["X-Amz-Algorithm"] != ALGORITHM:
             raise Reject("MALFORMED_QUERY")
-        amz_date = values["X-Amz-Date"]
+        amz_date = preset["X-Amz-Date"]
         stamp = parse_amz_date(amz_date)
-        raw = values["X-Amz-Expires"]
-        if not re.fullmatch(r"[0-9]+", raw, re.ASCII) or int(raw) < 1:
-            raise Reject("EXPIRES_OUT_OF_RANGE")
-        if _check_credential(values["X-Amz-Credential"], cred, req, amz_date):
-            raise Reject("MALFORMED_QUERY")
-        if (now - stamp).total_seconds() >= int(raw):
+        expires = _parse_expires(preset["X-Amz-Expires"])
+        _check_scope(preset["X-Amz-Credential"], cred, req, amz_date, "MALFORMED_QUERY")
+        # Expiry is inclusive of the boundary: only a `now` strictly later
+        # than X-Amz-Date + X-Amz-Expires is expired.
+        if now > stamp + timedelta(seconds=expires):
             raise Reject("EXPIRED")
-        signed = values["X-Amz-SignedHeaders"].split(";")
-        _verify_sig(req, cred, amz_date, signed, req["query"], _payload_hash(req, True),
-                    values["X-Amz-Signature"], skip=("X-Amz-Signature",))
+        signed = _parse_signed_headers(preset["X-Amz-SignedHeaders"], "MALFORMED_QUERY")
+        _verify_sig(req, cred, amz_date, signed, req["query"],
+                    _payload_hash(req, True), preset["X-Amz-Signature"],
+                    skip=("X-Amz-Signature",))
         return {"mode": "query", "access_key": cred["access_key"]}
+
     raise Reject("MISSING_AUTH")
 
 
