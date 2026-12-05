@@ -1,0 +1,18 @@
+{
+  "name": "strict_dkimcanon",
+  "operations": [
+    {"op": "canon_body", "body": "\r\n\r\n", "algo": "simple"},
+    {"op": "canon_body", "body": "\r\n\r\n", "algo": "relaxed"},
+    {"op": "canon_body", "body": " A \t  B   \r\nC \t\r\n\r\n", "algo": "relaxed"},
+    {
+      "op": "build_signing_input",
+      "headers": [
+        {"name": "Received", "value": " from top.mx\r\n\tby edge1"},
+        {"name": "From", "value": " Alice <alice@example.com> "},
+        {"name": "Received", "value": " from bottom.mx  by   edge2 "}
+      ],
+      "dkim_header_value": " v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com; s=s1;\r\n h=From:Received:Received:Subject;\r\n bh=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=;\r\n b=SIGDATA==",
+      "body": "\r\n\r\n"
+    }
+  ]
+}
