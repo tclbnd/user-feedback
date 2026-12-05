@@ -11,8 +11,7 @@ class BgpError(Exception):
 
 
 def _ip(text):
-    ipaddress.IPv4Address(text)
-    return tuple(text.split("."))
+    return tuple(ipaddress.IPv4Address(text).packed)
 
 
 def _check_ip(value, what):
@@ -28,7 +27,14 @@ def _cluster_id(router):
 
 
 def _path_length(path):
-    return sum(len(seg["asns"]) for seg in path)
+    # RFC 4271 §9.1.2.2: an AS_SET counts as 1, regardless of its size.
+    total = 0
+    for seg in path:
+        if seg["type"] == "seq":
+            total += len(seg["asns"])
+        elif seg["asns"]:
+            total += 1
+    return total
 
 
 def _neighbor_as(route, router):
@@ -43,7 +49,7 @@ def reject_reason(route, router, igp):
         return "AS_LOOP"
     if route["originator_id"] == router["router_id"]:
         return "ORIGINATOR_LOOP"
-    if router.get("cluster_id") in route["cluster_list"]:
+    if _cluster_id(router) in route["cluster_list"]:
         return "CLUSTER_LOOP"
     if route["next_hop"] in router["local_addresses"]:
         return "NEXT_HOP_SELF"
@@ -53,8 +59,14 @@ def reject_reason(route, router, igp):
 
 
 def _med_filter(cands, router):
-    low = min(r["med"] for r in cands)
-    return [r for r in cands if r["med"] == low]
+    # RFC 4271 §9.1.2.2 (c): MED is only compared between routes from the
+    # same neighboring AS, unless always_compare_med is configured.
+    if router["always_compare_med"]:
+        low = min(r["med"] for r in cands)
+        return [r for r in cands if r["med"] == low]
+    return [r for r in cands if not any(
+        _neighbor_as(c, router) == _neighbor_as(r, router) and c["med"] < r["med"]
+        for c in cands)]
 
 
 def _steps(router, igp):
@@ -65,7 +77,9 @@ def _steps(router, igp):
         ("med", None),
         ("peer_type", lambda r: 0 if r["peer_type"] == "ebgp" else 1),
         ("igp_metric", lambda r: igp[r["next_hop"]]),
-        ("router_id", lambda r: _ip(r["peer_router_id"])),
+        # RFC 4456 §9: treat ORIGINATOR_ID as the BGP Identifier of the
+        # advertising speaker when the route carries one.
+        ("router_id", lambda r: _ip(r["originator_id"] or r["peer_router_id"])),
         ("cluster_list", lambda r: len(r["cluster_list"])),
         ("peer_address", lambda r: _ip(r["peer_ip"])),
     ]
@@ -119,6 +133,10 @@ def advertise(route, to, router):
     if route["peer_type"] == "ebgp":
         return {"advertise": True, "reason": None, "as_path": path,
                 "originator_id": route["originator_id"], "cluster_list": list(route["cluster_list"])}
+    # RFC 4456 §8: a route learned from a non-client peer is reflected to
+    # clients only; a route from a client goes to all other iBGP peers.
+    if route["peer_role"] == "non_client" and to["type"] == "non_client":
+        return {"advertise": False, "reason": "IBGP_NON_CLIENT"}
     return {"advertise": True, "reason": None, "as_path": path,
             "originator_id": route["originator_id"] or route["peer_router_id"],
             "cluster_list": [_cluster_id(router)] + list(route["cluster_list"])}
