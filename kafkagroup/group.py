@@ -76,23 +76,51 @@ def assign_range(topics, members):
 
 
 def assign_roundrobin(topics, members):
+    """Kafka RoundRobinAssignor.
+
+    A single circular iterator over the (id-sorted) consumer list walks the
+    globally (topic, partition)-sorted partitions; consumers that do not
+    subscribe to the current partition's topic are skipped.  The cursor is
+    *not* reset for every topic, which is what distinguishes this assignor
+    from a per-topic round-robin when subscriptions are heterogeneous.
+    """
     out = {m: [] for m in members}
-    for topic in sorted({t for m in members.values() for t in m["subscription"]}):
-        consumers = sorted(m for m, info in members.items() if topic in info["subscription"])
+    consumers = sorted(members)
+    if not consumers:
+        return out
+    wanted = sorted({t for info in members.values() for t in info["subscription"]})
+    idx = 0
+    for topic in wanted:
         for part in range(topics[topic]):
-            out[consumers[part % len(consumers)]].append((topic, part))
+            scanned = 0
+            while scanned < len(consumers) and topic not in members[consumers[idx % len(consumers)]]["subscription"]:
+                idx += 1
+                scanned += 1
+            if scanned == len(consumers):  # topic with no subscriber (cannot happen)
+                break
+            m = consumers[idx % len(consumers)]
+            out[m].append((topic, part))
+            idx += 1
     return out
 
 
 def resolve_claims(topics, members):
-    """Valid previously owned partitions."""
+    """Valid previously owned partitions, resolving conflicts KIP-429 style.
+
+    When several members report the same partition, the claim with the largest
+    ``generation`` wins; ties go to the lexicographically smaller ``id``.
+    """
     owner = {}
     for m in sorted(members):
         info = members[m]
+        gen = info["generation"]
         for t, p in info["owned"]:
             if t not in info["subscription"] or p >= topics[t]:
                 continue
-            owner.setdefault((t, p), m)
+            tp = (t, p)
+            prev = owner.get(tp)
+            if prev is None or gen > members[prev]["generation"]:
+                owner[tp] = m
     return owner
 
 
@@ -138,12 +166,37 @@ def compute(strategy, topics, members):
     target = {m: sorted(v) for m, v in target.items()}
     owner_of = {tp: m for m, tps in target.items() for tp in tps}
     moved = sum(1 for tp, m in claims.items() if owner_of.get(tp) != m)
+
     if strategy != "cooperative-sticky":
+        # Eager assignors revoke every partition a member currently holds before
+        # handing over the freshly computed target in a single round.
         revoked = {m: sorted(set(members[m]["owned"])) for m in members}
+        assignment = {m: list(target[m]) for m in members}
+        pending = {m: [] for m in members}
+        followup = False
     else:
+        # KIP-429 incremental cooperative rebalancing, two phases per movement:
+        #   * a member revokes partitions that left its target set;
+        #   * a partition moving between members is *not* handed to its new
+        #     owner in this round (it stays ``pending``) because the current
+        #     owner must first observe the revocation, otherwise two instances
+        #     would consume the same partition concurrently.
         revoked = {m: sorted(set(members[m]["owned"]) - set(target[m])) for m in members}
-    return {"assignment": target, "revoked": revoked, "pending": {m: [] for m in members},
-            "followup_required": False, "moved": moved}
+        assignment = {}
+        pending = {}
+        for m in members:
+            incoming, kept = [], []
+            for tp in target[m]:
+                if tp in claims and claims[tp] != m:
+                    incoming.append(tp)
+                else:
+                    kept.append(tp)
+            assignment[m] = sorted(kept)
+            pending[m] = sorted(incoming)
+        followup = any(pending[m] for m in members)
+
+    return {"assignment": assignment, "revoked": revoked, "pending": pending,
+            "followup_required": followup, "moved": moved}
 
 
 def _jsonify(result):
@@ -195,7 +248,14 @@ class Group:
             self.generation += 1
             self.assignment = {}
             return 1
+        # Eager assignors settle in one round.  Cooperative assignors may need a
+        # second round: the first round revokes partitions that changed owner and
+        # leaves the incoming partitions in ``pending``; once the revoking members
+        # acknowledge (their owned set shrinks to the kept partitions) the second
+        # round hands the pending partitions to their new owners.
         count = 0
+        total = sum(self.topics.values())
+        guard = 2 * total + 2
         while True:
             self.generation += 1
             count += 1
@@ -203,23 +263,30 @@ class Group:
                         "generation": self.generation - 1} for m, info in self.members.items()}
             res = compute(self.strategy, self.topics, view)
             self.assignment = {m: list(v) for m, v in res["assignment"].items()}
-            if not res["followup_required"]:
+            for m in self.members:
+                self.assignment.setdefault(m, [])
+            if not res["followup_required"] or count >= guard:
                 return count
 
     def expire(self, now):
-        gone = sorted(m for m, info in self.members.items() if info["heartbeat"] + self.timeout < now)
+        # A member is removed as soon as the session timeout has elapsed, i.e.
+        # when ``last_activity + session_timeout_ms <= now`` (KIP-62 liveness).
+        gone = sorted(m for m, info in self.members.items() if info["heartbeat"] + self.timeout <= now)
         for m in gone:
             del self.members[m]
             self.assignment.pop(m, None)
         return gone
 
     def check_member(self, ev):
+        # Kafka coordinator validation order: the member must exist before the
+        # generation is checked, hence UNKNOWN_MEMBER_ID takes precedence over
+        # ILLEGAL_GENERATION.
         mid = _name(ev.get("member"), "event.member")
+        if mid not in self.members:
+            raise Reject("UNKNOWN_MEMBER_ID")
         gen = _int(ev.get("generation"), "event.generation")
         if gen != self.generation:
             raise Reject("ILLEGAL_GENERATION")
-        if mid not in self.members:
-            raise Reject("UNKNOWN_MEMBER_ID")
         return mid
 
     def handle(self, ev):
@@ -332,7 +399,13 @@ def op_lso(op):
             txn["end"], txn["result"] = off, kind
     if hw > last + 1:
         raise GroupError("high_watermark beyond log end")
-    unstable = [t["first_offset"] for t in txns if t["end"] is None]
+
+    def completed(txn):
+        # A transaction is only complete once its commit/abort control record
+        # itself is below the high watermark (KIP-98 replay semantics).
+        return txn["end"] is not None and txn["end"] < hw
+
+    unstable = [t["first_offset"] for t in txns if not completed(t)]
     lso = min(unstable + [hw])
     data = [r for r in raw if r.get("kind", "data") == "data"]
     uncommitted = [r["offset"] for r in data if r["offset"] < hw]
@@ -342,11 +415,11 @@ def op_lso(op):
         if off >= lso:
             continue
         txn = owner.get(off)
-        if txn is not None and txn["result"] == "abort":
+        if txn is not None and txn["result"] == "abort" and completed(txn):
             continue
         committed.append(off)
     aborted = [{"pid": t["pid"], "first_offset": t["first_offset"]} for t in txns
-               if t["result"] == "abort" and t["end"] < hw and t["first_offset"] < lso]
+               if t["result"] == "abort" and completed(t) and t["first_offset"] < lso]
     return {"high_watermark": hw, "lso": lso, "read_committed": committed, "read_uncommitted": uncommitted,
             "aborted_transactions": aborted}
 
