@@ -1,0 +1,72 @@
+{
+  "name": "basic_delegtree",
+  "tasks": [
+    {
+      "id": "plan",
+      "join": {
+        "mode": "ALL"
+      }
+    },
+    {
+      "id": "search",
+      "parent": "plan"
+    },
+    {
+      "id": "summarize",
+      "parent": "plan"
+    },
+    {
+      "id": "report"
+    },
+    {
+      "id": "draft",
+      "parent": "report"
+    }
+  ],
+  "events": [
+    {
+      "type": "start",
+      "task": "plan"
+    },
+    {
+      "type": "start",
+      "task": "search"
+    },
+    {
+      "type": "start",
+      "task": "summarize"
+    },
+    {
+      "type": "succeed",
+      "task": "search"
+    },
+    {
+      "type": "succeed",
+      "task": "report"
+    },
+    {
+      "type": "start",
+      "task": "draft"
+    },
+    {
+      "type": "start",
+      "task": "report"
+    },
+    {
+      "type": "start",
+      "task": "draft"
+    },
+    {
+      "type": "succeed",
+      "task": "summarize"
+    },
+    {
+      "type": "succeed",
+      "task": "draft"
+    },
+    {
+      "type": "succeed",
+      "task": "report"
+    }
+  ]
+}

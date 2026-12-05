@@ -1,0 +1,153 @@
+{
+  "name": "strict_delegtree",
+  "max_retries": 1,
+  "tasks": [
+    {
+      "id": "root",
+      "join": {
+        "mode": "ALL"
+      }
+    },
+    {
+      "id": "research",
+      "parent": "root",
+      "join": {
+        "mode": "QUORUM",
+        "k": 2
+      }
+    },
+    {
+      "id": "r1",
+      "parent": "research"
+    },
+    {
+      "id": "r2",
+      "parent": "research"
+    },
+    {
+      "id": "r3",
+      "parent": "research"
+    },
+    {
+      "id": "code",
+      "parent": "root",
+      "join": {
+        "mode": "ANY"
+      }
+    },
+    {
+      "id": "c1",
+      "parent": "code"
+    },
+    {
+      "id": "c2",
+      "parent": "code",
+      "max_retries": 0
+    },
+    {
+      "id": "review",
+      "parent": "root"
+    },
+    {
+      "id": "lint",
+      "parent": "review"
+    }
+  ],
+  "events": [
+    {
+      "type": "start",
+      "task": "root"
+    },
+    {
+      "type": "start",
+      "task": "research"
+    },
+    {
+      "type": "start",
+      "task": "r1"
+    },
+    {
+      "type": "start",
+      "task": "r2"
+    },
+    {
+      "type": "start",
+      "task": "r3"
+    },
+    {
+      "type": "succeed",
+      "task": "r1"
+    },
+    {
+      "type": "fail",
+      "task": "r2"
+    },
+    {
+      "type": "succeed",
+      "task": "r2"
+    },
+    {
+      "type": "succeed",
+      "task": "r3"
+    },
+    {
+      "type": "cancel",
+      "task": "r3"
+    },
+    {
+      "type": "start",
+      "task": "code"
+    },
+    {
+      "type": "start",
+      "task": "c1"
+    },
+    {
+      "type": "start",
+      "task": "c2"
+    },
+    {
+      "type": "wait",
+      "task": "c1",
+      "on": "c2"
+    },
+    {
+      "type": "wait",
+      "task": "c2",
+      "on": "c1"
+    },
+    {
+      "type": "wait",
+      "task": "c2",
+      "on": "code"
+    },
+    {
+      "type": "fail",
+      "task": "c2"
+    },
+    {
+      "type": "succeed",
+      "task": "code"
+    },
+    {
+      "type": "start",
+      "task": "review"
+    },
+    {
+      "type": "start",
+      "task": "lint"
+    },
+    {
+      "type": "cancel",
+      "task": "review"
+    },
+    {
+      "type": "succeed",
+      "task": "c1"
+    },
+    {
+      "type": "cancel",
+      "task": "root"
+    }
+  ]
+}
