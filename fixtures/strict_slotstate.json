@@ -1,0 +1,65 @@
+{
+  "name": "strict_slotstate",
+  "operations": [
+    {
+      "op": "replay",
+      "schema": {
+        "destination": {"type": "string", "required": true, "non_empty": true, "min_length": 2},
+        "tier": {"type": "enum", "values": [1, 2, "vip"], "required": true},
+        "ticket_id": {"type": "string", "clearable": false},
+        "items": {
+          "type": "list_of_objects",
+          "key_field": "sku",
+          "item_fields": {"sku": "string", "qty": "integer", "note": "string"}
+        }
+      },
+      "config": {"confidence_margin": 0.15, "min_confidence": 0.4, "lock_on_user_confirmed": true},
+      "turns": [
+        {
+          "turn_id": "t1",
+          "action": "update",
+          "source": "user_confirmed",
+          "updates": [
+            {"slot": "destination", "op": "set", "value": "Beijing"},
+            {"slot": "ticket_id", "op": "set", "value": "TK-100"},
+            {"slot": "items", "op": "upsert_item", "value": {"sku": "A1", "qty": 2}}
+          ]
+        },
+        {
+          "turn_id": "t2",
+          "action": "update",
+          "source": "model",
+          "updates": [
+            {"slot": "destination", "op": "set", "value": "Nanjing", "confidence": 0.99, "force_override": true},
+            {"slot": "tier", "op": "set", "value": 2, "confidence": 0.8},
+            {"slot": "tier", "op": "set", "value": 1, "confidence": 0.5},
+            {"slot": "ticket_id", "op": "clear", "confidence": 0.95}
+          ]
+        },
+        {
+          "turn_id": "t3",
+          "action": "update",
+          "source": "user_confirmed",
+          "updates": [
+            {"slot": "items", "op": "upsert_item", "value": {"sku": "B2", "qty": 1, "note": "gift"}},
+            {"slot": "items", "op": "upsert_item", "value": {"sku": "A1", "qty": 5}},
+            {"slot": "items", "op": "delete_item", "key": "MISSING"}
+          ]
+        },
+        {
+          "turn_id": "t4",
+          "action": "rollback",
+          "target_turn_id": "t2"
+        },
+        {
+          "turn_id": "t5",
+          "action": "update",
+          "source": "user_confirmed",
+          "updates": [
+            {"slot": "items", "op": "delete_item", "key": "A1"}
+          ]
+        }
+      ]
+    }
+  ]
+}
