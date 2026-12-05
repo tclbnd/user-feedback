@@ -1,6 +1,24 @@
-"""Overlay (upper/lower) virtual file system with transactional checkpoints."""
+"""Overlay (upper/lower) virtual file system with transactional checkpoints.
+
+The merged view follows the Linux kernel *Overlay Filesystem* documentation
+(Documentation/filesystems/overlayfs.rst):
+
+* writes only ever touch the writable upper layer; rewriting a lower file
+  copies it up;
+* removing a name that exists in a lower layer leaves a whiteout, even when an
+  upper copy of the name already exists;
+* creating a directory on top of a whiteout yields an opaque directory whose
+  lower counterpart stays hidden;
+* an upper non-directory entry masks a lower entry of the same name together
+  with its whole subtree.
+
+Path resolution follows path_resolution(7): components are walked one at a
+time, intermediate symlinks are always followed and ".." acts on the
+physically resolved directory.  A walk that would leave the sandbox root is
+rejected with PATH_ESCAPE and more than MAX_SYMLINKS (Linux MAXSYMLINKS=40)
+symlink traversals in one resolution are rejected with SYMLINK_LOOP.
+"""
 import copy
-import posixpath
 
 MAX_SYMLINKS = 40
 TYPES = ("file", "dir", "symlink")
@@ -24,6 +42,16 @@ def split(path):
     return [c for c in path.split("/") if c]
 
 
+def tokens(path):
+    """Lexical components of an input path.
+
+    Empty segments and "." carry no meaning for resolution; ".." is kept
+    because it must act on the *resolved* directory stack rather than being
+    lexically collapsed before symlinks are walked.
+    """
+    return [c for c in path.split("/") if c and c != "."]
+
+
 class Node:
     __slots__ = ("type", "content", "target")
 
@@ -41,14 +69,27 @@ class Overlay:
         self.lower = lower
         self.upper = {}
         self.whiteouts = set()
+        self.opaques = set()
         self._saved = self._state()
         self._baseline = self.snapshot()
 
     # ------------------------------------------------------------ layers
     def _state(self):
-        return copy.deepcopy((self.upper, self.whiteouts))
+        return copy.deepcopy((self.upper, self.whiteouts, self.opaques))
+
+    def _restore(self, state):
+        self.upper, self.whiteouts, self.opaques = copy.deepcopy(state)
 
     def lookup(self, comps):
+        """Merged-view lookup of a canonical component sequence.
+
+        Returns the visible Node or None when the name is hidden or absent.
+        Mirrors overlayfs: an exact upper entry wins; a whiteout hides the
+        name; an opaque upper directory hides every lower name below it; an
+        upper non-directory ancestor masks the whole lower subtree.  A lower
+        name that exists only as an ancestor of declared entries is an
+        implicit directory.
+        """
         if not comps:
             return Node("dir")
         path = join(comps)
@@ -58,20 +99,31 @@ class Overlay:
             return None
         for i in range(1, len(comps)):
             anc = join(comps[:i])
-            if anc in self.whiteouts:
+            if anc in self.opaques or anc in self.whiteouts:
                 return None
             up = self.upper.get(anc)
             if up is not None and up.type != "dir":
                 return None
-        return self.lower.get(path)
+        if path in self.lower:
+            return self.lower[path]
+        prefix = path + "/"
+        if any(p.startswith(prefix) for p in self.lower):
+            return Node("dir")
+        return None
 
     def children(self, comps):
-        prefix = join(comps).rstrip("/") + "/"
+        prefix = "/" if not comps else join(comps) + "/"
         names = set()
         for table in (self.upper, self.lower):
             for p in table:
                 if p.startswith(prefix) and "/" not in p[len(prefix):]:
                     names.add(p[len(prefix):])
+        # Implicit lower ancestor directories (declared only via descendants).
+        for p in self.lower:
+            if p.startswith(prefix):
+                tail = p[len(prefix):]
+                if "/" in tail:
+                    names.add(tail.split("/", 1)[0])
         out = []
         for name in sorted(names):
             node = self.lookup(comps + [name])
@@ -92,57 +144,77 @@ class Overlay:
         return view
 
     # ------------------------------------------------------------ resolution
-    @staticmethod
-    def normalize(path):
-        comps = []
-        for comp in path.split("/"):
-            if comp in ("", "."):
-                continue
-            if comp == "..":
-                if not comps:
-                    raise Reject("PATH_ESCAPE")
-                comps.pop()
-            else:
-                comps.append(comp)
-        return comps
-
     def resolve(self, path, follow_final):
-        comps = self.normalize(path)
-        seen = set()
-        i = 0
-        while i < len(comps):
-            cand = comps[:i + 1]
-            last = i == len(comps) - 1
-            node = self.lookup(cand)
-            if node is None:
-                if not last:
-                    raise Reject("NOT_FOUND")
+        """Resolve *path* against the merged view.
+
+        Returns ``(components, node)``; node is None for a non-existent final
+        component.  Intermediate symlinks are always followed; the final
+        component is only followed when follow_final is true, per
+        path_resolution(7).
+        """
+        return self._walk(tokens(path), [], follow_final, 0)
+
+    def _walk(self, names, dircomps, follow_final, links):
+        """Walk *names* against the resolved physical directory *dircomps*.
+
+        The physical stack never holds a symlink name.  When a symlink is
+        followed its target tokens are walked from the directory containing
+        the link (or from the sandbox root for an absolute target), without
+        lexical normalization: ".." is applied component by component to the
+        physical stack, so crossing the sandbox root is detected instead of
+        being silently collapsed.
+        """
+        if not names:
+            return dircomps, self.lookup(dircomps)
+        name = names[0]
+        rest = names[1:]
+        last = not rest
+        if name == "..":
+            if not dircomps:
+                raise Reject("PATH_ESCAPE")
+            return self._walk(rest, dircomps[:-1], follow_final, links)
+        cand = dircomps + [name]
+        node = self.lookup(cand)
+        if node is None:
+            if last:
                 return cand, None
-            if node.type == "symlink" and (follow_final or not last):
-                key = join(cand)
-                if key in seen:
-                    raise Reject("SYMLINK_LOOP")
-                seen.add(key)
-                base = "/" if node.target.startswith("/") else join(comps[:i])
-                comps = split(posixpath.normpath(posixpath.join(base, node.target))) + comps[i + 1:]
-                i = 0
-                continue
-            if node.type != "dir" and not last:
-                raise Reject("NOT_DIR")
-            i += 1
-        return comps, self.lookup(comps)
+            # path_resolution(7): a missing intermediate component fails the
+            # walk with ENOENT (only a missing final name is creatable).
+            raise Reject("NOT_FOUND")
+        if node.type == "symlink" and (follow_final or not last):
+            links += 1
+            if links > MAX_SYMLINKS:
+                raise Reject("SYMLINK_LOOP")
+            target_names = tokens(node.target)
+            if node.target.startswith("/"):
+                anchor = []
+            else:
+                anchor = list(dircomps)
+            loc, target_node = self._walk(target_names, anchor, True, links)
+            if not rest:
+                return loc, target_node
+            return self._walk(rest, loc, follow_final, links)
+        if node.type != "dir" and not last:
+            raise Reject("NOT_DIR")
+        return self._walk(rest, cand, follow_final, links)
 
     # ------------------------------------------------------------ mutation helpers
     def _drop_subtree(self, path):
-        prefix = path.rstrip("/") + "/"
+        prefix = path + "/"
         for p in [p for p in self.upper if p == path or p.startswith(prefix)]:
             del self.upper[p]
         for p in [p for p in self.whiteouts if p == path or p.startswith(prefix)]:
             self.whiteouts.discard(p)
+        for p in [p for p in self.opaques if p == path or p.startswith(prefix)]:
+            self.opaques.discard(p)
 
-    def _create(self, comps, node):
+    def _create(self, comps, node, opaque=False):
         path = join(comps)
         self.whiteouts.discard(path)
+        if opaque:
+            self.opaques.add(path)
+        else:
+            self.opaques.discard(path)
         self.upper[path] = node
 
     # ------------------------------------------------------------ operations
@@ -169,23 +241,34 @@ class Overlay:
         return {"resolved": join(comps), "type": node.type}
 
     def op_write(self, path, content):
-        comps, _ = self.resolve(path, True)
-        current = self.upper.get(join(comps))
-        if not comps or (current is not None and current.type == "dir"):
+        comps, node = self.resolve(path, True)
+        if not comps:
             raise Reject("IS_DIR")
+        if node is not None and node.type == "dir":
+            raise Reject("IS_DIR")
+        # A dangling symlink as the final component resolves to its target;
+        # the file gets created at that target location.
         self._create(comps, Node("file", content=content))
         return {}
 
     def op_mkdir(self, path):
-        comps, _ = self.resolve(path, False)
-        if not comps or join(comps) in self.upper:
+        comps, node = self.resolve(path, False)
+        if not comps:
             raise Reject("EXISTS")
-        self._create(comps, Node("dir"))
+        if node is not None:
+            raise Reject("EXISTS")
+        target = join(comps)
+        # A directory recreated where a lower name is hidden must be opaque so
+        # that the lower counterpart and its children stay invisible.
+        self._create(comps, Node("dir"),
+                     opaque=target in self.whiteouts or target in self.lower)
         return {}
 
     def op_symlink(self, path, target):
-        comps, _ = self.resolve(path, False)
-        if not comps or join(comps) in self.upper:
+        comps, node = self.resolve(path, False)
+        if not comps:
+            raise Reject("EXISTS")
+        if node is not None:
             raise Reject("EXISTS")
         self._create(comps, Node("symlink", target=target))
         return {}
@@ -199,16 +282,19 @@ class Overlay:
         if node.type == "dir" and self.children(comps) and not recursive:
             raise Reject("NOT_EMPTY")
         target = join(comps)
-        copied_up = target in self.upper
         self._drop_subtree(target)
-        if not copied_up and target in self.lower:
+        # overlayfs whiteout semantics: a name that exists in a lower layer is
+        # whited out whether or not an upper copy was also removed.
+        if target in self.lower:
             self.whiteouts.add(target)
         return {}
 
     def _changes(self):
         before, after = self._baseline, self.snapshot()
         out = []
-        for p in sorted(set(before) | set(after)):
+        # Compare component sequences by Unicode code point, segment by
+        # segment, rather than using the raw string ordering.
+        for p in sorted(set(before) | set(after), key=split):
             b, a = before.get(p), after.get(p)
             if b == a:
                 continue
@@ -216,6 +302,8 @@ class Overlay:
                 out.append({"path": p, "change": "added", "type": a[0]})
             elif a is None:
                 out.append({"path": p, "change": "deleted", "type": b[0]})
+            elif b[0] != a[0]:
+                out.append({"path": p, "change": "replaced", "type": a[0]})
             else:
                 out.append({"path": p, "change": "modified", "type": a[0]})
         return out
@@ -228,7 +316,10 @@ class Overlay:
 
     def op_rollback(self):
         changes = self._changes()
-        self.upper, self.whiteouts = copy.deepcopy(self._saved)
+        self._restore(self._saved)
+        # The checkpoint remains the last committed state, so the baseline
+        # must describe that state again for the next change list.
+        self._baseline = self.snapshot()
         return {"changes": changes}
 
 
@@ -289,6 +380,9 @@ def run_operation(fs, op):
         path = _str(op.get("path"), "path", False)
         if not path.startswith("/"):
             raise VfsError("path must start with /")
+    # Snapshot before the call so a late rejection restores the full state:
+    # a failed operation must never leave partial writes behind.
+    saved = fs._state()
     try:
         if kind == "read":
             extra = fs.op_read(path)
@@ -309,6 +403,7 @@ def run_operation(fs, op):
         else:
             extra = fs.op_rollback()
     except Reject as exc:
+        fs._restore(saved)
         return {"op": kind, "path": path, "ok": False, "error_code": exc.code}
     return {"op": kind, "path": path, "ok": True, "error_code": None, **extra}
 
