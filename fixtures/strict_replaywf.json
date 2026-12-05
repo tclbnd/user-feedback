@@ -1,0 +1,453 @@
+{
+  "name": "strict_replaywf",
+  "operations": [
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "ship",
+          "input": {
+            "sku": "x",
+            "qty": 2
+          }
+        },
+        {
+          "id": 4,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowCompleted",
+          "result": null
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "ship",
+          "input": {
+            "qty": 2,
+            "sku": "x"
+          }
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": null
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "old",
+          "activity_type": "notify",
+          "input": {}
+        },
+        {
+          "id": 4,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowCompleted",
+          "result": null
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "GetVersion",
+          "change_id": "notify-v2",
+          "min": -1,
+          "max": 1,
+          "branches": {
+            "-1": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "old",
+                "activity_type": "notify",
+                "input": {}
+              }
+            ],
+            "1": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "new",
+                "activity_type": "notify2",
+                "input": {}
+              }
+            ]
+          }
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": null
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "old",
+          "activity_type": "notify",
+          "input": {}
+        },
+        {
+          "id": 4,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowCompleted",
+          "result": null
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "GetVersion",
+          "change_id": "notify-v2",
+          "min": 1,
+          "max": 2,
+          "branches": {
+            "1": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "new",
+                "activity_type": "notify2",
+                "input": {}
+              }
+            ],
+            "2": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "new",
+                "activity_type": "notify2",
+                "input": {}
+              }
+            ]
+          }
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": null
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "MarkerRecorded",
+          "change_id": "fee",
+          "version": 2
+        },
+        {
+          "id": 4,
+          "type": "ActivityScheduled",
+          "activity_id": "f2",
+          "activity_type": "fee",
+          "input": {}
+        },
+        {
+          "id": 5,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 6,
+          "type": "ActivityScheduled",
+          "activity_id": "r2",
+          "activity_type": "refund",
+          "input": {}
+        },
+        {
+          "id": 7,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 8,
+          "type": "WorkflowCompleted",
+          "result": null
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "GetVersion",
+          "change_id": "fee",
+          "min": -1,
+          "max": 2,
+          "branches": {
+            "2": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "f2",
+                "activity_type": "fee",
+                "input": {}
+              }
+            ]
+          }
+        },
+        {
+          "cmd": "GetVersion",
+          "change_id": "fee",
+          "min": -1,
+          "max": 2,
+          "branches": {
+            "2": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "r2",
+                "activity_type": "refund",
+                "input": {}
+              }
+            ],
+            "-1": [
+              {
+                "cmd": "ScheduleActivity",
+                "activity_id": "r1",
+                "activity_type": "refund",
+                "input": {}
+              }
+            ]
+          }
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": null
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "id": 4,
+          "type": "SignalReceived",
+          "name": "go"
+        },
+        {
+          "id": 5,
+          "type": "ActivityScheduled",
+          "activity_id": "a2",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "id": 6,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 7,
+          "type": "ActivityScheduled",
+          "activity_id": "a3",
+          "activity_type": "charge",
+          "input": {}
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "cmd": "AwaitSignal",
+          "name": "go"
+        },
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a2",
+          "activity_type": "charge",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "id": 4,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowCompleted",
+          "result": null
+        },
+        {
+          "id": 6,
+          "type": "ActivityCompleted",
+          "activity_id": "a1",
+          "result": "ok"
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": null
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "id": 4,
+          "type": "SignalReceived",
+          "name": "go"
+        },
+        {
+          "id": 5,
+          "type": "CancelRequested"
+        },
+        {
+          "id": 6,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 7,
+          "type": "ActivityScheduled",
+          "activity_id": "cleanup",
+          "activity_type": "undo",
+          "input": {}
+        },
+        {
+          "id": 8,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 9,
+          "type": "WorkflowCompleted",
+          "result": "cancelled"
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "cmd": "AwaitSignal",
+          "name": "go",
+          "on_cancel": [
+            {
+              "cmd": "ScheduleActivity",
+              "activity_id": "cleanup",
+              "activity_type": "undo",
+              "input": {}
+            },
+            {
+              "cmd": "CompleteWorkflow",
+              "result": "cancelled"
+            }
+          ]
+        },
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "after",
+          "activity_type": "charge",
+          "input": {}
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": "done"
+        }
+      ]
+    }
+  ]
+}

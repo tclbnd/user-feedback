@@ -1,0 +1,208 @@
+{
+  "name": "basic_replaywf",
+  "operations": [
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 7
+          }
+        },
+        {
+          "id": 4,
+          "type": "ActivityCompleted",
+          "activity_id": "a1",
+          "result": "ok"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 6,
+          "type": "TimerStarted",
+          "timer_id": "t1",
+          "duration": 60
+        },
+        {
+          "id": 7,
+          "type": "TimerFired",
+          "timer_id": "t1"
+        },
+        {
+          "id": 8,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 9,
+          "type": "WorkflowCompleted",
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 7
+          }
+        },
+        {
+          "cmd": "StartTimer",
+          "timer_id": "t1",
+          "duration": 60
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 7
+          }
+        },
+        {
+          "id": 4,
+          "type": "ActivityCompleted",
+          "activity_id": "a1",
+          "result": "ok"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 6,
+          "type": "TimerStarted",
+          "timer_id": "t1",
+          "duration": 60
+        },
+        {
+          "id": 7,
+          "type": "TimerFired",
+          "timer_id": "t1"
+        },
+        {
+          "id": 8,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 9,
+          "type": "WorkflowCompleted",
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 8
+          }
+        },
+        {
+          "cmd": "StartTimer",
+          "timer_id": "t1",
+          "duration": 60
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "op": "replay",
+      "history": [
+        {
+          "id": 1,
+          "type": "WorkflowStarted"
+        },
+        {
+          "id": 2,
+          "type": "WorkflowTaskCompleted"
+        },
+        {
+          "id": 3,
+          "type": "ActivityScheduled",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 7
+          }
+        },
+        {
+          "id": 4,
+          "type": "ActivityCompleted",
+          "activity_id": "a1",
+          "result": "ok"
+        },
+        {
+          "id": 5,
+          "type": "WorkflowTaskCompleted"
+        }
+      ],
+      "workflow": [
+        {
+          "cmd": "ScheduleActivity",
+          "activity_id": "a1",
+          "activity_type": "charge",
+          "input": {
+            "order": 7
+          }
+        },
+        {
+          "cmd": "StartTimer",
+          "timer_id": "t1",
+          "duration": 60
+        },
+        {
+          "cmd": "CompleteWorkflow",
+          "result": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}
