@@ -1,0 +1,88 @@
+{
+  "name": "basic_toolcompat",
+  "old_schema": {
+    "type": "object",
+    "properties": {
+      "city": {
+        "type": "string"
+      },
+      "days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 7
+      }
+    },
+    "required": [
+      "city"
+    ]
+  },
+  "new_schema": {
+    "type": "object",
+    "properties": {
+      "city": {
+        "type": "string"
+      },
+      "days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 7
+      },
+      "units": {
+        "type": "string",
+        "enum": [
+          "metric",
+          "imperial"
+        ],
+        "default": "metric"
+      },
+      "lang": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "city",
+      "lang"
+    ]
+  },
+  "calls": [
+    {
+      "id": "c1",
+      "args": {
+        "city": "Paris",
+        "lang": "fr",
+        "days": 3
+      }
+    },
+    {
+      "id": "c2",
+      "args": {
+        "city": "Oslo"
+      }
+    },
+    {
+      "id": "c3",
+      "args": {
+        "city": "Rome",
+        "lang": "it",
+        "days": "3"
+      }
+    },
+    {
+      "id": "c4",
+      "args": {
+        "city": "Kyiv",
+        "lang": "uk",
+        "units": "kelvin"
+      }
+    },
+    {
+      "id": "c5",
+      "args": {
+        "city": "Lima",
+        "lang": "es",
+        "days": 9,
+        "units": "imperial"
+      }
+    }
+  ]
+}
