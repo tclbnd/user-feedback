@@ -1,0 +1,73 @@
+{
+  "name": "basic_oauth1a",
+  "operations": [
+    {
+      "op": "base_string",
+      "request": {
+        "method": "GET",
+        "url": "http://photos.example.net/photos?file=vacation.jpg&size=original",
+        "headers": [
+          [
+            "Authorization",
+            "OAuth realm=\"Photos\", oauth_consumer_key=\"dpf43f3p2l4k3l03\", oauth_token=\"nnch734d00sl2jdk\", oauth_signature_method=\"HMAC-SHA1\", oauth_timestamp=\"137131202\", oauth_nonce=\"chapoH\", oauth_signature=\"MdpQcU8iPSUjWoN%2FUDMsK2sui9I%3D\""
+          ]
+        ]
+      }
+    },
+    {
+      "op": "sign",
+      "request": {
+        "method": "GET",
+        "url": "http://photos.example.net/photos?file=vacation.jpg&size=original",
+        "headers": [
+          [
+            "Authorization",
+            "OAuth realm=\"Photos\", oauth_consumer_key=\"dpf43f3p2l4k3l03\", oauth_token=\"nnch734d00sl2jdk\", oauth_signature_method=\"HMAC-SHA1\", oauth_timestamp=\"137131202\", oauth_nonce=\"chapoH\", oauth_signature=\"MdpQcU8iPSUjWoN%2FUDMsK2sui9I%3D\""
+          ]
+        ]
+      },
+      "consumer_secret": "kd94hf93k423kf44",
+      "token_secret": "pfkkdhi9sl3r4s00"
+    },
+    {
+      "op": "verify",
+      "request": {
+        "method": "GET",
+        "url": "http://photos.example.net/photos?file=vacation.jpg&size=original",
+        "headers": [
+          [
+            "Authorization",
+            "OAuth realm=\"Photos\", oauth_consumer_key=\"dpf43f3p2l4k3l03\", oauth_token=\"nnch734d00sl2jdk\", oauth_signature_method=\"HMAC-SHA1\", oauth_timestamp=\"137131202\", oauth_nonce=\"chapoH\", oauth_signature=\"MdpQcU8iPSUjWoN%2FUDMsK2sui9I%3D\""
+          ]
+        ]
+      },
+      "credentials": {
+        "consumer_key": "dpf43f3p2l4k3l03",
+        "consumer_secret": "kd94hf93k423kf44",
+        "token": "nnch734d00sl2jdk",
+        "token_secret": "pfkkdhi9sl3r4s00"
+      },
+      "now": 137131250
+    },
+    {
+      "op": "verify",
+      "request": {
+        "method": "GET",
+        "url": "http://photos.example.net/photos?file=vacation.jpg&size=original",
+        "headers": [
+          [
+            "Authorization",
+            "OAuth realm=\"Photos\", oauth_consumer_key=\"dpf43f3p2l4k3l03\", oauth_token=\"nnch734d00sl2jdk\", oauth_signature_method=\"HMAC-SHA1\", oauth_timestamp=\"137131202\", oauth_nonce=\"chapoH\", oauth_signature=\"MdpQcU8iPSUjWoN%2FUDMsK2sui9I%3D\""
+          ]
+        ]
+      },
+      "credentials": {
+        "consumer_key": "dpf43f3p2l4k3l03",
+        "consumer_secret": "kd94hf93k423kf44",
+        "token": "nnch734d00sl2jdk",
+        "token_secret": "pfkkdhi9sl3r4s00"
+      },
+      "now": 137131260
+    }
+  ]
+}
