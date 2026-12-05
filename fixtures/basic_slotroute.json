@@ -1,0 +1,89 @@
+{
+  "name": "basic_slotroute",
+  "nodes": [
+    {
+      "id": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "config_epoch": 1,
+      "slots": [
+        [
+          0,
+          5460
+        ]
+      ]
+    },
+    {
+      "id": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "config_epoch": 2,
+      "slots": [
+        [
+          5461,
+          10922
+        ]
+      ]
+    },
+    {
+      "id": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "config_epoch": 3,
+      "slots": [
+        [
+          10923,
+          16383
+        ]
+      ]
+    }
+  ],
+  "keys": [
+    "foo",
+    "bar",
+    "{user1000}.following"
+  ],
+  "ops": [
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "foo"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "keys": [
+        "bar"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "keys": [
+        "{user1000}.following",
+        "{user1000}.followers"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "hello"
+      ]
+    },
+    {
+      "op": "CLAIM",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "config_epoch": 4,
+      "slots": [
+        [
+          0,
+          99
+        ]
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "keys": [
+        "counter:42"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "name": "strict_slotroute",
+  "nodes": [
+    {
+      "id": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "config_epoch": 0,
+      "slots": [
+        [
+          10923,
+          16382
+        ]
+      ]
+    },
+    {
+      "id": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "config_epoch": 5,
+      "slots": [
+        [
+          5461,
+          10922
+        ]
+      ]
+    },
+    {
+      "id": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "config_epoch": 5,
+      "slots": [
+        [
+          0,
+          5460
+        ]
+      ]
+    }
+  ],
+  "keys": [
+    "{order}:1",
+    "{order}:2",
+    "foo",
+    "a}b{c}"
+  ],
+  "ops": [
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "a}b{c}"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:1",
+        "{order}:2"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:1",
+        "foo"
+      ]
+    },
+    {
+      "op": "MIGRATE",
+      "slot": 16025,
+      "to": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1"
+    },
+    {
+      "op": "MOVEKEY",
+      "key": "{order}:1"
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:1",
+        "{order}:2"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:1"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "{order}:1"
+      ]
+    },
+    {
+      "op": "ASKING",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1"
+    },
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "{order}:1"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "{order}:1"
+      ]
+    },
+    {
+      "op": "ASKING",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1"
+    },
+    {
+      "op": "COMMAND",
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1",
+      "keys": [
+        "{order}:1",
+        "{order}:2"
+      ]
+    },
+    {
+      "op": "MOVEKEY",
+      "key": "{order}:2"
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:2"
+      ]
+    },
+    {
+      "op": "SETSLOT",
+      "slot": 16025,
+      "node": "67ed2db8d677e59ec4a4cefb06858cf2a1a89fa1"
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "{order}:2"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "x{}y"
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "keys": [
+        "cart:8247"
+      ]
+    },
+    {
+      "op": "CLAIM",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "config_epoch": 7,
+      "slots": [
+        [
+          16025,
+          16025
+        ]
+      ]
+    },
+    {
+      "op": "CLAIM",
+      "node": "07c37dfeb235213a872192d90877d0cd55635b91",
+      "config_epoch": 9,
+      "slots": [
+        [
+          16383,
+          16383
+        ]
+      ]
+    },
+    {
+      "op": "COMMAND",
+      "node": "e7d1eecce10fd6bb5eb35b9f99a514335d9ba9ca",
+      "keys": [
+        "cart:8247"
+      ]
+    }
+  ]
+}
