@@ -1,0 +1,54 @@
+{
+  "name": "strict_lbroute",
+  "operations": [
+    {
+      "op": "replay",
+      "algorithm": "swrr",
+      "max_fails": 2,
+      "fail_timeout": 20,
+      "backends": [
+        {"id": "a", "weight": 5},
+        {"id": "b", "weight": 1},
+        {"id": "c", "weight": 1},
+        {"id": "bk", "weight": 1, "backup": true}
+      ],
+      "events": [
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 0},
+        {"action": "report_failure", "now": 10, "backend": "a"},
+        {"action": "report_failure", "now": 11, "backend": "a"},
+        {"action": "report_failure", "now": 12, "backend": "b"},
+        {"action": "report_failure", "now": 12, "backend": "b"},
+        {"action": "report_failure", "now": 13, "backend": "c"},
+        {"action": "report_failure", "now": 13, "backend": "c"},
+        {"action": "route", "now": 15},
+        {"action": "report_failure", "now": 16, "backend": "bk"},
+        {"action": "report_failure", "now": 16, "backend": "bk"},
+        {"action": "route", "now": 18},
+        {"action": "route", "now": 31}
+      ]
+    },
+    {
+      "op": "replay",
+      "algorithm": "maglev",
+      "table_size": 101,
+      "backends": [
+        {"id": "n1", "weight": 2},
+        {"id": "n2", "weight": 1},
+        {"id": "n3", "weight": 1}
+      ],
+      "events": [
+        {"action": "route", "now": 0, "key": "user:1001"},
+        {"action": "route", "now": 0, "key": "user:1002"},
+        {"action": "set_down", "now": 5, "backend": "n3", "down": true},
+        {"action": "route", "now": 6, "key": "user:1001"},
+        {"action": "route", "now": 6, "key": "user:1002"}
+      ]
+    }
+  ]
+}

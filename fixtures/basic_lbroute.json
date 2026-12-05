@@ -1,0 +1,14 @@
+{
+  "name": "basic_lbroute",
+  "operations": [
+    {
+      "op": "replay",
+      "algorithm": "swrr",
+      "backends": [{"id": "n1", "weight": 1}, {"id": "n2", "weight": 1}],
+      "events": [
+        {"action": "route", "now": 0},
+        {"action": "route", "now": 1}
+      ]
+    }
+  ]
+}
