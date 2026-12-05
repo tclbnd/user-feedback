@@ -1,0 +1,28 @@
+{
+  "name": "basic_beamsearch",
+  "operations": [
+    {
+      "op": "decode",
+      "config": {
+        "vocab_size": 4,
+        "bos_token_id": 0,
+        "eos_token_id": 1,
+        "num_beams": 2,
+        "max_new_tokens": 3,
+        "min_new_tokens": 0,
+        "length_penalty": 0.0,
+        "no_repeat_ngram_size": 0,
+        "early_stopping": true,
+        "num_return_sequences": 2,
+        "num_beam_groups": 1,
+        "diversity_penalty": 0.0
+      },
+      "prefix_logits": {
+        "0": [-5.0, -5.0, 3.0, 2.0],
+        "0,2": [-5.0, 4.0, 0.0, 0.0],
+        "0,3": [-5.0, 4.0, 0.0, 0.0]
+      },
+      "default_logits": [-5.0, 3.0, 0.0, 0.0]
+    }
+  ]
+}
