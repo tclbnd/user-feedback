@@ -1,0 +1,19 @@
+{
+  "name": "basic_layout",
+  "operations": [
+    {
+      "op": "process",
+      "pages": [
+        {
+          "page": 1,
+          "width": 100,
+          "height": 100,
+          "blocks": [
+            {"id": "b1", "type": "title", "bbox": [10, 10, 90, 20], "text": "Title"},
+            {"id": "b2", "type": "paragraph", "bbox": [10, 25, 90, 45], "text": "Hello world."}
+          ]
+        }
+      ]
+    }
+  ]
+}
