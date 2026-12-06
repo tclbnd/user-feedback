@@ -1,0 +1,258 @@
+{
+  "name": "strict_cachebp",
+  "pricing": {
+    "base_per_mtok": 3,
+    "write_5m": 1.25,
+    "write_1h": 2,
+    "read": 0.1
+  },
+  "min_cacheable": 1024,
+  "turns": [
+    {
+      "at": 0,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 2000,
+          "hash": "h-sys"
+        },
+        {
+          "id": "tools",
+          "tokens": 600,
+          "hash": "h-tools-1"
+        },
+        {
+          "id": "doc",
+          "tokens": 3000,
+          "hash": "h-doc"
+        },
+        {
+          "id": "u1",
+          "tokens": 200,
+          "text": "q1"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "sys",
+          "ttl": "1h"
+        },
+        {
+          "block": "doc",
+          "ttl": "5m"
+        },
+        {
+          "block": "u1",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 120,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 2000,
+          "hash": "h-sys"
+        },
+        {
+          "id": "tools",
+          "tokens": 600,
+          "hash": "h-tools-1"
+        },
+        {
+          "id": "doc",
+          "tokens": 3000,
+          "hash": "h-doc"
+        },
+        {
+          "id": "u1",
+          "tokens": 200,
+          "text": "q1"
+        },
+        {
+          "id": "a1",
+          "tokens": 400,
+          "text": "r1"
+        },
+        {
+          "id": "u2",
+          "tokens": 150,
+          "text": "q2"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "sys",
+          "ttl": "1h"
+        },
+        {
+          "block": "doc",
+          "ttl": "5m"
+        },
+        {
+          "block": "u2",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 300,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 2000,
+          "hash": "h-sys"
+        },
+        {
+          "id": "tools",
+          "tokens": 600,
+          "hash": "h-tools-2"
+        },
+        {
+          "id": "doc",
+          "tokens": 3000,
+          "hash": "h-doc"
+        },
+        {
+          "id": "u1",
+          "tokens": 200,
+          "text": "q1"
+        },
+        {
+          "id": "a1",
+          "tokens": 400,
+          "text": "r1"
+        },
+        {
+          "id": "u2",
+          "tokens": 150,
+          "text": "q2"
+        },
+        {
+          "id": "a2",
+          "tokens": 300,
+          "text": "r2"
+        },
+        {
+          "id": "u3",
+          "tokens": 100,
+          "text": "q3"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "sys",
+          "ttl": "1h"
+        },
+        {
+          "block": "doc",
+          "ttl": "5m"
+        },
+        {
+          "block": "u3",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 700,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 2000,
+          "hash": "h-sys"
+        },
+        {
+          "id": "tools",
+          "tokens": 600,
+          "hash": "h-tools-2"
+        },
+        {
+          "id": "doc",
+          "tokens": 3000,
+          "hash": "h-doc"
+        },
+        {
+          "id": "u1",
+          "tokens": 200,
+          "text": "q1"
+        },
+        {
+          "id": "a1",
+          "tokens": 400,
+          "text": "r1"
+        },
+        {
+          "id": "u2",
+          "tokens": 150,
+          "text": "q2"
+        },
+        {
+          "id": "a2",
+          "tokens": 300,
+          "text": "r2"
+        },
+        {
+          "id": "u3",
+          "tokens": 100,
+          "text": "q3"
+        },
+        {
+          "id": "a3",
+          "tokens": 250,
+          "text": "r3"
+        },
+        {
+          "id": "u4",
+          "tokens": 80,
+          "text": "q4"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "sys",
+          "ttl": "1h"
+        },
+        {
+          "block": "doc",
+          "ttl": "5m"
+        },
+        {
+          "block": "u4",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 760,
+      "blocks": [
+        {
+          "id": "mini",
+          "tokens": 300,
+          "hash": "h-mini"
+        },
+        {
+          "id": "q",
+          "tokens": 100,
+          "text": "hi"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "mini",
+          "ttl": "5m"
+        }
+      ]
+    }
+  ],
+  "plan": {
+    "candidates": [
+      "sys",
+      "tools",
+      "doc",
+      "u1"
+    ],
+    "max_breakpoints": 2
+  }
+}

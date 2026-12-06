@@ -1,0 +1,116 @@
+{
+  "name": "basic_cachebp",
+  "pricing": {
+    "base_per_mtok": 3
+  },
+  "turns": [
+    {
+      "at": 0,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 1500,
+          "hash": "sha:sys-v1"
+        },
+        {
+          "id": "tools",
+          "tokens": 800,
+          "hash": "sha:tools-v1"
+        },
+        {
+          "id": "u1",
+          "tokens": 120,
+          "text": "列出本周未关闭的工单"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "tools",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 60,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 1500,
+          "hash": "sha:sys-v1"
+        },
+        {
+          "id": "tools",
+          "tokens": 800,
+          "hash": "sha:tools-v1"
+        },
+        {
+          "id": "u1",
+          "tokens": 120,
+          "text": "列出本周未关闭的工单"
+        },
+        {
+          "id": "a1",
+          "tokens": 260,
+          "text": "共 3 张工单"
+        },
+        {
+          "id": "u2",
+          "tokens": 90,
+          "text": "按优先级排序"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "tools",
+          "ttl": "5m"
+        }
+      ]
+    },
+    {
+      "at": 200,
+      "blocks": [
+        {
+          "id": "sys",
+          "tokens": 1500,
+          "hash": "sha:sys-v1"
+        },
+        {
+          "id": "tools",
+          "tokens": 800,
+          "hash": "sha:tools-v1"
+        },
+        {
+          "id": "u1",
+          "tokens": 120,
+          "text": "列出本周未关闭的工单"
+        },
+        {
+          "id": "a1",
+          "tokens": 260,
+          "text": "共 3 张工单"
+        },
+        {
+          "id": "u2",
+          "tokens": 90,
+          "text": "按优先级排序"
+        },
+        {
+          "id": "a2",
+          "tokens": 180,
+          "text": "已排序"
+        },
+        {
+          "id": "u3",
+          "tokens": 60,
+          "text": "导出"
+        }
+      ],
+      "breakpoints": [
+        {
+          "block": "tools",
+          "ttl": "5m"
+        }
+      ]
+    }
+  ]
+}
