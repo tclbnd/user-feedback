@@ -1,0 +1,64 @@
+{
+  "name": "basic_bargein",
+  "context": [
+    {
+      "id": "u0",
+      "role": "user",
+      "text": "When will my order ship?"
+    }
+  ],
+  "events": [
+    {
+      "type": "response.start",
+      "response_id": "r1"
+    },
+    {
+      "type": "tool.call",
+      "call_id": "c1",
+      "name": "lookup_order",
+      "response_id": "r1"
+    },
+    {
+      "type": "tool.result",
+      "call_id": "c1",
+      "output": "ships 2026-12-11"
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r1",
+      "text": "Your order ships ",
+      "audio_ms": 850
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r1",
+      "text": "on Friday at noon.",
+      "audio_ms": 900
+    },
+    {
+      "type": "playback",
+      "response_id": "r1",
+      "bytes": 24000
+    },
+    {
+      "type": "speech",
+      "event_id": "v1",
+      "speech_ms": 120
+    },
+    {
+      "type": "playback",
+      "response_id": "r1",
+      "bytes": 57600
+    },
+    {
+      "type": "speech",
+      "event_id": "v2",
+      "speech_ms": 640
+    },
+    {
+      "type": "user.message",
+      "id": "u1",
+      "text": "Can it come sooner?"
+    }
+  ]
+}

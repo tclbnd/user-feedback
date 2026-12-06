@@ -1,0 +1,170 @@
+{
+  "name": "strict_bargein",
+  "audio": {
+    "sample_rate": 16000,
+    "channels": 2
+  },
+  "context": [
+    {
+      "id": "u0",
+      "role": "user",
+      "text": "帮我查一下明天去上海的航班"
+    }
+  ],
+  "events": [
+    {
+      "type": "response.start",
+      "response_id": "r1"
+    },
+    {
+      "type": "tool.call",
+      "call_id": "c0",
+      "name": "get_profile",
+      "response_id": "r1"
+    },
+    {
+      "type": "tool.result",
+      "call_id": "c0",
+      "output": "tier=gold"
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r1",
+      "text": "明天上午有三班直飞，",
+      "audio_ms": 1000
+    },
+    {
+      "type": "tool.call",
+      "call_id": "c1",
+      "name": "search_flights",
+      "response_id": "r1"
+    },
+    {
+      "type": "tool.call",
+      "call_id": "c1a",
+      "name": "query_cache",
+      "parent": "c1"
+    },
+    {
+      "type": "tool.call",
+      "call_id": "c1b",
+      "name": "query_gds",
+      "parent": "c1"
+    },
+    {
+      "type": "tool.result",
+      "call_id": "c1a",
+      "output": "hit=3"
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r1",
+      "text": "最早一班八点起飞，",
+      "audio_ms": 900
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r1",
+      "text": "票价六百元。",
+      "audio_ms": 600
+    },
+    {
+      "type": "response.done",
+      "response_id": "r1"
+    },
+    {
+      "type": "playback",
+      "response_id": "r1",
+      "bytes": 96000
+    },
+    {
+      "type": "playback",
+      "response_id": "r1",
+      "bytes": 76800
+    },
+    {
+      "type": "speech",
+      "event_id": "v1",
+      "speech_ms": 180
+    },
+    {
+      "type": "speech",
+      "event_id": "v1",
+      "speech_ms": 500
+    },
+    {
+      "type": "speech",
+      "event_id": "v2",
+      "speech_ms": 300
+    },
+    {
+      "type": "tool.result",
+      "call_id": "c1b",
+      "output": "seats=12"
+    },
+    {
+      "type": "tool.result",
+      "call_id": "c1",
+      "output": "3 flights"
+    },
+    {
+      "type": "user.message",
+      "id": "u1",
+      "text": "改成后天"
+    },
+    {
+      "type": "response.start",
+      "response_id": "r2"
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r2",
+      "text": "好的，",
+      "audio_ms": 300
+    },
+    {
+      "type": "speech",
+      "event_id": "v3",
+      "speech_ms": 500
+    },
+    {
+      "type": "playback",
+      "response_id": "r2",
+      "bytes": 19200
+    },
+    {
+      "type": "speech",
+      "event_id": "v4",
+      "speech_ms": 400
+    },
+    {
+      "type": "user.message",
+      "id": "u2",
+      "text": "后天上午"
+    },
+    {
+      "type": "response.start",
+      "response_id": "r3"
+    },
+    {
+      "type": "text.delta",
+      "response_id": "r3",
+      "text": "后天上午有两班。",
+      "audio_ms": 800
+    },
+    {
+      "type": "response.done",
+      "response_id": "r3"
+    },
+    {
+      "type": "playback",
+      "response_id": "r3",
+      "bytes": 51200
+    },
+    {
+      "type": "speech",
+      "event_id": "v5",
+      "speech_ms": 900
+    }
+  ]
+}
