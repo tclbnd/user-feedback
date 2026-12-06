@@ -93,21 +93,24 @@ class Server:
         return set(value)
 
     def select(self, path):
+        # nginx: an exact match ("=") terminates location lookup immediately.
         for loc in self.locations:
             if loc.match == "=" and loc.path == path:
                 return loc
+        # Then remember the longest matching prefix among plain and "^~" locations.
         longest = None
-        blocking = None
         for loc in self.locations:
             if loc.match in ("", "^~") and not loc.named and path.startswith(loc.path):
                 if longest is None or len(loc.path) > len(longest.path):
                     longest = loc
-                if loc.match == "^~" and (blocking is None or len(loc.path) > len(blocking.path)):
-                    blocking = loc
-        if blocking is not None:
-            return blocking
+        # Only the longest prefix match matters: when it carries "^~" nginx
+        # skips the regex stage; an "^~" that lost to a longer plain prefix does not.
+        if longest is not None and longest.match == "^~":
+            return longest
+        # Regex locations are checked in declaration order; PCRE matches are
+        # unanchored, so re.search (not re.match) mirrors nginx semantics.
         for loc in self.locations:
-            if loc.regex is not None and loc.regex.match(path):
+            if loc.regex is not None and loc.regex.search(path):
                 return loc
         return longest
 
@@ -125,8 +128,12 @@ def normalize(raw_path):
         if seg in ("", "."):
             continue
         if seg == "..":
-            if out:
-                out.pop()
+            # nginx (ngx_http_parse_complex_uri) rejects any dot segment that
+            # would climb above the document root with 400 Bad Request instead
+            # of silently collapsing the URI inside the root.
+            if not out:
+                raise BadRequest()
+            out.pop()
         else:
             out.append(seg)
     trailing = parts[-1] in ("", ".", "..") and len(parts) > 1
@@ -144,16 +151,35 @@ def _substitute(template, match):
 
 
 def _split_rewrite(new, args):
-    new = new.rstrip("?")
+    # Per nginx rewrite documentation: if a replacement string ends with "?",
+    # the question mark is dropped and the original request arguments are not
+    # appended to the rewritten URI.
+    drop_original = new.endswith("?")
+    if drop_original:
+        new = new[:-1]
     path, sep, query = new.partition("?")
-    if sep:
-        return path, f"{query}&{args}" if args else query
-    return path, args
+    if not sep:
+        return path, ("" if drop_original else args)
+    if drop_original:
+        return path, query
+    return path, f"{query}&{args}" if args else query
 
 
 def _result(status, loc, path, args, redirects, file=None, redirect=None):
     return {"op": "route", "status": status, "location": loc.label if loc else None, "uri": path,
             "args": args, "file": file, "redirect": redirect, "internal_redirects": redirects}
+
+
+def _internal_redirect(server, path, redirects):
+    """Perform an internal redirect, applying nginx's cycle limit.
+
+    nginx allows up to 10 internal redirects (the default
+    internal_redirect_count / rewrite cycle limit): the counter is tested
+    before incrementing, so the eleventh attempt terminates with 500.
+    """
+    if redirects >= MAX_INTERNAL_REDIRECTS:
+        return redirects, None
+    return redirects + 1, server.select(path)
 
 
 def route(server, uri):
@@ -169,10 +195,12 @@ def route(server, uri):
             return _result(404, None, path, args, redirects)
         restart = False
         stopped = False
+        uri_changed = False
         for regex, replacement, flag in loc.rewrites:
             m = regex.search(path)
             if not m:
                 continue
+            old_path, old_args = path, args
             new_path, new_args = _split_rewrite(_substitute(replacement, m), args)
             external = new_path.startswith(("http://", "https://"))
             if flag in ("redirect", "permanent") or external:
@@ -181,20 +209,29 @@ def route(server, uri):
             if not new_path.startswith("/"):
                 return _result(500, loc, path, args, redirects)
             path, args = new_path, new_args
+            if (path, args) != (old_path, old_args):
+                uri_changed = True
             if flag == "last":
+                # "last": stop processing rewrite directives and re-search
+                # locations for the changed URI (internal redirect).
                 restart = True
                 break
             if flag == "break":
+                # "break": stop processing rewrite directives but keep the
+                # current location; the content phase runs next.
                 stopped = True
                 break
         if not restart and not stopped and loc.ret is not None:
             code, text = loc.ret
             return _result(code, loc, path, args, redirects, redirect=text if code in REDIRECT_CODES else None)
-        if restart:
-            redirects += 1
-            if redirects >= MAX_INTERNAL_REDIRECTS:
+        # A rewrite without a flag only changes the URI; once every rewrite
+        # directive in the location has been evaluated nginx restarts the
+        # location search for the new URI (internal redirect).
+        if restart or (uri_changed and not stopped):
+            redirects, new_loc = _internal_redirect(server, path, redirects)
+            if new_loc is None and redirects >= MAX_INTERNAL_REDIRECTS:
                 return _result(500, loc, path, args, redirects)
-            loc = server.select(path)
+            loc = new_loc
             continue
         if loc.try_files:
             for entry in loc.try_files[:-1]:
@@ -204,17 +241,20 @@ def route(server, uri):
             last = loc.try_files[-1].replace("$uri", path)
             if last.startswith("="):
                 return _result(int(last[1:]), loc, path, args, redirects)
-            redirects += 1
-            if redirects >= MAX_INTERNAL_REDIRECTS:
-                return _result(500, loc, path, args, redirects)
             if last.startswith("@"):
+                redirects, new_loc = _internal_redirect(server, path, redirects)
+                if new_loc is None and redirects >= MAX_INTERNAL_REDIRECTS:
+                    return _result(500, loc, path, args, redirects)
                 loc = server.named[last]
                 continue
             fb_path, sep, fb_args = last.partition("?")
             path = fb_path
             if sep:
                 args = fb_args
-            loc = server.select(path)
+            redirects, new_loc = _internal_redirect(server, path, redirects)
+            if new_loc is None and redirects >= MAX_INTERNAL_REDIRECTS:
+                return _result(500, loc, path, args, redirects)
+            loc = new_loc
             continue
         if path in server.files:
             return _result(200, loc, path, args, redirects, file=path)
