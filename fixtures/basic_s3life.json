@@ -1,0 +1,104 @@
+{
+  "name": "basic_s3life",
+  "eval_day": 200,
+  "versioned": true,
+  "rules": [
+    {
+      "ID": "expire-logs",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "logs/"
+      },
+      "Expiration": {
+        "Days": 30
+      }
+    },
+    {
+      "ID": "archive-cold",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "archive/"
+      },
+      "Transitions": [
+        {
+          "Days": 60,
+          "StorageClass": "GLACIER"
+        }
+      ]
+    },
+    {
+      "ID": "trim-history",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "docs/"
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 7
+      }
+    },
+    {
+      "ID": "abort-stale",
+      "Status": "Enabled",
+      "Filter": {},
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+      }
+    }
+  ],
+  "objects": [
+    {
+      "Key": "archive/2025.tar",
+      "VersionId": "a1",
+      "Created": 100,
+      "Size": 5242880
+    },
+    {
+      "Key": "archive/new.tar",
+      "VersionId": "a2",
+      "Created": 180,
+      "Size": 5242880
+    },
+    {
+      "Key": "docs/guide.md",
+      "VersionId": "g3",
+      "Created": 150,
+      "Size": 4000
+    },
+    {
+      "Key": "docs/guide.md",
+      "VersionId": "g2",
+      "Created": 120,
+      "Size": 3900
+    },
+    {
+      "Key": "docs/guide.md",
+      "VersionId": "g1",
+      "Created": 10,
+      "Size": 3000
+    },
+    {
+      "Key": "logs/app.log",
+      "VersionId": "l1",
+      "Created": 100,
+      "Size": 800
+    },
+    {
+      "Key": "logs/today.log",
+      "VersionId": "l2",
+      "Created": 195,
+      "Size": 200
+    }
+  ],
+  "uploads": [
+    {
+      "Key": "uploads/big.bin",
+      "UploadId": "u-1",
+      "Initiated": 150
+    },
+    {
+      "Key": "uploads/new.bin",
+      "UploadId": "u-2",
+      "Initiated": 198
+    }
+  ]
+}

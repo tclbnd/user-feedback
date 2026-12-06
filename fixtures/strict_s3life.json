@@ -1,0 +1,230 @@
+{
+  "name": "strict_s3life",
+  "eval_day": 400,
+  "versioned": true,
+  "rules": [
+    {
+      "ID": "r1-expire",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "data/"
+      },
+      "Expiration": {
+        "Days": 365
+      }
+    },
+    {
+      "ID": "r2-tier",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "data/"
+      },
+      "Transitions": [
+        {
+          "Days": 30,
+          "StorageClass": "STANDARD_IA"
+        },
+        {
+          "Days": 120,
+          "StorageClass": "GLACIER"
+        }
+      ]
+    },
+    {
+      "ID": "r3-deep",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "data/raw/",
+        "Tags": [
+          {
+            "Key": "tier",
+            "Value": "cold"
+          },
+          {
+            "Key": "team",
+            "Value": "ml"
+          }
+        ]
+      },
+      "Transitions": [
+        {
+          "Days": 180,
+          "StorageClass": "DEEP_ARCHIVE"
+        }
+      ]
+    },
+    {
+      "ID": "r4-size",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "media/",
+        "ObjectSizeGreaterThan": 1048576,
+        "ObjectSizeLessThan": 10485760
+      },
+      "Expiration": {
+        "Days": 90
+      }
+    },
+    {
+      "ID": "r5-off",
+      "Status": "Disabled",
+      "Filter": {},
+      "Expiration": {
+        "Days": 1
+      }
+    },
+    {
+      "ID": "r6-history",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "data/"
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 30,
+        "NewerNoncurrentVersions": 2
+      }
+    },
+    {
+      "ID": "r7-markers",
+      "Status": "Enabled",
+      "Filter": {},
+      "Expiration": {
+        "ExpiredObjectDeleteMarker": true
+      },
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 3
+      }
+    },
+    {
+      "ID": "r8-early",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "media/"
+      },
+      "Expiration": {
+        "Date": 380
+      }
+    }
+  ],
+  "objects": [
+    {
+      "Key": "data/a.parquet",
+      "VersionId": "p1",
+      "Created": 0,
+      "Size": 2097152
+    },
+    {
+      "Key": "data/raw/x.bin",
+      "VersionId": "x1",
+      "Created": 100,
+      "Size": 2097152,
+      "Tags": {
+        "tier": "cold",
+        "team": "ml"
+      }
+    },
+    {
+      "Key": "data/raw/y.bin",
+      "VersionId": "y1",
+      "Created": 100,
+      "Size": 2097152,
+      "Tags": {
+        "tier": "cold"
+      }
+    },
+    {
+      "Key": "data/small.csv",
+      "VersionId": "s1",
+      "Created": 0,
+      "Size": 1000
+    },
+    {
+      "Key": "data/ia.bin",
+      "VersionId": "i1",
+      "Created": 200,
+      "Size": 2097152,
+      "StorageClass": "STANDARD_IA",
+      "ClassSince": 380
+    },
+    {
+      "Key": "data/g.bin",
+      "VersionId": "gl1",
+      "Created": 50,
+      "Size": 2097152,
+      "StorageClass": "GLACIER",
+      "ClassSince": 200
+    },
+    {
+      "Key": "data/v.log",
+      "VersionId": "v5",
+      "Created": 390,
+      "Size": 2097152
+    },
+    {
+      "Key": "data/v.log",
+      "VersionId": "v4",
+      "Created": 300,
+      "Size": 2097152
+    },
+    {
+      "Key": "data/v.log",
+      "VersionId": "v3",
+      "Created": 200,
+      "Size": 2097152
+    },
+    {
+      "Key": "data/v.log",
+      "VersionId": "v2",
+      "Created": 100,
+      "Size": 2097152
+    },
+    {
+      "Key": "data/v.log",
+      "VersionId": "v1",
+      "Created": 50,
+      "Size": 2097152
+    },
+    {
+      "Key": "media/clip.mp4",
+      "VersionId": "c1",
+      "Created": 0,
+      "Size": 1048576
+    },
+    {
+      "Key": "media/mid.mp4",
+      "VersionId": "m1",
+      "Created": 0,
+      "Size": 5242880
+    },
+    {
+      "Key": "old/gone.txt",
+      "VersionId": "dm1",
+      "Created": 300,
+      "DeleteMarker": true
+    },
+    {
+      "Key": "old/gone.txt",
+      "VersionId": "o1",
+      "Created": 100,
+      "Size": 10
+    },
+    {
+      "Key": "tmp/orphan",
+      "VersionId": "dm2",
+      "Created": 350,
+      "DeleteMarker": true
+    }
+  ],
+  "uploads": [
+    {
+      "Key": "data/up1",
+      "UploadId": "mp-1",
+      "Initiated": 397
+    },
+    {
+      "Key": "data/up2",
+      "UploadId": "mp-2",
+      "Initiated": 398
+    }
+  ]
+}
