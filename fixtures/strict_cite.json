@@ -1,0 +1,23 @@
+{
+  "name": "strict_cite",
+  "operations": [
+    {
+      "op": "audit",
+      "min_support": 0.5,
+      "sources": [
+        {"id": "s1", "text": "Quantum tunneling occurs in nanoscale junctions."},
+        {"id": "s2", "text": "Dr. Chen released Llama v3.2 with 128k context."},
+        {"id": "s3", "text": "FlashAttention reduces memory overhead on GPUs."}
+      ],
+      "answer": "Dr. Chen released Llama v3.2 with 128k context using `tokens[99]` [3, 2][2]. FlashAttention reduces GPU memory overhead.[3]\n```python\nx = arr[100]\n```"
+    },
+    {
+      "op": "audit",
+      "min_support": 0.5,
+      "sources": [
+        {"id": "s1", "text": "PostgreSQL uses MVCC concurrency control."}
+      ],
+      "answer": "PostgreSQL uses MVCC [1, 5]. Bananas grow in tropical climates [1]."
+    }
+  ]
+}
