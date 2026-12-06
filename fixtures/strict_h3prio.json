@@ -1,0 +1,79 @@
+{
+  "name": "strict_h3prio",
+  "events": [
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 0,
+      "size": 2,
+      "priority": "u=2"
+    },
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 4,
+      "size": 3,
+      "priority": "u=4, i"
+    },
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 8,
+      "size": 3,
+      "priority": "u=4, i=?1"
+    },
+    {
+      "op": "open",
+      "at": 0,
+      "stream": 12,
+      "size": 2,
+      "priority": "u=4, i;progressive"
+    },
+    {
+      "op": "open",
+      "at": 1,
+      "stream": 16,
+      "size": 2,
+      "priority": "U=0"
+    },
+    {
+      "op": "update",
+      "at": 2,
+      "stream": 20,
+      "priority": "u=0"
+    },
+    {
+      "op": "open",
+      "at": 3,
+      "stream": 24,
+      "size": 2,
+      "priority": "u=9, i"
+    },
+    {
+      "op": "open",
+      "at": 4,
+      "stream": 20,
+      "size": 1,
+      "priority": "u=6"
+    },
+    {
+      "op": "update",
+      "at": 5,
+      "stream": 0,
+      "priority": "u=1"
+    },
+    {
+      "op": "update",
+      "at": 6,
+      "stream": 4,
+      "priority": "u=4"
+    },
+    {
+      "op": "open",
+      "at": 7,
+      "stream": 28,
+      "size": 2,
+      "priority": "u=4, i=?0"
+    }
+  ]
+}
