@@ -1,0 +1,184 @@
+{
+  "tree": {
+    "type": "root",
+    "children": [
+      {
+        "type": "processing-instruction",
+        "value": "mode=scan",
+        "target": "catalog"
+      },
+      {
+        "type": "element",
+        "tag": "catalog",
+        "attributes": [
+          {
+            "name": "lang",
+            "value": "EN-gb",
+            "prefix": "xml",
+            "namespace_uri": "http://www.w3.org/XML/1998/namespace"
+          }
+        ],
+        "children": [
+          {
+            "type": "element",
+            "tag": "group",
+            "attributes": [],
+            "children": [
+              {
+                "type": "element",
+                "tag": "item",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "a",
+                    "is_id": true
+                  }
+                ],
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "2"
+                  }
+                ]
+              },
+              {
+                "type": "element",
+                "tag": "item",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "b",
+                    "is_id": true
+                  }
+                ],
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  }
+                ]
+              },
+              {
+                "type": "element",
+                "tag": "item",
+                "attributes": [
+                  {
+                    "name": "id",
+                    "value": "c",
+                    "is_id": true
+                  }
+                ],
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "7"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "element",
+            "tag": "note",
+            "attributes": [
+              {
+                "name": "lang",
+                "value": "zh-Hant",
+                "prefix": "xml",
+                "namespace_uri": "http://www.w3.org/XML/1998/namespace"
+              },
+              {
+                "name": "tone",
+                "value": "ink",
+                "prefix": "d",
+                "namespace_uri": "urn:catalog:reading"
+              }
+            ],
+            "children": [
+              {
+                "type": "text",
+                "value": "导"
+              },
+              {
+                "type": "text",
+                "value": "读"
+              },
+              {
+                "type": "comment",
+                "value": "编者"
+              },
+              {
+                "type": "text",
+                "value": ""
+              },
+              {
+                "type": "text",
+                "value": "📘"
+              }
+            ],
+            "prefix": "d",
+            "namespace_uri": "urn:catalog:reading"
+          },
+          {
+            "type": "element",
+            "tag": "group",
+            "attributes": [],
+            "children": [
+              {
+                "type": "element",
+                "tag": "item",
+                "attributes": [],
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "x"
+                  }
+                ]
+              },
+              {
+                "type": "element",
+                "tag": "item",
+                "attributes": [],
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "12"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "comment",
+            "value": "终"
+          }
+        ],
+        "namespaces": {
+          "k": "urn:catalog:reading"
+        }
+      },
+      {
+        "type": "processing-instruction",
+        "value": "done",
+        "target": "stop"
+      }
+    ]
+  },
+  "namespaces": {
+    "q": "urn:catalog:reading"
+  },
+  "queries": [
+    "//item[@id]",
+    "count(//item[3]/preceding-sibling::item)",
+    "//q:note | /catalog/group/item",
+    "contains(string(//q:note),'导读')",
+    "string(//q:note)",
+    "substring('阅览室-目录',5)",
+    "round(1.4)",
+    "name(//q:note/@q:tone)",
+    "id('c a')",
+    "//unknown:leaf",
+    "count()",
+    "/catalog"
+  ]
+}

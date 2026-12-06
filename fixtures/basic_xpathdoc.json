@@ -1,0 +1,52 @@
+{
+  "tree": {
+    "type": "root",
+    "children": [
+      {
+        "type": "element",
+        "tag": "catalog",
+        "attributes": [],
+        "children": [
+          {
+            "type": "element",
+            "tag": "item",
+            "attributes": [
+              {
+                "name": "code",
+                "value": "p1"
+              }
+            ],
+            "children": [
+              {
+                "type": "text",
+                "value": "纸舟"
+              }
+            ]
+          },
+          {
+            "type": "element",
+            "tag": "item",
+            "attributes": [
+              {
+                "name": "code",
+                "value": "p2"
+              }
+            ],
+            "children": [
+              {
+                "type": "text",
+                "value": "灯塔"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "queries": [
+    "/catalog/item",
+    "string(/catalog/item[2])",
+    "/catalog/item/@code",
+    "count(/catalog/item)"
+  ]
+}
