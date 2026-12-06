@@ -1,0 +1,22 @@
+{
+  "name": "basic_promqlx",
+  "series": [
+    {
+      "metric": {"__name__": "http_requests_total", "job": "api", "instance": "a1"},
+      "samples": [[100, 10.0], [160, 40.0]]
+    },
+    {
+      "metric": {"__name__": "http_requests_total", "job": "api", "instance": "a2"},
+      "samples": [[100, 5.0], [160, 25.0]]
+    },
+    {
+      "metric": {"__name__": "http_requests_total", "job": "worker", "instance": "w1"},
+      "samples": [[100, 2.0], [160, 12.0]]
+    }
+  ],
+  "operations": [
+    {"op": "eval", "query": "42", "eval_time": 160},
+    {"op": "eval", "query": "http_requests_total{job=\"api\"}", "eval_time": 160},
+    {"op": "eval", "query": "sum(http_requests_total)", "eval_time": 160}
+  ]
+}
