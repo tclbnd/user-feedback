@@ -1,0 +1,15 @@
+{
+  "name": "service-preview",
+  "vars": {"team": "检索", "retries": 2},
+  "cases": [
+    {
+      "id": "published",
+      "source": "# 应用发布配置\ntitle = \"${var.team}服务\"\nactive = true\nservice \"query\" {\n  retries = var.retries\n  labels = [\"public\", \"search\"]\n}"
+    },
+    {
+      "id": "preview",
+      "vars": {"team": "预览"},
+      "source": "title = \"${var.team}服务\"\nretries = var.retries"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "release-review",
+  "vars": {"stage": "review", "limits": {"soft": 2, "hard": 8}},
+  "cases": [
+    {
+      "id": "tree",
+      "source": "service \"query\" public {\n  /* 动态限额 */ limit = 2 + 3 * 4\n  budget { enabled = true ? 1 : 1 / 0 }\n}\nservice \"feed\" { limit = var.limits[\"soft\"] }"
+    },
+    {
+      "id": "locals",
+      "vars": {"stage": "pilot", "limits": {"soft": 3}},
+      "source": "locals {\n  summary = \"${var.stage}/${local[\"quota\"]}\"\n  quota = var.limits.soft + 1\n}\nlabel = local.summary"
+    },
+    {
+      "id": "templates",
+      "source": "body = <<-MSG\n  $${slot}\n  %{ for k, v in var.limits ~}\n  ${k}=${v};\n  %{~ endfor }\n  %{ if false }skip%{ else }ready%{ endif }\n  MSG\n"
+    },
+    {
+      "id": "unwrap",
+      "source": "a = \"${var.limits}\"\nb = \"${null}\"\nc = \"t=${true}\""
+    },
+    {"id": "duplicate", "source": "size = 1\nsize = 2"},
+    {"id": "index", "source": "size = [1][-1]"},
+    {"id": "tail", "source": "ready = true"}
+  ]
+}
