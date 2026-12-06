@@ -1,0 +1,10 @@
+{
+  "centroids": [[1, 0], [0, 1]],
+  "nbits": 1,
+  "bucket_weights": [0, 0],
+  "documents": [
+    {"doc_id": "yon", "doc_tokens": [[0, 4]]},
+    {"doc_id": "aisle", "doc_tokens": [[3, 0]]}
+  ],
+  "query": {"q_tokens": [[20, 0]], "nprobe": 1, "k": 2}
+}

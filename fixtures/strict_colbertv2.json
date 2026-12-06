@@ -1,0 +1,13 @@
+{
+  "centroids": [[1, 0], [0, 1], [-1, 0]],
+  "nbits": 2,
+  "bucket_cutoffs": [-0.4, 0, 0.4],
+  "bucket_weights": [-0.6, -0.15, 0.15, 0.6],
+  "documents": [
+    {"doc_id": "atlas", "doc_tokens": [[4, 3], [0, 9]], "meta": {"shelf": "public"}},
+    {"doc_id": "delta", "doc_tokens": [[0, 2], [1, 0]], "meta": {"shelf": "reserve"}},
+    {"doc_id": "index", "doc_tokens": [[3, 4], [-6, 0]], "meta": {"shelf": "public"}},
+    {"doc_id": "blank", "doc_tokens": [], "meta": {"shelf": "public"}}
+  ],
+  "query": {"q_tokens": [[1, 0], [0, 2]], "q_weights": [2, 0.5], "nprobe": 1, "ndocs": 2, "k": 2, "filter": {"shelf": "public"}}
+}
