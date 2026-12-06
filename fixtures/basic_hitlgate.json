@@ -1,0 +1,149 @@
+{
+ "name": "basic_hitlgate",
+ "tools": {
+  "read_file": {
+   "risk": "low",
+   "path_arg": "path"
+  },
+  "write_file": {
+   "risk": "high",
+   "path_arg": "path"
+  },
+  "delete_file": {
+   "risk": "critical",
+   "path_arg": "path"
+  },
+  "http_fetch": {
+   "risk": "medium",
+   "url_arg": "url"
+  },
+  "http_post": {
+   "risk": "high",
+   "url_arg": "url"
+  },
+  "run_shell": {
+   "risk": "critical"
+  }
+ },
+ "policies": [
+  {
+   "id": "deny-secrets",
+   "tool": "*",
+   "path_prefix": "/workspace/secrets",
+   "action": "deny"
+  },
+  {
+   "id": "internal-post",
+   "tool": "http_post",
+   "domain": "corp.example",
+   "action": "allow"
+  },
+  {
+   "id": "block-paste",
+   "tool": "*",
+   "domain": "paste.example",
+   "action": "deny"
+  },
+  {
+   "id": "no-shell",
+   "tool": "run_shell",
+   "action": "deny"
+  }
+ ],
+ "events": [
+  {
+   "t": 0,
+   "type": "call",
+   "id": "c1",
+   "session": "s1",
+   "tool": "read_file",
+   "args": {
+    "path": "/workspace/notes.txt"
+   }
+  },
+  {
+   "t": 1,
+   "type": "call",
+   "id": "c2",
+   "session": "s1",
+   "tool": "write_file",
+   "args": {
+    "path": "/workspace/out/report.md",
+    "content": "v1"
+   }
+  },
+  {
+   "t": 10,
+   "type": "approve",
+   "ticket": "T1",
+   "call": "c2",
+   "scope": "once",
+   "ttl_s": 300
+  },
+  {
+   "t": 20,
+   "type": "call",
+   "id": "c3",
+   "session": "s1",
+   "tool": "write_file",
+   "args": {
+    "path": "/workspace/out/report.md",
+    "content": "v1"
+   },
+   "ticket": "T1"
+  },
+  {
+   "t": 21,
+   "type": "call",
+   "id": "c4",
+   "session": "s1",
+   "tool": "write_file",
+   "args": {
+    "path": "/workspace/out/report.md",
+    "content": "v1"
+   },
+   "ticket": "T1"
+  },
+  {
+   "t": 22,
+   "type": "call",
+   "id": "c5",
+   "session": "s1",
+   "tool": "read_file",
+   "args": {
+    "path": "/workspace/secrets/api.key"
+   }
+  },
+  {
+   "t": 23,
+   "type": "call",
+   "id": "c6",
+   "session": "s1",
+   "tool": "http_post",
+   "args": {
+    "url": "https://hooks.corp.example/build",
+    "body": "ok"
+   }
+  },
+  {
+   "t": 24,
+   "type": "call",
+   "id": "c7",
+   "session": "s1",
+   "tool": "run_shell",
+   "args": {
+    "cmd": "ls"
+   }
+  },
+  {
+   "t": 25,
+   "type": "call",
+   "id": "c8",
+   "session": "s1",
+   "tool": "http_fetch",
+   "args": {
+    "url": "https://docs.python.org/3/"
+   }
+  }
+ ]
+}
