@@ -1,0 +1,25 @@
+{
+  "documents": [
+    {
+      "id": "routing",
+      "source": "@base <https://kb.example/area/page?old#f> .\n@prefix x: <./ns/> .\n<foo> a x:Entry .\nbAsE <../review?ok>\npReFiX x: <./next#>\n</a/b> x:link <#frag> .\n<> x:link <https://id.example/absolute> ."
+    },
+    {
+      "id": "outline",
+      "source": "@prefix x: <urn:k:> .\n[ x:label \"案头\" ; x:child [] ;;; ] x:list ( x:A ( x:B ) ) ; x:seen _:key, _:key ;; .\n_:key x:seen () ."
+    },
+    {
+      "id": "literal",
+      "source": "@prefix x: <urn:k:> .\nx:s x:name\\-v\\.end\\/part\\%2F '''页\n'内' \\U0001F4DA''' ; x:value +007, -.50, +1.e-2, false, \"稿\"@ZH-hAnt-TW ;\n x:plain \"plain\"^^<http://www.w3.org/2001/XMLSchema#string> ."
+    },
+    {
+      "id": "bad-source",
+      "source": "<urn:s> missing:p <urn:o> ."
+    },
+    {
+      "id": "after-error",
+      "source": "<#end> <urn:p> <> .",
+      "base": "https://kb.example/r?q#old"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "documents": [
+    {
+      "id": "catalog",
+      "source": "@prefix kb: <https://kb.example/vocab/> .\nkb:manual a kb:Guide .\nkb:manual kb:title \"上架手册\" . # catalog label\n"
+    },
+    {
+      "id": "blank-page",
+      "source": "# No recorded triples.\n"
+    }
+  ]
+}
