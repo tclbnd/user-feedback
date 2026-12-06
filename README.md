@@ -28,6 +28,19 @@ stdout 为按输入顺序排列的 JSON 数组。无参数退出 `2`，文件、
 - 票据 `{ticket, scope, session, tool, expires_at, status}`，状态 `active | consumed | expired | revoked`
 - `args_hash` 为小写十六进制。票据及撤销回执按签发顺序列出。
 
+## 语义
+
+- 回放按事件顺序进行，只读审批记录：输出裁决与票据状态，不改动真实业务。
+- 路径先按 POSIX 规范化（去掉空段与 `.`），拒绝相对路径、`..`、`%`、`\` 与 NUL，违者记 `PATH_TRAVERSAL`。
+- `args_hash` 绑定规范化后的完整参数，参数顺序不影响摘要；`once` 与 `session` 均凭摘要核对。
+- `once` 票据在首个放行的调用上兑现，之后记 `TICKET_CONSUMED`。
+- `session` 票据在其会话、工具、参数摘要一致时可重复使用，状态保持 `active`。
+- `path_prefix` 票据只核对路径是否落在前缀内，路径规范化后再比较。
+- 票据先校验撤销、时效、会话/工具，再校验范围；`revoked` 优先于 `expired`。
+- `batch` 全有或全无：任一子项非 `ALLOW`，原本可放行的子项改记 `BLOCKED / BATCH_BLOCKED`，且不消耗票据。
+- `revoke` 按签发顺序回执，撤销父票据会级联撤销其子票据；只列出由本次撤销改变的票据。
+- 票据状态在回放结束时结算；未被使用或撤销且已过有效期的票据记 `expired`。
+
 ## 错误码
 
 `APPROVAL_REQUIRED, ARG_TAMPERED, BATCH_BLOCKED, PATH_TRAVERSAL, POLICY_DENIED, TICKET_CONSUMED,`
