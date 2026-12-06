@@ -1,0 +1,88 @@
+{
+  "name": "basic_loopguard",
+  "config": {
+    "max_step_tokens": 4000,
+    "max_calls": 10,
+    "max_total_tokens": 20000,
+    "max_depth": 2,
+    "readonly_tools": [
+      "search_orders",
+      "get_shipment"
+    ]
+  },
+  "calls": [
+    {
+      "type": "tool_use",
+      "id": "toolu_01",
+      "name": "search_orders",
+      "input": {
+        "customer_id": "C1001",
+        "status": "open"
+      },
+      "tokens": 1200,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_02",
+      "name": "get_shipment",
+      "input": {
+        "order_id": "O-77"
+      },
+      "tokens": 800,
+      "depth": 1
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_03",
+      "name": "search_orders",
+      "input": {
+        "customer_id": "C1001",
+        "status": "open"
+      },
+      "tokens": 1200,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_04",
+      "name": "update_address",
+      "input": {
+        "order_id": "O-77",
+        "zip": "200000"
+      },
+      "tokens": 1500,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_05",
+      "name": "get_shipment",
+      "input": {
+        "order_id": "O-78"
+      },
+      "tokens": 800,
+      "depth": 1
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_06",
+      "name": "lookup_policy",
+      "input": {
+        "topic": "refund"
+      },
+      "tokens": 5000,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_07",
+      "name": "final_answer",
+      "input": {
+        "text": "done"
+      },
+      "tokens": 300,
+      "depth": 0
+    }
+  ]
+}
