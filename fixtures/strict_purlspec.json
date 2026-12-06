@@ -1,0 +1,21 @@
+{
+  "name": "registry-merge-strict",
+  "purls": [
+    "PKG://npm/%40Angular/Core@17.0.1?Os=linux&arch=x64",
+    "pkg:npm/@angular/core@17.0.1?arch=x64&os=linux&checksum=",
+    "pkg:npm/@types/node",
+    "pkg:golang/GitHub.com/Gorilla/Mux@v1.8.0+incompatible#/handlers//",
+    "pkg:golang/github.com/gorilla/mux@v1.8.0%2Bincompatible#handlers",
+    "pkg:maven/org.Example.Tools/build:helper@2.0",
+    "pkg:composer/Laravel/Framework@v10.0.0",
+    "pkg:nuget/Newtonsoft.Json@13.0.3",
+    "pkg:pypi/acme/widget@1.0",
+    "pkg:npm/left-pad@1.3.0?arch=x64&ARCH=arm64",
+    "pkg:npm/left-pad@1.3.0#src/../lib",
+    "pkg:1dist/thing@1",
+    "pkg:bitbucket/Birkenfeld/Pygments-Main@244fd47e07d1",
+    "pkg:generic/openssl@1.1.10g?download_url=https://example.org/openssl-1.1.10g.tar.gz",
+    "pkg:npm/%E4%B8%AD%E6%96%87-utils@1.0.0",
+    "pkg:cargo/rand@0.8.5?2arch=x"
+  ]
+}

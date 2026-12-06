@@ -1,0 +1,17 @@
+{
+  "name": "nightly-build-deps",
+  "purls": [
+    "pkg:maven/org.apache.commons/commons-lang3@3.12.0",
+    "pkg:pypi/requests@2.31.0",
+    "pkg:npm/lodash@4.17.21",
+    "pkg:npm/@babel/core@7.23.0",
+    "pkg:pypi/Django_Rest_Framework@3.14.0",
+    "pkg:pypi/django-rest-framework@3.14.0",
+    "pkg:cargo/Serde@1.0.188",
+    "pkg:gem/rails@7.1.2?platform=ruby",
+    "pkg:maven/org.apache.commons/commons-lang3@3.12.0?type=jar&classifier=sources",
+    "pkg:maven/org.apache.commons/commons-lang3@3.12.0?classifier=sources&type=jar",
+    "pkg:github/Package-URL/purl-spec@v1.0",
+    "pkg:maven/guava@32.1.2-jre"
+  ]
+}
