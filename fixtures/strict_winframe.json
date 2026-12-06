@@ -1,0 +1,139 @@
+{
+  "name": "strict_winframe",
+  "rows": [
+    {
+      "team": "a",
+      "score": 90,
+      "w": 1
+    },
+    {
+      "team": "a",
+      "score": null,
+      "w": 2
+    },
+    {
+      "team": "a",
+      "score": 75,
+      "w": 3
+    },
+    {
+      "team": "a",
+      "score": 90,
+      "w": 4
+    },
+    {
+      "team": "a",
+      "score": 60,
+      "w": 5
+    },
+    {
+      "team": "b",
+      "score": 10,
+      "w": 1
+    },
+    {
+      "team": "b",
+      "score": 10,
+      "w": 2
+    },
+    {
+      "team": "b",
+      "score": null,
+      "w": 3
+    }
+  ],
+  "windows": [
+    {
+      "alias": "rank_desc",
+      "func": "RANK",
+      "partition_by": [
+        "team"
+      ],
+      "order_by": [
+        {
+          "column": "score",
+          "direction": "DESC"
+        }
+      ]
+    },
+    {
+      "alias": "running_w",
+      "func": "SUM",
+      "arg": "w",
+      "partition_by": [
+        "team"
+      ],
+      "order_by": [
+        {
+          "column": "score"
+        }
+      ]
+    },
+    {
+      "alias": "near_desc",
+      "func": "COUNT",
+      "partition_by": [
+        "team"
+      ],
+      "order_by": [
+        {
+          "column": "score",
+          "direction": "DESC"
+        }
+      ],
+      "frame": {
+        "mode": "RANGE",
+        "start": {
+          "type": "PRECEDING",
+          "offset": 15
+        },
+        "end": {
+          "type": "CURRENT_ROW"
+        }
+      }
+    },
+    {
+      "alias": "group_window",
+      "func": "SUM",
+      "arg": "w",
+      "partition_by": [
+        "team"
+      ],
+      "order_by": [
+        {
+          "column": "score"
+        }
+      ],
+      "frame": {
+        "mode": "GROUPS",
+        "start": {
+          "type": "PRECEDING",
+          "offset": 1
+        },
+        "end": {
+          "type": "FOLLOWING",
+          "offset": 1
+        },
+        "exclude": "TIES"
+      }
+    },
+    {
+      "alias": "avg_others",
+      "func": "AVG",
+      "arg": "w",
+      "partition_by": [
+        "team"
+      ],
+      "frame": {
+        "mode": "ROWS",
+        "start": {
+          "type": "UNBOUNDED_PRECEDING"
+        },
+        "end": {
+          "type": "UNBOUNDED_FOLLOWING"
+        },
+        "exclude": "CURRENT_ROW"
+      }
+    }
+  ]
+}

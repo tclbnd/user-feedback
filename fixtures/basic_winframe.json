@@ -1,0 +1,101 @@
+{
+  "name": "basic_winframe",
+  "rows": [
+    {
+      "region": "east",
+      "day": 1,
+      "amount": 120
+    },
+    {
+      "region": "east",
+      "day": 2,
+      "amount": 80
+    },
+    {
+      "region": "west",
+      "day": 1,
+      "amount": 200
+    },
+    {
+      "region": "east",
+      "day": 3,
+      "amount": null
+    },
+    {
+      "region": "west",
+      "day": 2,
+      "amount": 150
+    },
+    {
+      "region": "east",
+      "day": 4,
+      "amount": 60
+    }
+  ],
+  "windows": [
+    {
+      "alias": "rn",
+      "func": "ROW_NUMBER",
+      "partition_by": [
+        "region"
+      ],
+      "order_by": [
+        {
+          "column": "day"
+        }
+      ]
+    },
+    {
+      "alias": "prev_amount",
+      "func": "LAG",
+      "arg": "amount",
+      "partition_by": [
+        "region"
+      ],
+      "order_by": [
+        {
+          "column": "day"
+        }
+      ],
+      "default": 0
+    },
+    {
+      "alias": "moving_sum",
+      "func": "SUM",
+      "arg": "amount",
+      "partition_by": [
+        "region"
+      ],
+      "order_by": [
+        {
+          "column": "day"
+        }
+      ],
+      "frame": {
+        "mode": "ROWS",
+        "start": {
+          "type": "PRECEDING",
+          "offset": 1
+        },
+        "end": {
+          "type": "CURRENT_ROW"
+        }
+      }
+    },
+    {
+      "alias": "region_rows",
+      "func": "COUNT",
+      "partition_by": [
+        "region"
+      ]
+    },
+    {
+      "alias": "region_amounts",
+      "func": "COUNT",
+      "arg": "amount",
+      "partition_by": [
+        "region"
+      ]
+    }
+  ]
+}
