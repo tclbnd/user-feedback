@@ -1,0 +1,122 @@
+{
+  "name": "strict_runthread",
+  "events": [
+    {
+      "type": "create_run",
+      "now": 0,
+      "thread_id": "thread_s",
+      "run_id": "run_s1",
+      "expires_in": 100
+    },
+    {
+      "type": "start",
+      "now": 1,
+      "run_id": "run_s1"
+    },
+    {
+      "type": "require_action",
+      "now": 2,
+      "run_id": "run_s1",
+      "tool_call_ids": [
+        "call_1",
+        "call_2"
+      ]
+    },
+    {
+      "type": "create_run",
+      "now": 3,
+      "thread_id": "thread_s",
+      "run_id": "run_s2"
+    },
+    {
+      "type": "create_message",
+      "now": 3,
+      "thread_id": "thread_s",
+      "message_id": "msg_u1"
+    },
+    {
+      "type": "submit_tool_outputs",
+      "now": 4,
+      "run_id": "run_s1",
+      "tool_outputs": [
+        {
+          "tool_call_id": "call_1",
+          "output": "a"
+        },
+        {
+          "tool_call_id": "call_9",
+          "output": "b"
+        }
+      ]
+    },
+    {
+      "type": "submit_tool_outputs",
+      "now": 5,
+      "run_id": "run_s1",
+      "tool_outputs": [
+        {
+          "tool_call_id": "call_1",
+          "output": "a"
+        },
+        {
+          "tool_call_id": "call_1",
+          "output": "b"
+        }
+      ]
+    },
+    {
+      "type": "submit_tool_outputs",
+      "now": 100,
+      "run_id": "run_s1",
+      "tool_outputs": [
+        {
+          "tool_call_id": "call_1",
+          "output": "a"
+        },
+        {
+          "tool_call_id": "call_2",
+          "output": "b"
+        }
+      ]
+    },
+    {
+      "type": "create_run",
+      "now": 101,
+      "thread_id": "thread_s",
+      "run_id": "run_s3"
+    },
+    {
+      "type": "start",
+      "now": 102,
+      "run_id": "run_s3"
+    },
+    {
+      "type": "assistant_message",
+      "now": 103,
+      "run_id": "run_s3",
+      "message_id": "msg_a1"
+    },
+    {
+      "type": "cancel",
+      "now": 104,
+      "run_id": "run_s3"
+    },
+    {
+      "type": "create_run",
+      "now": 105,
+      "thread_id": "thread_s",
+      "run_id": "run_s4"
+    },
+    {
+      "type": "complete",
+      "now": 106,
+      "run_id": "run_s3"
+    },
+    {
+      "type": "create_message",
+      "now": 107,
+      "thread_id": "thread_s",
+      "message_id": "msg_u2"
+    }
+  ]
+}
