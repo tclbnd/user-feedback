@@ -1,4 +1,4 @@
 """h3prio package."""
-from .engine import PriorityError, evaluate_case, priority_from_field
+from .engine import PriorityError, Scheduler, evaluate_case, priority_from_field
 
-__all__ = ["PriorityError", "evaluate_case", "priority_from_field"]
+__all__ = ["PriorityError", "Scheduler", "evaluate_case", "priority_from_field"]
