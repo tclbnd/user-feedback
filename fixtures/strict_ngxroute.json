@@ -1,0 +1,125 @@
+{
+  "name": "strict_ngxroute",
+  "server": {
+    "locations": [
+      {
+        "match": "=",
+        "path": "/",
+        "return": [
+          200,
+          "home"
+        ]
+      },
+      {
+        "path": "/",
+        "try_files": [
+          "$uri",
+          "$uri/",
+          "@app"
+        ]
+      },
+      {
+        "match": "^~",
+        "path": "/static/",
+        "try_files": [
+          "$uri",
+          "=404"
+        ]
+      },
+      {
+        "path": "/static/js/legacy/"
+      },
+      {
+        "match": "~*",
+        "path": "\\.(png|jpg)$",
+        "try_files": [
+          "$uri",
+          "/img/missing.png"
+        ]
+      },
+      {
+        "match": "~",
+        "path": "/v(\\d+)/",
+        "rewrites": [
+          [
+            "^/api/v(\\d+)/(.*)$",
+            "/svc/$2?ver=$1",
+            "last"
+          ]
+        ]
+      },
+      {
+        "path": "/svc/",
+        "try_files": [
+          "$uri",
+          "@app"
+        ]
+      },
+      {
+        "path": "/legacy/",
+        "rewrites": [
+          [
+            "^/legacy/(.*)$",
+            "/search?q=$1?",
+            null
+          ]
+        ]
+      },
+      {
+        "path": "/search",
+        "return": [
+          200,
+          "search"
+        ]
+      },
+      {
+        "path": "/loop/",
+        "rewrites": [
+          [
+            "^/loop/(.*)$",
+            "/loop/$1",
+            "last"
+          ]
+        ]
+      },
+      {
+        "path": "@app",
+        "return": 200
+      }
+    ],
+    "files": [
+      "/index.html",
+      "/img/missing.png",
+      "/static/js/legacy/x.png"
+    ],
+    "dirs": [
+      "/docs/"
+    ]
+  },
+  "operations": [
+    {
+      "op": "route",
+      "uri": "/static/js/legacy/x.png"
+    },
+    {
+      "op": "route",
+      "uri": "/photos/B.PNG"
+    },
+    {
+      "op": "route",
+      "uri": "/api/v2/users?id=7"
+    },
+    {
+      "op": "route",
+      "uri": "/legacy/abc?x=1"
+    },
+    {
+      "op": "route",
+      "uri": "/a/../../etc/passwd"
+    },
+    {
+      "op": "route",
+      "uri": "/loop/x"
+    }
+  ]
+}
