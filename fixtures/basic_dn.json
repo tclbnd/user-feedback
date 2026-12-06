@@ -1,0 +1,8 @@
+{
+  "name": "basic_dn",
+  "operations": [
+    {"op": "parse", "dn": "cn=Alice,ou=Eng,dc=example,dc=com"},
+    {"op": "equals", "left": "CN=Alice,OU=Eng,DC=example,DC=com", "right": "cn=alice,ou=eng,dc=example,dc=com"},
+    {"op": "is_ancestor", "ancestor": "dc=example,dc=com", "target": "cn=Alice,ou=Eng,dc=example,dc=com", "strict": true}
+  ]
+}
