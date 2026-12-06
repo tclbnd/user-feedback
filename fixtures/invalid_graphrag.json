@@ -1,0 +1,29 @@
+{
+  "name": "invalid_replay",
+  "entities": [
+    {
+      "id": "rule_a",
+      "text": "制度第一条：示例条款。"
+    }
+  ],
+  "relations": [
+    {
+      "id": "bad_r",
+      "source": "rule_a",
+      "target": "ghost_entity",
+      "weight": 1.0,
+      "text": "指向未声明条目的引用"
+    }
+  ],
+  "communities": [],
+  "chunks": [],
+  "queries": [
+    {
+      "id": "bad_q",
+      "seeds": [
+        "rule_a"
+      ],
+      "budget": 100
+    }
+  ]
+}

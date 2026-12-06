@@ -1,0 +1,141 @@
+{
+  "name": "institution_replay",
+  "directed": false,
+  "decay": 0.8,
+  "entities": [
+    {
+      "id": "leave_days",
+      "text": "《员工考勤与休假管理制度》第8条：职工累计工作已满1年不满10年的，年休假5天；已满10年不满20年的，年休假10天；已满20年的，年休假15天。"
+    },
+    {
+      "id": "annual_leave",
+      "text": "年休假"
+    },
+    {
+      "id": "leave_carryover",
+      "text": "《员工考勤与休假管理制度》第9条：单位因工作需要不能安排职工休年休假的，经职工本人同意，可以不安排；对应休未休的天数，按日工资收入的300%支付报酬。"
+    },
+    {
+      "id": "leave_pay",
+      "text": "未休年休假工资报酬"
+    },
+    {
+      "id": "attendance",
+      "text": "《员工考勤与休假管理制度》第5条：员工应按规定打卡考勤，迟到、早退按考勤细则处理。"
+    },
+    {
+      "id": "punch",
+      "text": "考勤打卡"
+    }
+  ],
+  "relations": [
+    {
+      "id": "lr1",
+      "source": "leave_days",
+      "target": "annual_leave",
+      "weight": 1.0,
+      "text": "第8条按累计工龄分档确定年休假天数"
+    },
+    {
+      "id": "lr2",
+      "source": "annual_leave",
+      "target": "leave_carryover",
+      "weight": 0.85,
+      "text": "年休假未休完的处理见第9条"
+    },
+    {
+      "id": "lr3",
+      "source": "leave_days",
+      "target": "attendance",
+      "weight": 0.5,
+      "text": "考勤记录是核定休假资格的依据"
+    },
+    {
+      "id": "lr4",
+      "source": "attendance",
+      "target": "punch",
+      "weight": 0.9,
+      "text": "打卡是日常考勤的基本方式"
+    },
+    {
+      "id": "lr5",
+      "source": "leave_carryover",
+      "target": "leave_pay",
+      "weight": 0.95,
+      "text": "应休未休年假按日工资300%支付报酬"
+    }
+  ],
+  "communities": [
+    {
+      "id": "ic0",
+      "level": 0,
+      "parent": null,
+      "rank": 5,
+      "entities": [],
+      "text": "员工考勤与休假制度总览"
+    },
+    {
+      "id": "ic1",
+      "level": 1,
+      "parent": "ic0",
+      "rank": 9,
+      "entities": [
+        "leave_days",
+        "annual_leave",
+        "leave_carryover",
+        "leave_pay"
+      ],
+      "text": "年休假天数分档与未休补偿"
+    },
+    {
+      "id": "ic2",
+      "level": 1,
+      "parent": "ic0",
+      "rank": 6,
+      "entities": [
+        "attendance",
+        "punch"
+      ],
+      "text": "日常考勤与打卡管理"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "ik1",
+      "text": "复核回放原文：职工累计工作已满1年不满10年的，年休假5天；单位确因工作需要不能安排年休假的，经本人同意可不安排，对应休未休天数按日工资收入的300%支付工资报酬。",
+      "entities": [
+        "leave_days",
+        "leave_carryover",
+        "leave_pay"
+      ]
+    },
+    {
+      "id": "ik2",
+      "text": "考勤回放原文：员工每日上下班均须打卡，忘打卡应在两个工作日内提交补办说明，由主管确认。",
+      "entities": [
+        "attendance",
+        "punch"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "iq1",
+      "seeds": [
+        "leave_days"
+      ],
+      "budget": 950,
+      "max_hops": 3,
+      "community_level": 1
+    },
+    {
+      "id": "iq2",
+      "seeds": [
+        "annual_leave"
+      ],
+      "budget": 150,
+      "max_hops": 1,
+      "community_level": 0
+    }
+  ]
+}
