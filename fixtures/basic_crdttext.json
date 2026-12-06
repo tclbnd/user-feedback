@@ -1,0 +1,14 @@
+{
+  "name": "editor-preview",
+  "replicas": ["alice", "bob"],
+  "ops": [
+    {"id": "1@alice", "type": "insert", "after": null, "char": "你"},
+    {"id": "2@alice", "type": "insert", "after": "1@alice", "char": "好"},
+    {"id": "3@bob", "type": "insert", "after": "2@alice", "char": "!"},
+    {"id": "4@alice", "type": "mark", "mark": "bold", "value": true, "start": null, "end": {"id": "3@bob", "side": "before"}}
+  ],
+  "deliveries": {
+    "alice": ["1@alice", "2@alice", "3@bob", "4@alice"],
+    "bob": ["1@alice", "2@alice", "3@bob", "4@alice"]
+  }
+}
