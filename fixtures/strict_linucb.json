@@ -1,0 +1,17 @@
+{
+  "mode": "hybrid", "d": 2, "k": 2, "alpha": 0.4, "lambda": 2, "ttl": 5,
+  "arms": ["north", "south"],
+  "events": [
+    {"type": "decide", "decision_id": "r1", "eligible_arms": ["north"],
+     "features": {"north": {"x": [1, 2], "z": [2, -1]}}},
+    {"type": "decide", "decision_id": "r2", "eligible_arms": ["south"],
+     "features": {"south": {"x": [2, 0], "z": [1, 1]}}},
+    {"type": "feedback", "decision_id": "r2", "reward": -0.25},
+    {"type": "feedback", "decision_id": "r1", "reward": 0.75},
+    {"type": "decide", "decision_id": "r3", "eligible_arms": ["north", "south"],
+     "features": {"north": {"x": [2, 1], "z": [1, -2]}, "south": {"x": [1, 1], "z": [2, 0]}}},
+    {"type": "feedback", "decision_id": "r3", "reward": 0.5},
+    {"type": "decide", "decision_id": "r4", "eligible_arms": ["north", "south"],
+     "features": {"north": {"x": [1, -1], "z": [0, 2]}, "south": {"x": [1, 1], "z": [-1, 2]}}}
+  ]
+}

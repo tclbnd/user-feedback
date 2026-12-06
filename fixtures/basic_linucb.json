@@ -1,0 +1,10 @@
+{
+  "mode": "disjoint", "d": 2, "alpha": 0.5, "lambda": 1,
+  "arms": ["route-b", "route-a"],
+  "events": [
+    {"type": "decide", "decision_id": "req-01",
+     "eligible_arms": ["route-b", "route-a"],
+     "features": {"route-a": {"x": [0, 2]}, "route-b": {"x": [1, 0]}}},
+    {"type": "feedback", "decision_id": "req-01", "reward": 0.75}
+  ]
+}
