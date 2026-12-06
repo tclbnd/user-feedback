@@ -1,0 +1,210 @@
+{
+  "block_size": 2,
+  "operations": [
+    {
+      "op": "upsert",
+      "doc_id": 1,
+      "weights": {
+        "a": 7,
+        "b": 5
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 2,
+      "weights": {
+        "a": 5,
+        "b": 7
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 3,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 4,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 5,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 6,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 7,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 8,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 9,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 10,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 11,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 12,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 13,
+      "weights": {
+        "a": 2,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 14,
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 15,
+      "weights": {
+        "a": 5,
+        "b": 7
+      },
+      "metadata": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 16,
+      "weights": {
+        "b": 8
+      },
+      "metadata": {}
+    },
+    {
+      "op": "query",
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "top_k": 2,
+      "filter": {}
+    },
+    {
+      "op": "bounds",
+      "term": "a"
+    },
+    {
+      "op": "upsert",
+      "doc_id": 1,
+      "weights": {
+        "b": 1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "delete",
+      "doc_id": 2
+    },
+    {
+      "op": "bounds",
+      "term": "a"
+    },
+    {
+      "op": "query",
+      "weights": {
+        "a": 1,
+        "b": 1
+      },
+      "top_k": 2,
+      "filter": {}
+    },
+    {
+      "op": "query",
+      "weights": {
+        "missing": 1
+      },
+      "top_k": 2,
+      "filter": {}
+    },
+    {
+      "op": "upsert",
+      "doc_id": 1,
+      "weights": {
+        "a": -1
+      },
+      "metadata": {}
+    },
+    {
+      "op": "query",
+      "weights": {
+        "b": 1
+      },
+      "top_k": 1,
+      "filter": {}
+    }
+  ]
+}

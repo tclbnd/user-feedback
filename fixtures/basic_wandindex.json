@@ -1,0 +1,57 @@
+{
+  "block_size": 2,
+  "operations": [
+    {
+      "op": "upsert",
+      "doc_id": 12,
+      "weights": {
+        "松": 2,
+        "鸟": 1
+      },
+      "metadata": {
+        "region": "east"
+      }
+    },
+    {
+      "op": "upsert",
+      "doc_id": 7,
+      "weights": {
+        "松": 1,
+        "鸟": 3
+      },
+      "metadata": {
+        "region": "east"
+      }
+    },
+    {
+      "op": "upsert",
+      "doc_id": 3,
+      "weights": {
+        "松": 1,
+        "鸟": 1
+      },
+      "metadata": {
+        "region": "west"
+      }
+    },
+    {
+      "op": "query",
+      "weights": {
+        "松": 2,
+        "鸟": 1
+      },
+      "top_k": 2,
+      "filter": {}
+    },
+    {
+      "op": "query",
+      "weights": {
+        "鸟": 2
+      },
+      "top_k": 2,
+      "filter": {
+        "region": "east"
+      }
+    }
+  ]
+}
