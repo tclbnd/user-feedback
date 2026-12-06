@@ -1,0 +1,150 @@
+{
+  "name": "strict_loopguard",
+  "config": {
+    "max_step_tokens": 3000,
+    "max_calls": 8,
+    "max_total_tokens": 9000,
+    "max_depth": 2,
+    "spin_threshold": 3,
+    "pingpong_window": 4,
+    "readonly_tools": [
+      "kb_search",
+      "get_order"
+    ],
+    "terminal_tools": [
+      "final_answer",
+      "handoff_human"
+    ]
+  },
+  "calls": [
+    {
+      "type": "tool_use",
+      "id": "toolu_01",
+      "name": "kb_search",
+      "input": {
+        "q": "退款",
+        "lang": "zh",
+        "k": 3
+      },
+      "tokens": 900,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_02",
+      "name": "get_order",
+      "input": {
+        "order_id": "O-9",
+        "fields": [
+          "status"
+        ]
+      },
+      "tokens": 600,
+      "depth": 2
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_03",
+      "name": "kb_search",
+      "input": {
+        "k": 3.0,
+        "lang": "zh",
+        "q": "退款"
+      },
+      "tokens": 900,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_04",
+      "name": "create_ticket",
+      "input": {
+        "title": "refund",
+        "prio": 1
+      },
+      "tokens": 700,
+      "depth": 3
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_05",
+      "name": "create_ticket",
+      "input": {
+        "title": "refund",
+        "prio": 1
+      },
+      "tokens": 700,
+      "depth": 1
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_06",
+      "name": "kb_search",
+      "input": {
+        "q": "退款",
+        "lang": "zh",
+        "k": 3
+      },
+      "tokens": 900,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_07",
+      "name": "get_order",
+      "input": {
+        "order_id": "O-9",
+        "fields": [
+          "status"
+        ]
+      },
+      "tokens": 600,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_08",
+      "name": "kb_search",
+      "input": {
+        "q": "退款",
+        "lang": "zh",
+        "k": 3
+      },
+      "tokens": 900,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_09",
+      "name": "get_order",
+      "input": {
+        "order_id": "O-9",
+        "fields": [
+          "status"
+        ]
+      },
+      "tokens": 600,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_10",
+      "name": "get_order",
+      "input": {
+        "order_id": "O-1"
+      },
+      "tokens": 100,
+      "depth": 0
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_11",
+      "name": "handoff_human",
+      "input": {
+        "reason": "loop"
+      },
+      "tokens": 200,
+      "depth": 0
+    }
+  ]
+}
