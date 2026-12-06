@@ -1,0 +1,30 @@
+{
+  "name": "basic",
+  "cases": [
+    {
+      "id": "enc-profile",
+      "op": "encode",
+      "value": {
+        "user": "ana",
+        "profile": {
+          "age": 31,
+          "city": "Lyon"
+        },
+        "tags": [
+          "api",
+          "beta"
+        ]
+      }
+    },
+    {
+      "id": "dec-session",
+      "op": "decode",
+      "hex": "270000000273696400030000006b39001074746c0058020000086c69766500010a6d6574610000"
+    },
+    {
+      "id": "dec-short",
+      "op": "decode",
+      "hex": "0c000000"
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "name": "strict",
+  "options": {
+    "strict": true,
+    "max_depth": 4
+  },
+  "cases": [
+    {
+      "id": "enc-ints",
+      "op": "encode",
+      "value": {
+        "lo": -2147483648,
+        "hi": 2147483648,
+        "neg": -2147483649,
+        "on": true,
+        "ratio": 0.25
+      }
+    },
+    {
+      "id": "enc-overflow",
+      "op": "encode",
+      "value": {
+        "n": 9223372036854775808
+      }
+    },
+    {
+      "id": "enc-special",
+      "op": "encode",
+      "value": {
+        "_id": {
+          "$oid": "65a1f0c2b3d4e5f601234567"
+        },
+        "sess": {
+          "$binary": {
+            "subtype": 4,
+            "hex": "5f1d0c2b9a8e4c7d8b6a5f4e3d2c1b0a"
+          }
+        },
+        "blob": {
+          "$binary": {
+            "subtype": 2,
+            "hex": "cafe"
+          }
+        },
+        "ts": {
+          "$timestamp": {
+            "t": 1700000000,
+            "i": 3
+          }
+        },
+        "born": {
+          "$date": -31536000000
+        },
+        "rx": {
+          "$regex": {
+            "pattern": "^user-[0-9]+$",
+            "options": "xmi"
+          }
+        }
+      }
+    },
+    {
+      "id": "enc-uuid-short",
+      "op": "encode",
+      "value": {
+        "sess": {
+          "$binary": {
+            "subtype": 4,
+            "hex": "5f1d0c2b"
+          }
+        }
+      }
+    },
+    {
+      "id": "enc-key-nul",
+      "op": "encode",
+      "value": {
+        "a\u0000b": 1
+      }
+    },
+    {
+      "id": "enc-deep",
+      "op": "encode",
+      "value": {
+        "l1": {
+          "l2": [
+            {
+              "l4": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dec-array-gap",
+      "op": "decode",
+      "hex": "1c000000047873001300000010300001000000103200020000000000"
+    },
+    {
+      "id": "dec-bool-2",
+      "op": "decode",
+      "hex": "0a000000086f6b000200"
+    },
+    {
+      "id": "dec-dup",
+      "op": "decode",
+      "hex": "13000000106100010000001061000200000000"
+    },
+    {
+      "id": "dec-string-nul",
+      "op": "decode",
+      "hex": "13000000026e6f746500040000006100620000"
+    },
+    {
+      "id": "dec-old-binary",
+      "op": "decode",
+      "hex": "1400000005620007000000020200000001020300"
+    },
+    {
+      "id": "dec-timestamp-date",
+      "op": "decode",
+      "hex": "1d000000117473000900000000f1536509617400ffffffffffffffff00"
+    },
+    {
+      "id": "dec-decimal128",
+      "op": "decode",
+      "hex": "180000001364000000000000000000000000000000000000"
+    },
+    {
+      "id": "dec-trailing",
+      "op": "decode",
+      "hex": "0c000000106100010000000000"
+    },
+    {
+      "id": "dec-deep",
+      "op": "decode",
+      "hex": "250000000361001d000000036200150000000463000d000000033000050000000000000000"
+    }
+  ]
+}
