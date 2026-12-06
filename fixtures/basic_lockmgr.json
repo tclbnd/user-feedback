@@ -1,0 +1,105 @@
+{
+ "name": "orders_basic",
+ "events": [
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "shop",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "shop/orders",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "shop/orders/1",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "shop",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "shop/orders",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "shop/orders/2",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "shop/orders/1",
+   "mode": "S"
+  },
+  {
+   "op": "commit",
+   "tx": 1
+  },
+  {
+   "op": "lock",
+   "tx": 3,
+   "res": "shop",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 3,
+   "res": "shop/orders",
+   "mode": "S"
+  },
+  {
+   "op": "commit",
+   "tx": 2
+  },
+  {
+   "op": "commit",
+   "tx": 3
+  },
+  {
+   "op": "lock",
+   "tx": 4,
+   "res": "inv",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 5,
+   "res": "pay",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 4,
+   "res": "pay",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 5,
+   "res": "inv",
+   "mode": "X"
+  },
+  {
+   "op": "commit",
+   "tx": 4
+  },
+  {
+   "op": "lock",
+   "tx": 5,
+   "res": "pay",
+   "mode": "S"
+  }
+ ]
+}

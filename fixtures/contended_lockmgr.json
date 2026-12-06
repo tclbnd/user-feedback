@@ -1,0 +1,125 @@
+{
+ "name": "ledger_contended",
+ "events": [
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "bank",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "bank",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "bank/acct",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "bank/acct/7",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "bank/acct",
+   "mode": "IX"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "bank/acct/8",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 3,
+   "res": "bank",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 3,
+   "res": "bank/acct",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 4,
+   "res": "bank",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 4,
+   "res": "bank/acct",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 3,
+   "res": "bank/acct/1",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 2,
+   "res": "bank/acct/7",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "bank/acct/8",
+   "mode": "X"
+  },
+  {
+   "op": "lock",
+   "tx": 1,
+   "res": "bank/acct",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 5,
+   "res": "bank",
+   "mode": "IS"
+  },
+  {
+   "op": "lock",
+   "tx": 5,
+   "res": "bank/acct",
+   "mode": "IS"
+  },
+  {
+   "op": "commit",
+   "tx": 1
+  },
+  {
+   "op": "lock",
+   "tx": 4,
+   "res": "bank/acct/9",
+   "mode": "S"
+  },
+  {
+   "op": "lock",
+   "tx": 6,
+   "res": "bank/acct/9",
+   "mode": "X"
+  },
+  {
+   "op": "commit",
+   "tx": 3
+  },
+  {
+   "op": "commit",
+   "tx": 4
+  }
+ ]
+}
