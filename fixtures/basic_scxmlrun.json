@@ -1,0 +1,11 @@
+{
+  "initial": "inbox",
+  "states": [
+    {"id": "inbox", "onEntry": ["已登记"], "onExit": ["离开待派单"],
+     "transitions": [{"event": "assign", "target": "assigned", "actions": ["分派工单"]}]},
+    {"id": "assigned", "onEntry": ["进入待处理"],
+     "transitions": [{"event": "close", "target": "closed", "actions": ["存档工单"]}]},
+    {"id": "closed", "onEntry": ["归档完成"]}
+  ],
+  "events": ["assign", "heartbeat", "close"]
+}
