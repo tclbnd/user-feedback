@@ -1,0 +1,26 @@
+{
+  "name": "cycle_and_conflict",
+  "operations": [
+    {
+      "op": "analyze",
+      "units": [
+        {
+          "name": "alpha.service",
+          "content": "[Unit]\nDescription=Alpha\nAfter=beta.service\nConflicts=charlie.service\n"
+        },
+        {
+          "name": "beta.service",
+          "content": "[Unit]\nDescription=Beta\nAfter=alpha.service\n"
+        },
+        {
+          "name": "gamma.service",
+          "content": "[Unit]\nDescription=Gamma (downstream of cycle)\nAfter=alpha.service\n"
+        },
+        {
+          "name": "charlie.service",
+          "content": "[Unit]\nDescription=Charlie\nRequires=ghost.service\n"
+        }
+      ]
+    }
+  ]
+}
