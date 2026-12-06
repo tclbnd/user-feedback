@@ -1,0 +1,20 @@
+{
+  "name": "basic_rougebleu",
+  "operations": [
+    {
+      "op": "bleu",
+      "max_n": 4,
+      "smoothing": "none",
+      "samples": [
+        {"candidate": "the cat sat on the mat", "references": ["the cat sat on the mat"]}
+      ]
+    },
+    {
+      "op": "rouge",
+      "metrics": ["rouge1", "rouge2"],
+      "samples": [
+        {"candidate": "the cat sat on the mat", "references": ["the cat sat on the mat"]}
+      ]
+    }
+  ]
+}
