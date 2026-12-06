@@ -1,0 +1,154 @@
+[
+  {
+    "file": "gateway_openapiro.json",
+    "name": "orders-gateway",
+    "valid": true,
+    "error": null,
+    "requests": [
+      {
+        "id": "g1",
+        "error": null,
+        "param": null,
+        "template": "/orders/latest",
+        "operation": "latestOrder",
+        "params": {},
+        "response": "200",
+        "media_type": "application/json"
+      },
+      {
+        "id": "g2",
+        "error": null,
+        "param": null,
+        "template": "/orders/{orderId}",
+        "operation": "getOrder",
+        "params": {
+          "path.orderId": 17,
+          "header.X-Tenant": "acme"
+        },
+        "response": "200",
+        "media_type": "application/xml"
+      },
+      {
+        "id": "g3",
+        "error": "PARAM_MISSING",
+        "param": "header.X-Tenant",
+        "template": "/orders/{orderId}",
+        "operation": "DELETE /orders/{orderId}",
+        "params": null,
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "g4",
+        "error": null,
+        "param": null,
+        "template": "/{scope}/orders/{orderId}",
+        "operation": "scopedOrder",
+        "params": {
+          "path.orderId": 17,
+          "path.scope": "orders"
+        },
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "g5",
+        "error": null,
+        "param": null,
+        "template": "/regions/{region}/orders/{period}",
+        "operation": "regionOrders",
+        "params": {
+          "path.period": {
+            "from": 20260101,
+            "to": 20260131
+          },
+          "path.region": "eu-west"
+        },
+        "response": "200",
+        "media_type": "application/json"
+      },
+      {
+        "id": "g6",
+        "error": null,
+        "param": null,
+        "template": "/search",
+        "operation": "searchOrders",
+        "params": {
+          "query.fields": [
+            "id",
+            "total"
+          ],
+          "query.filter": {
+            "paid": true,
+            "min": 9.5
+          },
+          "query.ids": [
+            3,
+            5,
+            8
+          ],
+          "query.q": "gift+card,2026"
+        },
+        "response": "2XX",
+        "media_type": "text/csv"
+      },
+      {
+        "id": "g7",
+        "error": "PARAM_INVALID",
+        "param": "query.ids",
+        "template": "/search",
+        "operation": "searchOrders",
+        "params": null,
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "g8",
+        "error": "NOT_ACCEPTABLE",
+        "param": null,
+        "template": "/orders/{orderId}",
+        "operation": "getOrder",
+        "params": null,
+        "response": null,
+        "media_type": null
+      }
+    ],
+    "serialized": [
+      {
+        "id": "e1",
+        "error": null,
+        "result": ";from=20260101;to=20260131"
+      },
+      {
+        "id": "e2",
+        "error": null,
+        "result": "ids=3|5|8"
+      },
+      {
+        "id": "e3",
+        "error": null,
+        "result": "filter[paid]=true&filter[min]=9.5"
+      },
+      {
+        "id": "e4",
+        "error": null,
+        "result": "fields=id,total"
+      },
+      {
+        "id": "e5",
+        "error": null,
+        "result": ".gift%20card.a%2Fb"
+      },
+      {
+        "id": "e6",
+        "error": null,
+        "result": "q=gift%20card%2C2026"
+      },
+      {
+        "id": "e7",
+        "error": "STYLE_INVALID",
+        "result": null
+      }
+    ]
+  }
+]

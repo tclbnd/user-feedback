@@ -1,0 +1,124 @@
+[
+  {
+    "file": "basic_openapiro.json",
+    "name": "petstore-basic",
+    "valid": true,
+    "error": null,
+    "requests": [
+      {
+        "id": "r1",
+        "error": null,
+        "param": null,
+        "template": "/pets",
+        "operation": "listPets",
+        "params": {
+          "query.limit": 10,
+          "query.tags": [
+            "cat",
+            "dog"
+          ]
+        },
+        "response": "200",
+        "media_type": "application/json"
+      },
+      {
+        "id": "r2",
+        "error": null,
+        "param": null,
+        "template": "/pets/{petId}",
+        "operation": "showPet",
+        "params": {
+          "path.petId": 42,
+          "header.X-Trace": "t-1"
+        },
+        "response": "200",
+        "media_type": "application/xml"
+      },
+      {
+        "id": "r3",
+        "error": null,
+        "param": null,
+        "template": "/pets",
+        "operation": "listPets",
+        "params": {},
+        "response": "200",
+        "media_type": "application/json"
+      },
+      {
+        "id": "r4",
+        "error": "NOT_FOUND",
+        "param": null,
+        "template": null,
+        "operation": null,
+        "params": null,
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "r5",
+        "error": "METHOD_NOT_ALLOWED",
+        "param": null,
+        "template": "/pets/{petId}",
+        "operation": null,
+        "params": null,
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "r6",
+        "error": "PARAM_INVALID",
+        "param": "path.petId",
+        "template": "/pets/{petId}",
+        "operation": "showPet",
+        "params": null,
+        "response": null,
+        "media_type": null
+      },
+      {
+        "id": "r7",
+        "error": null,
+        "param": null,
+        "template": "/stores/{storeId}/pets/{petId}",
+        "operation": "showStorePet",
+        "params": {
+          "path.petId": 7,
+          "path.storeId": "s1"
+        },
+        "response": "200",
+        "media_type": "application/json"
+      },
+      {
+        "id": "r8",
+        "error": "NOT_ACCEPTABLE",
+        "param": null,
+        "template": "/pets/{petId}",
+        "operation": "showPet",
+        "params": null,
+        "response": null,
+        "media_type": null
+      }
+    ],
+    "serialized": [
+      {
+        "id": "s1",
+        "error": null,
+        "result": "3,4,5"
+      },
+      {
+        "id": "s2",
+        "error": null,
+        "result": "tags=cat&tags=dog"
+      },
+      {
+        "id": "s3",
+        "error": null,
+        "result": "limit=20"
+      },
+      {
+        "id": "s4",
+        "error": null,
+        "result": "true"
+      }
+    ]
+  }
+]
