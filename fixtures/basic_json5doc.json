@@ -1,0 +1,6 @@
+{
+  // 发布配置
+  service: "config-cache",
+  enabled: true,
+  ports: [8080, 8443]
+}

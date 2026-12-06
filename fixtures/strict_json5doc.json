@@ -1,0 +1,10 @@
+/* 灰度发布参数 */
+{
+  true: 'canary',
+  工程: {
+    weight: +.5,
+    "mask": -0x1f,
+    limits: [5., 1e2, Infinity, NaN,],
+  },
+  note: '路径 /api/*',
+}
