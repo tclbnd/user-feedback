@@ -1,0 +1,29 @@
+{
+  "name": "strict_jtdcheck",
+  "operations": [
+    {
+      "op": "check_schema",
+      "schema": {"discriminator": "kind", "mapping": {"a": {"properties": {"kind": {"type": "string"}}}}}
+    },
+    {
+      "op": "check_schema",
+      "schema": {"properties": {"a": {"type": "string"}}, "optionalProperties": {"a": {"type": "string"}}}
+    },
+    {
+      "op": "validate",
+      "schema": {
+        "definitions": {
+          "node": {
+            "properties": {"id": {"type": "uint8"}, "ts": {"type": "timestamp"}},
+            "optionalProperties": {"next": {"ref": "node"}}
+          }
+        },
+        "discriminator": "kind",
+        "mapping": {
+          "item": {"properties": {"payload": {"ref": "node"}}}
+        }
+      },
+      "instance": {"kind": "item", "payload": {"id": 255.0, "ts": "2024-02-29T23:59:59Z", "next": {"id": 256, "ts": "2023-02-29T00:00:00Z", "extra": 1}}}
+    }
+  ]
+}

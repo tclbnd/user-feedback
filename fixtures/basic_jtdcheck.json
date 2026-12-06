@@ -1,0 +1,7 @@
+{
+  "name": "basic_jtdcheck",
+  "operations": [
+    {"op": "check_schema", "schema": {"properties": {"name": {"type": "string"}, "age": {"type": "uint8"}}}},
+    {"op": "validate", "schema": {"properties": {"name": {"type": "string"}, "age": {"type": "uint8"}}}, "instance": {"name": "alice", "age": 30}}
+  ]
+}
