@@ -1,0 +1,41 @@
+{
+  "name": "strict_layout",
+  "operations": [
+    {
+      "op": "process",
+      "pages": [
+        {
+          "page": 1,
+          "width": 100,
+          "height": 100,
+          "blocks": [
+            {"id": "hdr1", "type": "header", "bbox": [0, 0, 100, 6], "text": "Page 1"},
+            {"id": "title1", "type": "title", "bbox": [10, 10, 90, 18], "text": "Paper Title"},
+            {"id": "r1", "type": "paragraph", "bbox": [55, 22, 95, 40], "text": "Right top."},
+            {"id": "l1", "type": "paragraph", "bbox": [5, 22, 45, 40], "text": "Left top."},
+            {"id": "l2", "type": "paragraph", "bbox": [5, 45, 45, 65], "text": "Left bottom."},
+            {"id": "r2", "type": "paragraph", "bbox": [55, 45, 95, 65], "text": "Cross-page token-"},
+            {"id": "ftr1", "type": "footer", "bbox": [0, 94, 100, 100], "text": "Footer 1"}
+          ]
+        },
+        {
+          "page": 2,
+          "width": 100,
+          "height": 100,
+          "blocks": [
+            {"id": "p2_cont", "type": "paragraph", "bbox": [5, 10, 45, 30], "text": "ization works."},
+            {"id": "t1", "type": "table", "bbox": [10, 50, 90, 85], "text": "", "has_header_row": true, "rows": [["K", "V"], ["a", "1"]]}
+          ]
+        },
+        {
+          "page": 3,
+          "width": 100,
+          "height": 100,
+          "blocks": [
+            {"id": "t2", "type": "table", "bbox": [10, 10, 90, 40], "text": "", "has_header_row": true, "rows": [["K", "V"], ["b", "2"]]}
+          ]
+        }
+      ]
+    }
+  ]
+}
