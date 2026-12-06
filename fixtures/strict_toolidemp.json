@@ -1,0 +1,427 @@
+{
+  "name": "refund_agent_retry_storm",
+  "max_entries": 4,
+  "volatile_fields": [
+    "trace_id",
+    "attempt"
+  ],
+  "tools": {
+    "issue_refund": {
+      "mode": "mutating",
+      "ttl": 120
+    },
+    "update_items": {
+      "mode": "mutating",
+      "ttl": 120
+    },
+    "get_order": {
+      "mode": "readonly",
+      "ttl": 30
+    },
+    "quote_shipping": {
+      "mode": "readonly",
+      "ttl": 30
+    }
+  },
+  "events": [
+    {
+      "op": "begin",
+      "id": "s1",
+      "at": 0,
+      "tenant": "acme",
+      "tool": "issue_refund",
+      "key": "rf-1",
+      "args": {
+        "order_id": 100,
+        "amount": 12.0,
+        "notify": true,
+        "trace_id": "t-1"
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "s2",
+      "at": 1,
+      "tenant": "acme",
+      "tool": "issue_refund",
+      "key": "rf-1",
+      "args": {
+        "notify": true,
+        "amount": 12,
+        "order_id": 100,
+        "trace_id": "t-2"
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "s1",
+      "at": 2,
+      "status": "transient_error"
+    },
+    {
+      "op": "begin",
+      "id": "s3",
+      "at": 3,
+      "tenant": "acme",
+      "tool": "issue_refund",
+      "key": "rf-1",
+      "args": {
+        "order_id": 100,
+        "amount": 12.0,
+        "notify": true,
+        "attempt": 2
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "s3",
+      "at": 4,
+      "status": "ok",
+      "result": {
+        "refund_id": "R-9"
+      }
+    },
+    {
+      "op": "begin",
+      "id": "s4",
+      "at": 5,
+      "tenant": "acme",
+      "tool": "issue_refund",
+      "key": "rf-1",
+      "args": {
+        "order_id": 100,
+        "amount": 12.0,
+        "notify": 1
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "s5",
+      "at": 6,
+      "tenant": "acme",
+      "tool": "issue_refund",
+      "key": "rf-1",
+      "args": {
+        "order_id": 100,
+        "amount": 12.0,
+        "notify": true,
+        "attempt": 3
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "r1",
+      "at": 7,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100,
+        "fields": [
+          "items",
+          "total"
+        ]
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "r1",
+      "at": 8,
+      "status": "ok"
+    },
+    {
+      "op": "begin",
+      "id": "u1",
+      "at": 9,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-1",
+      "args": {
+        "order_id": 100,
+        "line": 1,
+        "qty": 0
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "u1",
+      "at": 10,
+      "status": "ok"
+    },
+    {
+      "op": "begin",
+      "id": "r2",
+      "at": 11,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100,
+        "fields": [
+          "items",
+          "total"
+        ]
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "q1",
+      "at": 12,
+      "tenant": "acme",
+      "tool": "quote_shipping",
+      "args": {
+        "order_id": 10,
+        "zone": "EU"
+      },
+      "resources": [
+        "order:10"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "r2",
+      "at": 13,
+      "status": "ok"
+    },
+    {
+      "op": "begin",
+      "id": "u2",
+      "at": 14,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-2",
+      "args": {
+        "order_id": 100,
+        "line": 2,
+        "qty": -0.0
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "u2",
+      "at": 15,
+      "status": "ok"
+    },
+    {
+      "op": "finish",
+      "id": "q1",
+      "at": 16,
+      "status": "ok"
+    },
+    {
+      "op": "begin",
+      "id": "q2",
+      "at": 17,
+      "tenant": "acme",
+      "tool": "quote_shipping",
+      "args": {
+        "zone": "EU",
+        "order_id": 10
+      },
+      "resources": [
+        "order:10"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "r3",
+      "at": 18,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100,
+        "fields": [
+          "items",
+          "total"
+        ]
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "u3",
+      "at": 19,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-3",
+      "args": {
+        "order_id": 100,
+        "line": 3,
+        "qty": 5
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "u3",
+      "at": 20,
+      "status": "rejected",
+      "result": {
+        "reason": "line_locked"
+      }
+    },
+    {
+      "op": "begin",
+      "id": "u4",
+      "at": 21,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-3",
+      "args": {
+        "order_id": 100,
+        "line": 3,
+        "qty": 5
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "x1",
+      "at": 22,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-4",
+      "args": {
+        "order_id": 100,
+        "line": 4,
+        "qty": 1
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "x2",
+      "at": 23,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-5",
+      "args": {
+        "order_id": 100,
+        "line": 5,
+        "qty": 1
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "x3",
+      "at": 24,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-6",
+      "args": {
+        "order_id": 100,
+        "line": 6,
+        "qty": 1
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "x4",
+      "at": 25,
+      "tenant": "acme",
+      "tool": "update_items",
+      "key": "ui-7",
+      "args": {
+        "order_id": 100,
+        "line": 7,
+        "qty": 1
+      },
+      "resources": [
+        "order:100/items"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "x1",
+      "at": 26,
+      "status": "transient_error"
+    },
+    {
+      "op": "begin",
+      "id": "q3",
+      "at": 27,
+      "tenant": "acme",
+      "tool": "quote_shipping",
+      "args": {
+        "order_id": 10,
+        "zone": "EU"
+      },
+      "resources": [
+        "order:10"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "q3",
+      "at": 28,
+      "status": "ok"
+    },
+    {
+      "op": "begin",
+      "id": "q4",
+      "at": 57,
+      "tenant": "acme",
+      "tool": "quote_shipping",
+      "args": {
+        "order_id": 10,
+        "zone": "EU"
+      },
+      "resources": [
+        "order:10"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "q5",
+      "at": 58,
+      "tenant": "acme",
+      "tool": "quote_shipping",
+      "args": {
+        "order_id": 10,
+        "zone": "EU"
+      },
+      "resources": [
+        "order:10"
+      ]
+    }
+  ]
+}
