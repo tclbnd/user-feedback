@@ -1,0 +1,143 @@
+{
+  "name": "strict_dhcplease",
+  "server_id": "10.20.0.10",
+  "offer_hold": 30,
+  "decline_hold": 300,
+  "subnets": [
+    {
+      "cidr": "10.20.0.0/26",
+      "pool": [
+        "10.20.0.10",
+        "10.20.0.14"
+      ],
+      "lease_time": 1000
+    },
+    {
+      "cidr": "10.20.1.0/28",
+      "pool": [
+        "10.20.1.2",
+        "10.20.1.6"
+      ]
+    }
+  ],
+  "static": [
+    {
+      "mac": "00:1a:2b:3c:4d:03",
+      "ip": "10.20.0.11"
+    }
+  ],
+  "events": [
+    {
+      "t": 0,
+      "type": "DISCOVER",
+      "mac": "00:1a:2b:3c:4d:01",
+      "net": "10.20.0.0/26"
+    },
+    {
+      "t": 0,
+      "type": "DISCOVER",
+      "mac": "00:1a:2b:3c:4d:03",
+      "net": "10.20.0.0/26"
+    },
+    {
+      "t": 1,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:01",
+      "net": "10.20.0.0/26",
+      "server_id": "10.20.0.10",
+      "requested_ip": "10.20.0.12"
+    },
+    {
+      "t": 2,
+      "type": "DECLINE",
+      "mac": "00:1a:2b:3c:4d:01",
+      "requested_ip": "10.20.0.12"
+    },
+    {
+      "t": 3,
+      "type": "DISCOVER",
+      "mac": "00:1a:2b:3c:4d:02",
+      "net": "10.20.0.0/26",
+      "requested_ip": "10.20.0.14"
+    },
+    {
+      "t": 4,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:02",
+      "net": "10.20.0.0/26",
+      "server_id": "10.20.0.99",
+      "requested_ip": "10.20.0.14"
+    },
+    {
+      "t": 5,
+      "type": "DISCOVER",
+      "mac": "00:1a:2b:3c:4d:01",
+      "net": "10.20.0.0/26"
+    },
+    {
+      "t": 6,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:01",
+      "net": "10.20.0.0/26",
+      "server_id": "10.20.0.10",
+      "requested_ip": "10.20.0.13"
+    },
+    {
+      "t": 7,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:03",
+      "net": "10.20.0.0/26",
+      "server_id": "10.20.0.10",
+      "requested_ip": "10.20.0.11"
+    },
+    {
+      "t": 8,
+      "type": "REQUEST",
+      "mac": "00:1A:2B:3C:4D:04",
+      "net": "10.20.0.0/26",
+      "requested_ip": "10.20.0.13"
+    },
+    {
+      "t": 9,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:03",
+      "net": "10.20.0.0/26",
+      "requested_ip": "10.20.0.13"
+    },
+    {
+      "t": 600,
+      "type": "STATUS",
+      "mac": "00:1a:2b:3c:4d:01"
+    },
+    {
+      "t": 884,
+      "type": "STATUS",
+      "mac": "00:1a:2b:3c:4d:03"
+    },
+    {
+      "t": 900,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:03",
+      "net": "10.20.0.0/26",
+      "ciaddr": "10.20.0.11"
+    },
+    {
+      "t": 1010,
+      "type": "STATUS",
+      "mac": "00:1a:2b:3c:4d:01"
+    },
+    {
+      "t": 1011,
+      "type": "DISCOVER",
+      "mac": "00:1A:2B:3C:4D:04",
+      "net": "10.20.0.0/26"
+    },
+    {
+      "t": 1012,
+      "type": "REQUEST",
+      "mac": "00:1a:2b:3c:4d:01",
+      "net": "10.20.0.0/26",
+      "ciaddr": "10.20.0.13"
+    }
+  ]
+}
