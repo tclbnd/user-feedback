@@ -1,0 +1,225 @@
+{
+  "name": "strict_entgraph",
+  "entities": [
+    {
+      "entity_id": "q:d",
+      "type": "Person"
+    },
+    {
+      "entity_id": "q:b",
+      "type": "Person"
+    },
+    {
+      "entity_id": "q:c",
+      "type": "Person"
+    },
+    {
+      "entity_id": "q:a",
+      "type": "Person"
+    },
+    {
+      "entity_id": "q:e",
+      "type": "Person"
+    },
+    {
+      "entity_id": "o:x",
+      "type": "Org"
+    },
+    {
+      "entity_id": "o:y",
+      "type": "Org"
+    },
+    {
+      "entity_id": "o:z",
+      "type": "Org"
+    }
+  ],
+  "attributes": [
+    {
+      "entity_id": "q:d",
+      "key": "phone",
+      "value": "555-0101",
+      "updated_at": 300,
+      "priority": 1
+    },
+    {
+      "entity_id": "q:b",
+      "key": "phone",
+      "value": "555-0199",
+      "updated_at": 300,
+      "priority": 2
+    },
+    {
+      "entity_id": "q:c",
+      "key": "phone",
+      "value": "555-0000",
+      "updated_at": 300,
+      "priority": 2
+    },
+    {
+      "entity_id": "q:a",
+      "key": "city",
+      "value": "Lyon",
+      "updated_at": 90
+    },
+    {
+      "entity_id": "q:d",
+      "key": "city",
+      "value": "Paris",
+      "updated_at": 80,
+      "priority": 9
+    },
+    {
+      "entity_id": "o:x",
+      "key": "hq",
+      "value": "Berlin",
+      "updated_at": 10
+    },
+    {
+      "entity_id": "o:y",
+      "key": "hq",
+      "value": "Bonn",
+      "updated_at": 10
+    }
+  ],
+  "edges": [
+    {
+      "src": "q:d",
+      "rel": "knows",
+      "dst": "q:b"
+    },
+    {
+      "src": "q:c",
+      "rel": "works_at",
+      "dst": "o:x"
+    },
+    {
+      "src": "q:b",
+      "rel": "works_at",
+      "dst": "o:x"
+    },
+    {
+      "src": "q:a",
+      "rel": "knows",
+      "dst": "q:e"
+    },
+    {
+      "src": "q:e",
+      "rel": "knows",
+      "dst": "q:c"
+    },
+    {
+      "src": "o:x",
+      "rel": "partner",
+      "dst": "o:y"
+    },
+    {
+      "src": "o:y",
+      "rel": "partner",
+      "dst": "o:z"
+    },
+    {
+      "src": "o:z",
+      "rel": "partner",
+      "dst": "o:x"
+    },
+    {
+      "src": "q:e",
+      "rel": "works_at",
+      "dst": "o:z"
+    },
+    {
+      "src": "q:d",
+      "rel": "works_at",
+      "dst": "o:y"
+    }
+  ],
+  "ops": [
+    {
+      "op": "same_as",
+      "merge_id": "m1",
+      "pairs": [
+        [
+          "q:d",
+          "q:b"
+        ]
+      ]
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m2",
+      "pairs": [
+        [
+          "q:c",
+          "q:d"
+        ]
+      ]
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m3",
+      "pairs": [
+        [
+          "q:a",
+          "o:x"
+        ]
+      ]
+    },
+    {
+      "op": "query",
+      "from": "q:d",
+      "k": 3
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m4",
+      "pairs": [
+        [
+          "o:y",
+          "o:x"
+        ]
+      ]
+    },
+    {
+      "op": "query",
+      "from": "q:e",
+      "k": 2,
+      "rels": [
+        "works_at",
+        "partner"
+      ]
+    },
+    {
+      "op": "split",
+      "merge_id": "m1"
+    },
+    {
+      "op": "split",
+      "merge_id": "m1"
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m1",
+      "pairs": [
+        [
+          "q:a",
+          "q:e"
+        ]
+      ]
+    },
+    {
+      "op": "split",
+      "merge_id": "m9"
+    },
+    {
+      "op": "query",
+      "from": "q:zz",
+      "k": 1
+    },
+    {
+      "op": "query",
+      "from": "q:a",
+      "k": 7
+    }
+  ]
+}

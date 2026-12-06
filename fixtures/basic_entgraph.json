@@ -1,0 +1,70 @@
+{
+  "name": "basic_entgraph",
+  "entities": [
+    {
+      "entity_id": "person:alice",
+      "type": "Person"
+    },
+    {
+      "entity_id": "person:alice_w",
+      "type": "Person"
+    },
+    {
+      "entity_id": "person:bob",
+      "type": "Person"
+    },
+    {
+      "entity_id": "org:acme",
+      "type": "Organization"
+    }
+  ],
+  "attributes": [
+    {
+      "entity_id": "person:alice",
+      "key": "email",
+      "value": "alice@old.example",
+      "updated_at": 100
+    },
+    {
+      "entity_id": "person:alice_w",
+      "key": "email",
+      "value": "alice@acme.example",
+      "updated_at": 200
+    },
+    {
+      "entity_id": "person:bob",
+      "key": "title",
+      "value": "Engineer",
+      "updated_at": 50
+    }
+  ],
+  "edges": [
+    {
+      "src": "person:alice",
+      "rel": "works_at",
+      "dst": "org:acme"
+    },
+    {
+      "src": "person:alice_w",
+      "rel": "knows",
+      "dst": "person:bob"
+    }
+  ],
+  "ops": [
+    {
+      "op": "same_as",
+      "merge_id": "m1",
+      "pairs": [
+        [
+          "person:alice",
+          "person:alice_w"
+        ]
+      ]
+    },
+    {
+      "op": "query",
+      "from": "person:alice_w",
+      "k": 1
+    }
+  ]
+}
