@@ -1,0 +1,7 @@
+{
+  "name": "basic_dkimcanon",
+  "operations": [
+    {"op": "parse_tag_list", "value": "v=1; a=rsa-sha256; d=example.com; s=sel1; h=from:to; bh=abc=; b=xyz="},
+    {"op": "canon_body", "body": "Hello world\r\n\r\n", "algo": "simple"}
+  ]
+}
