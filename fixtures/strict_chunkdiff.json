@@ -1,0 +1,140 @@
+{
+  "name": "strict_chunkdiff",
+  "snapshot": {
+    "version": 5,
+    "vector_store": [
+      "vec-0000000000000000"
+    ],
+    "documents": [
+      {
+        "doc_id": "policy",
+        "chunks": [
+          {
+            "chunk_id": "p",
+            "parent": null,
+            "text": "Refund policy overview"
+          },
+          {
+            "chunk_id": "p.1",
+            "parent": "p",
+            "text": "Refunds within 30 days"
+          },
+          {
+            "chunk_id": "p.1.a",
+            "parent": "p.1",
+            "text": "Legacy clause: refunds within 90 days"
+          },
+          {
+            "chunk_id": "p.1.a.i",
+            "parent": "p.1.a",
+            "text": "Legacy waiver for bulk orders"
+          }
+        ]
+      },
+      {
+        "doc_id": "notes",
+        "chunks": [
+          {
+            "chunk_id": "n1",
+            "parent": null,
+            "text": "Refunds within 30 days"
+          }
+        ]
+      }
+    ]
+  },
+  "batches": [
+    {
+      "batch_id": "s1",
+      "version": 6,
+      "ops": [
+        {
+          "op": "delete_chunk",
+          "doc_id": "policy",
+          "chunk_id": "p.1"
+        }
+      ]
+    },
+    {
+      "batch_id": "s2",
+      "version": 6,
+      "ops": [
+        {
+          "op": "upsert",
+          "doc_id": "notes",
+          "chunks": [
+            {
+              "chunk_id": "n1",
+              "parent": null,
+              "text": "Refunds within 7 days"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "batch_id": "s3",
+      "version": 7,
+      "ops": [
+        {
+          "op": "upsert",
+          "doc_id": "notes",
+          "chunks": [
+            {
+              "chunk_id": "n1",
+              "parent": null,
+              "text": "Refunds within 14 days"
+            }
+          ]
+        },
+        {
+          "op": "delete",
+          "doc_id": "ghost"
+        }
+      ]
+    },
+    {
+      "batch_id": "s4",
+      "version": 8,
+      "ops": [
+        {
+          "op": "upsert",
+          "doc_id": "policy",
+          "chunks": [
+            {
+              "chunk_id": "p",
+              "parent": null,
+              "text": "Refund policy summary"
+            },
+            {
+              "chunk_id": "p.2",
+              "parent": "p",
+              "text": "Store credit"
+            },
+            {
+              "chunk_id": "p.3",
+              "parent": "p",
+              "text": "Gift cards"
+            },
+            {
+              "chunk_id": "p.4",
+              "parent": "p",
+              "text": "Shipping fees"
+            },
+            {
+              "chunk_id": "p.5",
+              "parent": "p",
+              "text": "Contact support"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "queries": [
+    "legacy",
+    "overview",
+    "30",
+    "14"
+  ]
+}
