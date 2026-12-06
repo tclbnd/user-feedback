@@ -1,0 +1,77 @@
+{
+  "name": "basic_tusupload",
+  "requests": [
+    {
+      "at": 0,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": "11"
+      }
+    },
+    {
+      "at": 1,
+      "method": "HEAD",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    },
+    {
+      "at": 2,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "0"
+      },
+      "body": "hello "
+    },
+    {
+      "at": 3,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "0"
+      },
+      "body": "x"
+    },
+    {
+      "at": 4,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "6"
+      },
+      "body": "world"
+    },
+    {
+      "at": 5,
+      "method": "HEAD",
+      "path": "/files/2",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    },
+    {
+      "at": 6,
+      "method": "HEAD",
+      "path": "/files/1",
+      "headers": {}
+    },
+    {
+      "at": 7,
+      "method": "HEAD",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    }
+  ]
+}

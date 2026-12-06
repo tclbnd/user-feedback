@@ -1,0 +1,184 @@
+{
+  "name": "strict_tusupload",
+  "server": {
+    "max_size": 64,
+    "expiration": 600
+  },
+  "requests": [
+    {
+      "at": 0,
+      "method": "OPTIONS",
+      "path": "/files",
+      "headers": {}
+    },
+    {
+      "at": 0,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "tus-resumable": "1.0.0",
+        "upload-defer-length": "1",
+        "upload-metadata": "filename 5oql5ZGKLmNzdg==,draft"
+      }
+    },
+    {
+      "at": 10,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "content-type": "application/offset+octet-stream",
+        "Upload-Offset": "0"
+      },
+      "body": "季度,收入\n"
+    },
+    {
+      "at": 20,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "14",
+        "Upload-Checksum": "sha1 X0B8EpEgxaYLpLWl+qnEXJWKZyw="
+      },
+      "body": "Q1,7\n"
+    },
+    {
+      "at": 30,
+      "method": "PATCH",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "14",
+        "Upload-Length": "19",
+        "Upload-Checksum": "sha256 09k0c7qDNkV+20/j2K9Dx9CJpZLXqnO0YSN9cF2nNpU="
+      },
+      "body": "Q1,7\n"
+    },
+    {
+      "at": 40,
+      "method": "POST",
+      "path": "/files/1",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "X-HTTP-Method-Override": "HEAD"
+      }
+    },
+    {
+      "at": 50,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Length": "4",
+        "Upload-Concat": "partial"
+      },
+      "body": "abcd"
+    },
+    {
+      "at": 60,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": "3",
+        "Upload-Concat": "partial"
+      }
+    },
+    {
+      "at": 70,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Concat": "final;/files/2 /files/3"
+      }
+    },
+    {
+      "at": 80,
+      "method": "PATCH",
+      "path": "/files/3",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "0"
+      },
+      "body": "xyz",
+      "hold": 30
+    },
+    {
+      "at": 90,
+      "method": "DELETE",
+      "path": "/files/3",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    },
+    {
+      "at": 100,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Concat": "final;/files/2 https://up.example/files/3",
+        "Upload-Metadata": "filename 5ZCI5bm2LmJpbg=="
+      }
+    },
+    {
+      "at": 110,
+      "method": "PATCH",
+      "path": "/files/4",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Offset": "7"
+      },
+      "body": ""
+    },
+    {
+      "at": 120,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": "100"
+      }
+    },
+    {
+      "at": 130,
+      "method": "POST",
+      "path": "/files",
+      "headers": {
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": "5"
+      }
+    },
+    {
+      "at": 730,
+      "method": "HEAD",
+      "path": "/files/5",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    },
+    {
+      "at": 740,
+      "method": "DELETE",
+      "path": "/files/2",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    },
+    {
+      "at": 750,
+      "method": "HEAD",
+      "path": "/files/2",
+      "headers": {
+        "Tus-Resumable": "1.0.0"
+      }
+    }
+  ]
+}
