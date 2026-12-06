@@ -1,0 +1,91 @@
+{
+  "dom": {
+    "tag": "main",
+    "id": "root",
+    "children": [
+      {
+        "tag": "article",
+        "id": "lead",
+        "classes": [
+          "card",
+          "pinned"
+        ],
+        "attributes": {
+          "lang": "EN-us",
+          "data-code": "UaX"
+        },
+        "children": [
+          "\n ",
+          {
+            "tag": "img",
+            "id": "cover",
+            "classes": [
+              "hero"
+            ]
+          },
+          {
+            "tag": "p",
+            "id": "caption",
+            "children": [
+              "Caption"
+            ]
+          }
+        ]
+      },
+      "\n",
+      {
+        "tag": "article",
+        "id": "side",
+        "classes": [
+          "card"
+        ],
+        "attributes": {
+          "lang": "enUS",
+          "data-code": "zx"
+        },
+        "children": [
+          {
+            "tag": "p",
+            "id": "brief",
+            "children": [
+              "\t",
+              {
+                "comment": "layout"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tag": "aside",
+        "id": "tail",
+        "classes": [
+          "card"
+        ],
+        "attributes": {
+          "lang": "en-US"
+        },
+        "children": [
+          {
+            "tag": "section",
+            "id": "stub",
+            "children": [
+              {
+                "tag": "img",
+                "id": "tiny"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "selectors": [
+    "main > article.card",
+    "article:has(> img) + :where(article, #tail)",
+    "main > :nth-child(2 of .card, #missing)",
+    "[lang|=en i][data-code^=ua i]",
+    "p:empty",
+    "article:not(main > #side, :unknown)"
+  ]
+}

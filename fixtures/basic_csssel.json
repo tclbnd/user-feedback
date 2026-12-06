@@ -1,0 +1,40 @@
+{
+  "dom": {
+    "tag": "main",
+    "id": "page",
+    "children": [
+      {
+        "tag": "article",
+        "id": "harbor",
+        "classes": [
+          "note"
+        ],
+        "children": [
+          {
+            "tag": "p",
+            "id": "intro",
+            "attributes": {
+              "role": "lead"
+            }
+          }
+        ]
+      },
+      {
+        "tag": "article",
+        "id": "station",
+        "children": [
+          {
+            "tag": "p",
+            "id": "summary"
+          }
+        ]
+      }
+    ]
+  },
+  "selectors": [
+    "article.note",
+    "#summary",
+    "main p[role]",
+    "*"
+  ]
+}
