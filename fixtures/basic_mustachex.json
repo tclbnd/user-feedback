@@ -1,0 +1,4 @@
+{
+  "template": "预约人：{{guest}}\n备注：{{{note}}}{{! preview }}\n",
+  "data": {"guest": "许 & 罗", "note": "<em>靠窗</em>"}
+}

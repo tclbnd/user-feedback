@@ -1,0 +1,5 @@
+{
+  "template": "活动通知\r\n{{#events}}\r\n  {{>event}}\r\n{{/events}}\r\n{{=<% %>=}}\r\n<%^events%>暂无活动<%/events%><%footer%>\r\n",
+  "data": {"footer": "请凭预约入场", "events": [{"title": "展览 & 导览", "seat": "B3"}, {"title": "讲座", "seat": "C1"}]},
+  "partials": {"event": "{{title}}\r\n座位 {{seat}}\r\n"}
+}
