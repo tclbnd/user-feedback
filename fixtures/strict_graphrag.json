@@ -1,0 +1,189 @@
+{
+  "name": "strict_graphrag",
+  "directed": true,
+  "decay": 0.6,
+  "entities": [
+    {
+      "id": "pipl13",
+      "text": "个保法第13条：处理个人信息的合法性基础"
+    },
+    {
+      "id": "consent",
+      "text": "个人同意"
+    },
+    {
+      "id": "pipl14",
+      "text": "个保法第14条：同意应当由个人在充分知情的前提下自愿、明确作出"
+    },
+    {
+      "id": "pipl15",
+      "text": "个保法第15条：个人有权撤回其同意"
+    },
+    {
+      "id": "contract",
+      "text": "合同必需"
+    },
+    {
+      "id": "pipl29",
+      "text": "个保法第29条：处理敏感个人信息应当取得个人的单独同意"
+    },
+    {
+      "id": "sensitive",
+      "text": "敏感个人信息"
+    }
+  ],
+  "relations": [
+    {
+      "id": "d1",
+      "source": "pipl13",
+      "target": "consent",
+      "weight": 1.0,
+      "text": "第13条以同意为首要合法性基础"
+    },
+    {
+      "id": "d2",
+      "source": "consent",
+      "target": "pipl14",
+      "weight": 1.0,
+      "text": "同意的有效要件由第14条规定"
+    },
+    {
+      "id": "d3",
+      "source": "pipl13",
+      "target": "pipl14",
+      "weight": 0.2,
+      "text": "第13条与第14条同属一般规定"
+    },
+    {
+      "id": "d4",
+      "source": "pipl14",
+      "target": "pipl15",
+      "weight": 0.9,
+      "text": "撤回同意以有效同意为前提"
+    },
+    {
+      "id": "d5",
+      "source": "pipl13",
+      "target": "contract",
+      "weight": 0.7,
+      "text": "合同必需为另一合法性基础"
+    },
+    {
+      "id": "d6",
+      "source": "pipl29",
+      "target": "pipl13",
+      "weight": 1.0,
+      "text": "单独同意以一般合法性基础为前提"
+    },
+    {
+      "id": "d7",
+      "source": "pipl29",
+      "target": "sensitive",
+      "weight": 1.0,
+      "text": "第29条适用于敏感个人信息"
+    },
+    {
+      "id": "d8",
+      "source": "pipl15",
+      "target": "consent",
+      "weight": 0.5,
+      "text": "撤回针对此前作出的同意"
+    },
+    {
+      "id": "d9",
+      "source": "pipl13",
+      "target": "consent",
+      "weight": 0.4,
+      "text": "同意条款在第13条中列为第一项"
+    }
+  ],
+  "communities": [
+    {
+      "id": "g0",
+      "level": 0,
+      "parent": null,
+      "rank": 5,
+      "entities": [
+        "sensitive"
+      ],
+      "text": "个人信息处理规则总览"
+    },
+    {
+      "id": "g1",
+      "level": 1,
+      "parent": "g0",
+      "rank": 9,
+      "entities": [
+        "pipl13",
+        "contract"
+      ],
+      "text": "合法性基础"
+    },
+    {
+      "id": "g2",
+      "level": 2,
+      "parent": "g1",
+      "rank": 10,
+      "entities": [
+        "consent",
+        "pipl14",
+        "pipl15"
+      ],
+      "text": "告知同意规则：同意的作出、有效要件与撤回"
+    },
+    {
+      "id": "g3",
+      "level": 1,
+      "parent": "g0",
+      "rank": 4,
+      "entities": [
+        "pipl29"
+      ],
+      "text": "敏感个人信息的特别规则"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "t1",
+      "text": "《个人信息保护法》第十三条规定了处理个人信息的合法性基础，包括取得个人的同意、为订立或者履行个人作为一方当事人的合同所必需、为履行法定职责或者法定义务所必需、为应对突发公共卫生事件所必需等情形。",
+      "entities": [
+        "pipl13",
+        "contract"
+      ]
+    },
+    {
+      "id": "t2",
+      "text": "个人撤回同意的，不影响撤回前基于个人同意已进行的个人信息处理活动的效力。",
+      "entities": [
+        "pipl15"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "s1",
+      "seeds": [
+        "pipl13"
+      ],
+      "budget": 70,
+      "max_hops": 3
+    },
+    {
+      "id": "s2",
+      "seeds": [
+        "pipl15"
+      ],
+      "budget": 60,
+      "community_level": 2
+    },
+    {
+      "id": "s3",
+      "seeds": [
+        "pipl29",
+        "contract"
+      ],
+      "budget": 0,
+      "max_hops": 0
+    }
+  ]
+}

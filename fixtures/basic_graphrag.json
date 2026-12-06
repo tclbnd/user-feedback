@@ -1,0 +1,136 @@
+{
+  "name": "basic_graphrag",
+  "entities": [
+    {
+      "id": "art1165",
+      "text": "民法典第1165条：行为人因过错侵害他人民事权益造成损害的，应当承担侵权责任。"
+    },
+    {
+      "id": "fault",
+      "text": "过错责任原则"
+    },
+    {
+      "id": "art1173",
+      "text": "民法典第1173条：被侵权人对同一损害的发生或者扩大有过错的，可以减轻侵权人的责任。"
+    },
+    {
+      "id": "art1179",
+      "text": "民法典第1179条：侵害他人造成人身损害的，应当赔偿医疗费、护理费、交通费等合理费用。"
+    },
+    {
+      "id": "medical",
+      "text": "医疗费"
+    },
+    {
+      "id": "lostwage",
+      "text": "误工费"
+    }
+  ],
+  "relations": [
+    {
+      "id": "r1",
+      "source": "art1165",
+      "target": "fault",
+      "weight": 1.0,
+      "text": "第1165条确立过错责任原则"
+    },
+    {
+      "id": "r2",
+      "source": "fault",
+      "target": "art1173",
+      "weight": 0.8,
+      "text": "过失相抵是过错责任的延伸"
+    },
+    {
+      "id": "r3",
+      "source": "art1165",
+      "target": "art1179",
+      "weight": 0.6,
+      "text": "责任成立后按第1179条确定赔偿范围"
+    },
+    {
+      "id": "r4",
+      "source": "art1179",
+      "target": "medical",
+      "weight": 0.9,
+      "text": "医疗费属于人身损害赔偿项目"
+    },
+    {
+      "id": "r5",
+      "source": "art1179",
+      "target": "lostwage",
+      "weight": 0.9,
+      "text": "误工费属于人身损害赔偿项目"
+    }
+  ],
+  "communities": [
+    {
+      "id": "c0",
+      "level": 0,
+      "parent": null,
+      "rank": 6,
+      "entities": [],
+      "text": "侵权责任编总则与损害赔偿概览"
+    },
+    {
+      "id": "c1",
+      "level": 1,
+      "parent": "c0",
+      "rank": 8,
+      "entities": [
+        "art1165",
+        "fault",
+        "art1173"
+      ],
+      "text": "责任构成：过错责任与过失相抵"
+    },
+    {
+      "id": "c2",
+      "level": 1,
+      "parent": "c0",
+      "rank": 7,
+      "entities": [
+        "art1179",
+        "medical",
+        "lostwage"
+      ],
+      "text": "人身损害赔偿项目与计算"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "k1",
+      "text": "侵权责任编第一章规定一般条款，过错责任是归责的基本原则。",
+      "entities": [
+        "art1165",
+        "fault"
+      ]
+    },
+    {
+      "id": "k2",
+      "text": "医疗费根据医疗机构出具的收款凭证确定，误工费根据受害人的误工时间和收入状况确定。",
+      "entities": [
+        "medical",
+        "lostwage"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "seeds": [
+        "art1165"
+      ],
+      "budget": 200
+    },
+    {
+      "id": "q2",
+      "seeds": [
+        "medical"
+      ],
+      "budget": 40,
+      "max_hops": 1,
+      "community_level": 0
+    }
+  ]
+}
