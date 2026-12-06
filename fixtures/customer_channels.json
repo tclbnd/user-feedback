@@ -1,0 +1,77 @@
+{
+  "name": "customer_channels_ledger",
+  "description": "同一客户在 App/Web/热线渠道使用不同账号；运营每日核实别名归并，值班撤回一条错误关联后，客服智能体的联系人与所属机构必须回到人工台账。",
+  "manual_ledger": {
+    "customer": "林岚",
+    "canonical_profile": "person:linlan",
+    "verified_accounts": [
+      "person:linlan",
+      "person:linlan_app",
+      "person:linlan_web"
+    ],
+    "contact": {
+      "key": "phone",
+      "value": "138-0000-2222",
+      "source": "person:linlan_app"
+    },
+    "organization": "org:yunqi",
+    "withdrawn_merge_id": "m-bad-hotline",
+    "stray_account": "person:zhou_hotline",
+    "stray_organization": "org:hengyu"
+  },
+  "entities": [
+    { "entity_id": "person:linlan", "type": "Person" },
+    { "entity_id": "person:linlan_app", "type": "Person" },
+    { "entity_id": "person:linlan_web", "type": "Person" },
+    { "entity_id": "person:zhou_hotline", "type": "Person" },
+    { "entity_id": "org:yunqi", "type": "Organization" },
+    { "entity_id": "org:hengyu", "type": "Organization" }
+  ],
+  "attributes": [
+    { "entity_id": "person:linlan", "key": "phone", "value": "138-0000-1111", "updated_at": 100, "priority": 0 },
+    { "entity_id": "person:linlan_app", "key": "phone", "value": "138-0000-2222", "updated_at": 200, "priority": 1 },
+    { "entity_id": "person:linlan_web", "key": "email", "value": "linlan@example.com", "updated_at": 150 },
+    { "entity_id": "person:zhou_hotline", "key": "phone", "value": "139-0000-9999", "updated_at": 300, "priority": 2 },
+    { "entity_id": "org:yunqi", "key": "name", "value": "云启科技", "updated_at": 10 },
+    { "entity_id": "org:hengyu", "key": "name", "value": "恒宇服务", "updated_at": 10 }
+  ],
+  "edges": [
+    { "src": "person:linlan", "rel": "works_at", "dst": "org:yunqi" },
+    { "src": "person:linlan_app", "rel": "works_at", "dst": "org:yunqi" },
+    { "src": "person:linlan_web", "rel": "works_at", "dst": "org:yunqi" },
+    { "src": "person:zhou_hotline", "rel": "works_at", "dst": "org:hengyu" }
+  ],
+  "ops": [
+    {
+      "op": "same_as",
+      "merge_id": "m-app",
+      "pairs": [["person:linlan", "person:linlan_app"]]
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m-web",
+      "pairs": [["person:linlan_app", "person:linlan_web"]]
+    },
+    {
+      "op": "same_as",
+      "merge_id": "m-bad-hotline",
+      "pairs": [["person:linlan_web", "person:zhou_hotline"]]
+    },
+    {
+      "op": "query",
+      "from": "person:linlan",
+      "k": 2,
+      "rels": ["works_at"]
+    },
+    {
+      "op": "split",
+      "merge_id": "m-bad-hotline"
+    },
+    {
+      "op": "query",
+      "from": "person:linlan",
+      "k": 2,
+      "rels": ["works_at"]
+    }
+  ]
+}
