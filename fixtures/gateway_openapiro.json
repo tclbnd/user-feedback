@@ -1,0 +1,71 @@
+{
+  "name": "orders-gateway",
+  "paths": {
+    "/orders/{orderId}": {
+      "parameters": [
+        {"name": "orderId", "in": "path", "required": true, "schema": {"type": "integer"}},
+        {"name": "X-Tenant", "in": "header", "required": true}
+      ],
+      "get": {
+        "operationId": "getOrder",
+        "responses": {"200": {"content": {"application/json": {}, "application/xml": {}, "text/html": {}}}}
+      },
+      "delete": {"responses": {"204": {}}}
+    },
+    "/orders/latest": {
+      "get": {"operationId": "latestOrder", "responses": {"200": {"content": {"application/json": {}}}}}
+    },
+    "/{scope}/orders/{orderId}": {
+      "get": {
+        "operationId": "scopedOrder",
+        "parameters": [
+          {"name": "scope", "in": "path", "required": true},
+          {"name": "orderId", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ]
+      }
+    },
+    "/regions/{region}/orders/{period}": {
+      "get": {
+        "operationId": "regionOrders",
+        "parameters": [
+          {"name": "region", "in": "path", "required": true},
+          {"name": "period", "in": "path", "required": true, "style": "matrix", "explode": true,
+           "schema": {"type": "object", "properties": {"from": {"type": "integer"}, "to": {"type": "integer"}}}}
+        ],
+        "responses": {"200": {"content": {"text/csv": {}, "application/json": {}}}}
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "searchOrders",
+        "parameters": [
+          {"name": "ids", "in": "query", "style": "pipeDelimited", "explode": false, "schema": {"type": "array", "items": {"type": "integer"}}},
+          {"name": "fields", "in": "query", "explode": false, "schema": {"type": "array", "items": {"type": "string"}}},
+          {"name": "filter", "in": "query", "style": "deepObject", "explode": true,
+           "schema": {"type": "object", "properties": {"paid": {"type": "boolean"}, "min": {"type": "number"}}}},
+          {"name": "q", "in": "query", "required": true}
+        ],
+        "responses": {"default": {"content": {"application/problem+json": {}}}, "2XX": {"content": {"application/json": {}, "text/csv": {}}}}
+      }
+    }
+  },
+  "requests": [
+    {"id": "g1", "method": "GET", "path": "/orders/latest", "headers": {"Accept": "application/*;q=0.5, */*;q=0.1"}},
+    {"id": "g2", "method": "GET", "path": "/orders/17", "headers": {"x-tenant": "acme", "Accept": "text/*;q=0.9, application/json;q=0.6, application/xml"}},
+    {"id": "g3", "method": "DELETE", "path": "/orders/17"},
+    {"id": "g4", "method": "GET", "path": "/orders/orders/17"},
+    {"id": "g5", "method": "GET", "path": "/regions/eu-west/orders/;from=20260101;to=20260131", "headers": {"Accept": "application/json, text/csv;q=0"}},
+    {"id": "g6", "method": "GET", "path": "/search?ids=3|5|8&fields=id,total&filter[paid]=true&filter[min]=9.5&q=gift+card%2C2026", "headers": {"Accept": "text/csv;q=0.8, application/json;q=0.4"}},
+    {"id": "g7", "method": "GET", "path": "/search?ids=3|x&q=a"},
+    {"id": "g8", "method": "GET", "path": "/orders/17", "headers": {"X-Tenant": "acme", "Accept": "application/json;q=0, image/*"}}
+  ],
+  "serialize": [
+    {"id": "e1", "name": "period", "in": "path", "style": "matrix", "explode": true, "value": {"from": 20260101, "to": 20260131}},
+    {"id": "e2", "name": "ids", "in": "query", "style": "pipeDelimited", "explode": false, "value": [3, 5, 8]},
+    {"id": "e3", "name": "filter", "in": "query", "style": "deepObject", "explode": true, "value": {"paid": true, "min": 9.5}},
+    {"id": "e4", "name": "fields", "in": "query", "explode": false, "value": ["id", "total"]},
+    {"id": "e5", "name": "tags", "in": "path", "style": "label", "explode": true, "value": ["gift card", "a/b"]},
+    {"id": "e6", "name": "q", "in": "query", "value": "gift card,2026"},
+    {"id": "e7", "name": "region", "in": "header", "style": "form", "value": "eu"}
+  ]
+}

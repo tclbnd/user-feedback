@@ -1,0 +1,52 @@
+{
+  "name": "petstore-basic",
+  "paths": {
+    "/pets": {
+      "get": {
+        "operationId": "listPets",
+        "parameters": [
+          {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+          {"name": "tags", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}}
+        ],
+        "responses": {"200": {"content": {"application/json": {}, "text/csv": {}}}}
+      },
+      "post": {"operationId": "createPet", "responses": {"201": {"content": {"application/json": {}}}}}
+    },
+    "/pets/{petId}": {
+      "get": {
+        "operationId": "showPet",
+        "parameters": [
+          {"name": "petId", "in": "path", "required": true, "schema": {"type": "integer"}},
+          {"name": "X-Trace", "in": "header", "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"content": {"application/json": {}, "application/xml": {}}}}
+      }
+    },
+    "/stores/{storeId}/pets/{petId}": {
+      "get": {
+        "operationId": "showStorePet",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "petId", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {"200": {"content": {"application/json": {}}}}
+      }
+    }
+  },
+  "requests": [
+    {"id": "r1", "method": "GET", "path": "/pets?limit=10&tags=cat&tags=dog", "headers": {"Accept": "application/json"}},
+    {"id": "r2", "method": "GET", "path": "/pets/42", "headers": {"Accept": "application/xml", "X-Trace": "t-1"}},
+    {"id": "r3", "method": "GET", "path": "/pets"},
+    {"id": "r4", "method": "GET", "path": "/owners/1"},
+    {"id": "r5", "method": "DELETE", "path": "/pets/1"},
+    {"id": "r6", "method": "GET", "path": "/pets/abc"},
+    {"id": "r7", "method": "GET", "path": "/stores/s1/pets/7", "headers": {"Accept": "*/*"}},
+    {"id": "r8", "method": "GET", "path": "/pets/5", "headers": {"Accept": "text/html"}}
+  ],
+  "serialize": [
+    {"id": "s1", "name": "ids", "in": "path", "value": [3, 4, 5]},
+    {"id": "s2", "name": "tags", "in": "query", "value": ["cat", "dog"]},
+    {"id": "s3", "name": "limit", "in": "query", "value": 20},
+    {"id": "s4", "name": "X-Flag", "in": "header", "value": true}
+  ]
+}
