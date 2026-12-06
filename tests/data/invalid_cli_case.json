@@ -1,0 +1,6 @@
+{
+  "name": "invalid_cli_fixture",
+  "events": [
+    {"op": "lock", "tx": 1, "res": "db/table/row", "mode": "IS"}
+  ]
+}
