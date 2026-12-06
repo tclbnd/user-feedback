@@ -1,0 +1,9 @@
+{
+  "name": "basic_treechunk",
+  "operations": [
+    {
+      "op": "chunk",
+      "markdown": "# Intro\nHello RAG world.\n"
+    }
+  ]
+}
