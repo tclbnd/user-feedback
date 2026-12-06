@@ -1,0 +1,121 @@
+{
+  "rules": [
+    {
+      "id": "create-discount",
+      "salience": 4,
+      "when": [
+        {
+          "kind": "order",
+          "where": {
+            "@id": "$order",
+            "member": "$member",
+            "phase": "open",
+            "receipt": "$receipt"
+          }
+        },
+        {
+          "kind": "benefit",
+          "where": {
+            "member": "$member",
+            "level": "gold"
+          }
+        },
+        {
+          "kind": "hold",
+          "where": {
+            "order": "$order"
+          },
+          "not": true
+        }
+      ],
+      "then": [
+        {
+          "op": "assert",
+          "id": "$receipt",
+          "kind": "discount",
+          "attrs": {
+            "order": "$order",
+            "amount": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "record-approval",
+      "salience": 8,
+      "when": [
+        {
+          "kind": "discount",
+          "where": {
+            "order": "$order"
+          }
+        },
+        {
+          "kind": "order",
+          "where": {
+            "@id": "$order",
+            "phase": "open"
+          }
+        }
+      ],
+      "then": [
+        {
+          "op": "modify",
+          "id": "$order",
+          "attrs": {
+            "phase": "approved"
+          }
+        }
+      ]
+    }
+  ],
+  "ops": [
+    {
+      "op": "assert",
+      "id": "order-1",
+      "kind": "order",
+      "attrs": {
+        "member": "member-1",
+        "phase": "open",
+        "receipt": "discount-1"
+      }
+    },
+    {
+      "op": "assert",
+      "id": "order-2",
+      "kind": "order",
+      "attrs": {
+        "member": "member-1",
+        "phase": "open",
+        "receipt": "discount-2"
+      }
+    },
+    {
+      "op": "assert",
+      "id": "vip",
+      "kind": "benefit",
+      "attrs": {
+        "member": "member-1",
+        "level": "gold"
+      }
+    },
+    {
+      "op": "assert",
+      "id": "hold-1",
+      "kind": "hold",
+      "attrs": {
+        "order": "order-1"
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "retract",
+      "id": "hold-1"
+    },
+    {
+      "op": "run"
+    }
+  ]
+}

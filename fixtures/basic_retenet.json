@@ -1,0 +1,36 @@
+{
+  "rules": [
+    {
+      "id": "member-offer",
+      "when": [
+        {
+          "kind": "order",
+          "where": {
+            "tier": "gold"
+          }
+        }
+      ]
+    }
+  ],
+  "ops": [
+    {
+      "op": "assert",
+      "id": "order-8",
+      "kind": "order",
+      "attrs": {
+        "tier": "gold"
+      }
+    },
+    {
+      "op": "assert",
+      "id": "order-9",
+      "kind": "order",
+      "attrs": {
+        "tier": "silver"
+      }
+    },
+    {
+      "op": "run"
+    }
+  ]
+}
