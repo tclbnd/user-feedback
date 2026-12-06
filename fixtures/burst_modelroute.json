@@ -1,0 +1,219 @@
+{
+  "name": "burst_modelroute",
+  "breaker": {
+    "window_ms": 10000,
+    "min_calls": 4,
+    "slow_p95_ms": 1500,
+    "open_ms": 5000
+  },
+  "backends": [
+    {
+      "id": "atlas-large",
+      "context_window": 128000,
+      "price_in": 3000,
+      "price_out": 15000,
+      "priority": 5,
+      "features": [
+        "tools",
+        "json_mode",
+        "vision"
+      ]
+    },
+    {
+      "id": "swift-small",
+      "context_window": 16000,
+      "price_in": 500,
+      "price_out": 1500,
+      "priority": 8,
+      "features": [
+        "json_mode"
+      ]
+    },
+    {
+      "id": "edge-mini",
+      "context_window": 8000,
+      "price_in": 100,
+      "price_out": 400,
+      "priority": 1
+    }
+  ],
+  "routes": {
+    "chat": [
+      [
+        "swift-small",
+        "atlas-large"
+      ],
+      [
+        "edge-mini"
+      ]
+    ],
+    "vision": [
+      [
+        "atlas-large"
+      ]
+    ],
+    "cheap": [
+      [
+        "swift-small"
+      ],
+      [
+        "edge-mini"
+      ]
+    ]
+  },
+  "tenants": [
+    {
+      "id": "acme",
+      "budget": 400
+    },
+    {
+      "id": "beta",
+      "budget": 21
+    }
+  ],
+  "events": [
+    {
+      "t": 1000,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 300,
+      "ok": true
+    },
+    {
+      "t": 2000,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 400,
+      "ok": false
+    },
+    {
+      "t": 3000,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 350,
+      "ok": true
+    },
+    {
+      "t": 4000,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 500,
+      "ok": false
+    },
+    {
+      "t": 4500,
+      "type": "route",
+      "id": "b1",
+      "tenant": "acme",
+      "route": "chat",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 9000,
+      "type": "route",
+      "id": "b2",
+      "tenant": "acme",
+      "route": "cheap",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 9100,
+      "type": "route",
+      "id": "b3",
+      "tenant": "acme",
+      "route": "cheap",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 9200,
+      "type": "route",
+      "id": "b4",
+      "tenant": "acme",
+      "route": "cheap",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 9300,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 200,
+      "ok": true
+    },
+    {
+      "t": 9400,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 1600,
+      "ok": true
+    },
+    {
+      "t": 14400,
+      "type": "route",
+      "id": "b5",
+      "tenant": "acme",
+      "route": "cheap",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 14500,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 220,
+      "ok": true
+    },
+    {
+      "t": 14600,
+      "type": "route",
+      "id": "b6",
+      "tenant": "acme",
+      "route": "cheap",
+      "input_tokens": 3000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 14700,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 240,
+      "ok": true
+    },
+    {
+      "t": 15000,
+      "type": "route",
+      "id": "b7",
+      "tenant": "beta",
+      "route": "chat",
+      "input_tokens": 6000,
+      "max_tokens": 2000,
+      "needs": [
+        "tools"
+      ]
+    },
+    {
+      "t": 15100,
+      "type": "route",
+      "id": "b8",
+      "tenant": "beta",
+      "route": "chat",
+      "input_tokens": 2000,
+      "max_tokens": 1000,
+      "needs": [
+        "tools"
+      ]
+    },
+    {
+      "t": 15200,
+      "type": "route",
+      "id": "b9",
+      "tenant": "beta",
+      "route": "vision",
+      "input_tokens": 1,
+      "max_tokens": 1
+    }
+  ]
+}

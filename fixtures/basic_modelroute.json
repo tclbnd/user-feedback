@@ -1,0 +1,136 @@
+{
+  "name": "basic_modelroute",
+  "backends": [
+    {
+      "id": "atlas-large",
+      "context_window": 128000,
+      "price_in": 3000,
+      "price_out": 15000,
+      "priority": 5,
+      "features": [
+        "tools",
+        "json_mode",
+        "vision"
+      ]
+    },
+    {
+      "id": "swift-small",
+      "context_window": 16000,
+      "price_in": 500,
+      "price_out": 1500,
+      "priority": 8,
+      "features": [
+        "json_mode"
+      ]
+    },
+    {
+      "id": "edge-mini",
+      "context_window": 8000,
+      "price_in": 100,
+      "price_out": 400,
+      "priority": 1
+    }
+  ],
+  "routes": {
+    "chat": [
+      [
+        "swift-small",
+        "atlas-large"
+      ],
+      [
+        "edge-mini"
+      ]
+    ],
+    "vision": [
+      [
+        "atlas-large"
+      ]
+    ],
+    "cheap": [
+      [
+        "swift-small"
+      ],
+      [
+        "edge-mini"
+      ]
+    ]
+  },
+  "tenants": [
+    {
+      "id": "acme",
+      "budget": 5000
+    },
+    {
+      "id": "beta",
+      "budget": 100
+    }
+  ],
+  "events": [
+    {
+      "t": 0,
+      "type": "route",
+      "id": "r1",
+      "tenant": "acme",
+      "route": "chat",
+      "input_tokens": 2000,
+      "max_tokens": 1000
+    },
+    {
+      "t": 800,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 420,
+      "ok": true
+    },
+    {
+      "t": 900,
+      "type": "outcome",
+      "backend": "atlas-large",
+      "latency_ms": 900,
+      "ok": true
+    },
+    {
+      "t": 1000,
+      "type": "route",
+      "id": "r2",
+      "tenant": "acme",
+      "route": "vision",
+      "input_tokens": 4000,
+      "max_tokens": 2000,
+      "needs": [
+        "vision"
+      ]
+    },
+    {
+      "t": 1500,
+      "type": "outcome",
+      "backend": "swift-small",
+      "latency_ms": 380,
+      "ok": true
+    },
+    {
+      "t": 2000,
+      "type": "route",
+      "id": "r3",
+      "tenant": "beta",
+      "route": "chat",
+      "input_tokens": 15000,
+      "max_tokens": 2000,
+      "needs": [
+        "json_mode"
+      ]
+    },
+    {
+      "t": 2500,
+      "type": "route",
+      "id": "r4",
+      "tenant": "beta",
+      "route": "vision",
+      "input_tokens": 1000,
+      "max_tokens": 500,
+      "needs": [
+        "tools"
+      ]
+    }
+  ]
+}
