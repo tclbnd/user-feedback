@@ -1,0 +1,23 @@
+{
+  "config": {
+    "total_pages": 8,
+    "page_size": 4,
+    "unit_weight": 3,
+    "tokens_per_page": 2,
+    "max_batch_tokens": 6,
+    "max_active_adapters": 2
+  },
+  "adapters": {
+    "lean": 1
+  },
+  "requests": [
+    {
+      "id": "a",
+      "adapter": "lean",
+      "prompt_tokens": 2,
+      "max_new_tokens": 2,
+      "arrival": 0,
+      "priority": 0
+    }
+  ]
+}
