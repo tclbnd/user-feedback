@@ -1,0 +1,295 @@
+{
+  "name": "strict_expbucket",
+  "salt": "growth-2026q4",
+  "buckets": 1000,
+  "srm_alpha": 0.001,
+  "domains": [
+    {
+      "id": "dom_prompt",
+      "range": [
+        0,
+        450
+      ],
+      "layers": [
+        {
+          "id": "L1_template",
+          "salt": "tpl-7f3a",
+          "experiments": [
+            {
+              "id": "tpl_tone",
+              "control": "ctl",
+              "arms": [
+                {
+                  "name": "ctl",
+                  "range": [
+                    0,
+                    300
+                  ]
+                },
+                {
+                  "name": "warm",
+                  "range": [
+                    300,
+                    600
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "timeout",
+                  "max_degradation": 0.15
+                },
+                {
+                  "metric": "resolve",
+                  "max_degradation": 0.05,
+                  "better": "higher"
+                }
+              ]
+            },
+            {
+              "id": "tpl_len",
+              "control": "ctl",
+              "arms": [
+                {
+                  "name": "ctl",
+                  "range": [
+                    600,
+                    800
+                  ]
+                },
+                {
+                  "name": "short",
+                  "range": [
+                    800,
+                    1000
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "L2_rerank",
+          "salt": "rrk-91c0",
+          "experiments": [
+            {
+              "id": "rerank_mix",
+              "control": "ctl",
+              "arms": [
+                {
+                  "name": "ctl",
+                  "range": [
+                    0,
+                    200
+                  ]
+                },
+                {
+                  "name": "bm25",
+                  "range": [
+                    200,
+                    400
+                  ]
+                },
+                {
+                  "name": "hybrid",
+                  "range": [
+                    400,
+                    1000
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "complaint",
+                  "max_degradation": 0.2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dom_dialog",
+      "range": [
+        450,
+        900
+      ],
+      "layers": [
+        {
+          "id": "L3_policy",
+          "salt": "pol-22d8",
+          "experiments": [
+            {
+              "id": "clarify_first",
+              "control": "ctl",
+              "arms": [
+                {
+                  "name": "ctl",
+                  "range": [
+                    100,
+                    400
+                  ]
+                },
+                {
+                  "name": "clarify",
+                  "range": [
+                    400,
+                    700
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "handoff",
+                  "max_degradation": 0.3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "L4_memory",
+          "salt": "mem-5b10",
+          "experiments": [
+            {
+              "id": "memory_window",
+              "control": "ctl",
+              "arms": [
+                {
+                  "name": "ctl",
+                  "range": [
+                    0,
+                    250
+                  ]
+                },
+                {
+                  "name": "w8",
+                  "range": [
+                    250,
+                    500
+                  ]
+                },
+                {
+                  "name": "w32",
+                  "range": [
+                    500,
+                    1000
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "timeout",
+                  "max_degradation": 0.1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "users": [
+    "uid-1007",
+    "uid-1001",
+    "uid-1013",
+    "uid-1002",
+    "uid-1010",
+    "uid-1004",
+    "uid-1015",
+    "uid-1003",
+    "uid-1011",
+    "uid-1006",
+    "uid-1009",
+    "uid-1012",
+    "uid-1005",
+    "uid-1014",
+    "uid-1008",
+    "用户-甲"
+  ],
+  "observations": [
+    {
+      "experiment": "tpl_tone",
+      "arms": {
+        "ctl": {
+          "users": 3000,
+          "metrics": {
+            "timeout": 60,
+            "resolve": 2400
+          }
+        },
+        "warm": {
+          "users": 3060,
+          "metrics": {
+            "timeout": 66,
+            "resolve": 2200
+          }
+        }
+      }
+    },
+    {
+      "experiment": "rerank_mix",
+      "arms": {
+        "ctl": {
+          "users": 2000,
+          "metrics": {
+            "complaint": 0
+          }
+        },
+        "bm25": {
+          "users": 2050,
+          "metrics": {
+            "complaint": 3
+          }
+        },
+        "hybrid": {
+          "users": 5950,
+          "metrics": {
+            "complaint": 0
+          }
+        }
+      }
+    },
+    {
+      "experiment": "clarify_first",
+      "arms": {
+        "ctl": {
+          "users": 4,
+          "metrics": {
+            "handoff": 1
+          }
+        },
+        "clarify": {
+          "users": 3,
+          "metrics": {
+            "handoff": 1
+          }
+        }
+      }
+    },
+    {
+      "experiment": "memory_window",
+      "arms": {
+        "ctl": {
+          "users": 2500,
+          "metrics": {
+            "timeout": 50
+          }
+        },
+        "w8": {
+          "users": 2700,
+          "metrics": {
+            "timeout": 60
+          }
+        },
+        "w32": {
+          "users": 4800,
+          "metrics": {
+            "timeout": 96
+          }
+        }
+      }
+    }
+  ]
+}

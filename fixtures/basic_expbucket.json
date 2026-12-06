@@ -1,0 +1,126 @@
+{
+  "name": "basic_expbucket",
+  "salt": "growth-2026",
+  "buckets": 100,
+  "domains": [
+    {
+      "id": "main",
+      "range": [
+        0,
+        100
+      ],
+      "layers": [
+        {
+          "id": "dialog",
+          "salt": "layer-dialog",
+          "experiments": [
+            {
+              "id": "followup",
+              "control": "control",
+              "arms": [
+                {
+                  "name": "control",
+                  "range": [
+                    0,
+                    50
+                  ]
+                },
+                {
+                  "name": "ask",
+                  "range": [
+                    50,
+                    100
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "complaint",
+                  "max_degradation": 0.25
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prompt",
+          "salt": "layer-prompt",
+          "experiments": [
+            {
+              "id": "prompt_style",
+              "control": "control",
+              "arms": [
+                {
+                  "name": "control",
+                  "range": [
+                    0,
+                    50
+                  ]
+                },
+                {
+                  "name": "concise",
+                  "range": [
+                    50,
+                    100
+                  ]
+                }
+              ],
+              "guardrails": [
+                {
+                  "metric": "timeout",
+                  "max_degradation": 0.2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "users": [
+    "user-08",
+    "user-03",
+    "user-01",
+    "user-05",
+    "user-02",
+    "user-07",
+    "user-04",
+    "user-06"
+  ],
+  "observations": [
+    {
+      "experiment": "prompt_style",
+      "arms": {
+        "control": {
+          "users": 5000,
+          "metrics": {
+            "timeout": 100
+          }
+        },
+        "concise": {
+          "users": 5100,
+          "metrics": {
+            "timeout": 150
+          }
+        }
+      }
+    },
+    {
+      "experiment": "followup",
+      "arms": {
+        "control": {
+          "users": 5000,
+          "metrics": {
+            "complaint": 50
+          }
+        },
+        "ask": {
+          "users": 5400,
+          "metrics": {
+            "complaint": 54
+          }
+        }
+      }
+    }
+  ]
+}
