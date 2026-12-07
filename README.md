@@ -25,7 +25,26 @@ Python 3.9+ 标准库，UTF-8 JSON 输入，单行 JSON 输出。
 `rse`（相对标准误）和累计 `promotions`，浮点按 binary64 输出。
 算法依据 Flajolet 等（2007）和 Heule、Nunkesser、Hall（EDBT 2013）。
 
+## 草图语义
+
+草图以 64 位哈希的低 `p` 位选取桶，其余高位计算首个 1 位的位置作为
+寄存器值。稀疏模式只在字典中保存非空桶；非空桶超过 `sparse_threshold`
+时一次性展开为稠密寄存器数组并累计一次升级，此后不再回退。
+`occupied` 始终是非空桶数，`promotions` 是累计升级次数。
+
+估计保留原始 HyperLogLog 公式；当原始估计不超过 2.5*m 且存在空桶时，
+改用空桶修正（线性计数）`m * log(m / 空桶数)`。空草图估计为零。
+`rse` 恒为 `1.04 / sqrt(m)`。
+
+`merge` 逐桶取最大值，将同精度 `source` 汇入目标草图，目标自身也会因
+非空桶增长而升级；精度不同报 `INCOMPATIBLE_PRECISION`。
+`intersection` 对去重后的 `names` 组合逐桶取最大值得到并集寄存器，再用
+容斥原理 `Σ(-1)^(k+1) 并集估计` 估算同时触达人数，结果下限为零；
+成员精度不同报 `INCOMPATIBLE_PRECISION`。
+
 错误为 `{"error":{"code":"BAD_FIXTURE"}}` 形式。
 配置错误为 `INVALID_PRECISION`、`INVALID_THRESHOLD`。
 操作错误为 `INVALID_OPERATION`、`UNKNOWN_SKETCH`、
 `INVALID_ITEM`、`INVALID_HASH`、`INCOMPATIBLE_PRECISION`。
+`INVALID_OPERATION` 覆盖未知 `op` 以及缺失或不合法的 `name` /
+`source` / `names`，`UNKNOWN_SKETCH` 专指名称合法但未定义。
