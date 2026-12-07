@@ -1,0 +1,57 @@
+{
+  "name": "basic_bitempmem",
+  "half_life": 100,
+  "operations": [
+    {
+      "op": "assert",
+      "tx": 1,
+      "entity": "user:alice",
+      "attr": "employer",
+      "value": "Acme",
+      "valid_from": 0,
+      "valid_to": null,
+      "source": "hr",
+      "authority": 0,
+      "confidence": 1.0
+    },
+    {
+      "op": "query",
+      "entity": "user:alice",
+      "attr": "employer",
+      "at_valid": 50,
+      "as_of_tx": null
+    },
+    {
+      "op": "assert",
+      "tx": 2,
+      "entity": "user:alice",
+      "attr": "employer",
+      "value": "Beta",
+      "valid_from": 100,
+      "valid_to": null,
+      "source": "hr",
+      "authority": 0,
+      "confidence": 1.0
+    },
+    {
+      "op": "query",
+      "entity": "user:alice",
+      "attr": "employer",
+      "at_valid": 150,
+      "as_of_tx": null
+    },
+    {
+      "op": "query",
+      "entity": "user:alice",
+      "attr": "employer",
+      "at_valid": 50,
+      "as_of_tx": null
+    },
+    {
+      "op": "history",
+      "entity": "user:alice",
+      "attr": "employer",
+      "as_of_tx": null
+    }
+  ]
+}

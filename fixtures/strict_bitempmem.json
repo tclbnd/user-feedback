@@ -1,0 +1,117 @@
+{
+  "name": "strict_bitempmem",
+  "half_life": 100,
+  "operations": [
+    {
+      "op": "assert",
+      "tx": 10,
+      "entity": "user:bob",
+      "attr": "city",
+      "value": "Paris",
+      "valid_from": 0,
+      "valid_to": 1000,
+      "source": "profile",
+      "authority": 0,
+      "confidence": 1.0
+    },
+    {
+      "op": "assert",
+      "tx": 20,
+      "entity": "user:bob",
+      "attr": "city",
+      "value": "Lyon",
+      "valid_from": 200,
+      "valid_to": 300,
+      "source": "profile",
+      "authority": 0,
+      "confidence": 1.0
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "city",
+      "at_valid": 500,
+      "as_of_tx": null
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "city",
+      "at_valid": 250,
+      "as_of_tx": 10
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "city",
+      "at_valid": 1000,
+      "as_of_tx": null
+    },
+    {
+      "op": "retract",
+      "tx": 30,
+      "entity": "user:bob",
+      "attr": "city",
+      "valid_from": 0,
+      "valid_to": 100
+    },
+    {
+      "op": "retract",
+      "tx": 30,
+      "entity": "user:bob",
+      "attr": "city",
+      "valid_from": 400,
+      "valid_to": 500
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "city",
+      "at_valid": 50,
+      "as_of_tx": null
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "city",
+      "at_valid": 50,
+      "as_of_tx": 20
+    },
+    {
+      "op": "audit",
+      "entity": "user:bob",
+      "attr": "city"
+    },
+    {
+      "op": "assert",
+      "tx": 40,
+      "entity": "user:bob",
+      "attr": "diet",
+      "value": "vegan",
+      "valid_from": 0,
+      "valid_to": null,
+      "source": "crm",
+      "authority": 1,
+      "confidence": 0.9
+    },
+    {
+      "op": "assert",
+      "tx": 41,
+      "entity": "user:bob",
+      "attr": "diet",
+      "value": "omnivore",
+      "valid_from": 900,
+      "valid_to": null,
+      "source": "chat",
+      "authority": 1,
+      "confidence": 0.6
+    },
+    {
+      "op": "query",
+      "entity": "user:bob",
+      "attr": "diet",
+      "at_valid": 1000,
+      "as_of_tx": null
+    }
+  ]
+}
