@@ -1,0 +1,4 @@
+{
+  "config": {"num_buckets": 4, "bucket_size": 2},
+  "ops": [["lookup", "page:green"], ["insert", "page:green"], ["lookup", "page:green"]]
+}

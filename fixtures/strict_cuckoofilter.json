@@ -1,0 +1,8 @@
+{
+  "config": {"num_buckets": 4, "bucket_size": 1, "fp_bits": 12, "max_kicks": 2, "seed": 2},
+  "ops": [
+    ["insert", "k20"], ["insert", "k50"], ["snapshot"],
+    ["insert", "k4"], ["snapshot"], ["insert", "k4"], ["snapshot"],
+    ["lookup", "k20"], ["lookup", "k50"], ["delete", "k50"], ["lookup", "k50"]
+  ]
+}
