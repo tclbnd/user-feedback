@@ -1,0 +1,31 @@
+{
+  "name": "multiuser_shared_drive",
+  "resources": {
+    "/team": null,
+    "/team/doc.md": "\"v1\"",
+    "/team/draft.md": "\"draft1\"",
+    "/team/notes.txt": "\"n1\"",
+    "/team/archive": null,
+    "/scratch": null,
+    "/scratch/tmp.txt": "\"t1\""
+  },
+  "operations": [
+    {"op": "LOCK", "path": "/team/doc.md", "owner": "alice", "scope": "exclusive", "depth": "0", "timeout": 120, "now": 0},
+    {"op": "PUT", "path": "/team/doc.md", "etag": "\"bob-v2\"", "now": 1},
+    {"op": "PUT", "path": "/team/doc.md", "etag": "\"alice-v2\"", "if": "(<urn:uuid:00000000-0000-4000-8000-000000000001>)", "now": 3},
+    {"op": "PUT", "path": "/team/doc.md", "etag": "\"bob-v2\"", "if": "([\"v1\"])", "now": 4},
+    {"op": "PUT", "path": "/team/doc.md", "etag": "\"bob-v2\"", "if": "([\"alice-v2\"])", "now": 5},
+    {"op": "UNLOCK", "path": "/team/doc.md", "token": "urn:uuid:00000000-0000-4000-8000-000000000001", "owner": "alice", "now": 6},
+    {"op": "PUT", "path": "/team/doc.md", "etag": "\"bob-v2\"", "if": "([\"alice-v2\"])", "now": 7},
+    {"op": "LOCK", "path": "/team", "owner": "carol", "scope": "shared", "depth": "infinity", "timeout": 600, "now": 10},
+    {"op": "LOCK", "path": "/team", "owner": "dave", "scope": "shared", "depth": "infinity", "timeout": 600, "now": 11},
+    {"op": "MOVE", "path": "/team/draft.md", "destination": "/team/archive/draft.md", "overwrite": true, "if": "(<urn:uuid:00000000-0000-4000-8000-000000000003>)", "now": 12},
+    {"op": "PUT", "path": "/team/notes.txt", "etag": "\"n2\"", "if": "(<urn:uuid:00000000-0000-4000-8000-000000000002>)", "now": 13},
+    {"op": "PUT", "path": "/team/notes.txt", "etag": "\"n3\"", "if": "([\"n2\"])", "now": 14},
+    {"op": "MOVE", "path": "/team/archive/draft.md", "destination": "/team/notes.txt", "overwrite": false, "if": "(<urn:uuid:00000000-0000-4000-8000-000000000003>)", "now": 15},
+    {"op": "LOCK", "path": "/scratch/tmp.txt", "owner": "alice", "scope": "exclusive", "depth": "0", "timeout": 100, "now": 20},
+    {"op": "REFRESH", "path": "/scratch/tmp.txt", "timeout": 50, "now": 21},
+    {"op": "PUT", "path": "/scratch/tmp.txt", "etag": "\"t2\"", "now": 70},
+    {"op": "PUT", "path": "/scratch/tmp.txt", "etag": "\"t2\"", "now": 71}
+  ]
+}
