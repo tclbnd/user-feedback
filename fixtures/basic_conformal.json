@@ -1,0 +1,6 @@
+{
+  "mode": "split",
+  "alpha": 0.5,
+  "calibration": [{"pred": 12, "y": 11}, {"pred": 19, "y": 22}, {"pred": 8, "y": 8}],
+  "test": [{"pred": 14, "y": 15, "group": "零售"}, {"pred": 7, "y": 9, "group": "团购"}, {"pred": 2}]
+}

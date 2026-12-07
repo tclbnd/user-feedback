@@ -1,0 +1,16 @@
+{
+  "mode": "weighted",
+  "base": "cqr",
+  "alpha": 0.4,
+  "calibration": [
+    {"pred": [11, 16], "y": 14, "weight": 3},
+    {"pred": [19, 25], "y": 19, "weight": 1},
+    {"pred": [12, 14], "y": 18, "weight": 1},
+    {"pred": [5, 8], "y": 6, "weight": 5}
+  ],
+  "test": [
+    {"pred": [20, 26], "y": 24, "w_test": 1, "group": "到店"},
+    {"pred": [10, 11], "y": 10, "w_test": 2, "group": "到店"},
+    {"pred": [30, 36], "y": 28, "w_test": 9, "group": "配送"}
+  ]
+}
