@@ -2,9 +2,15 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from mt940 import FormatError, audit
+
+# Multi-line remittance text may contain non-ASCII characters; make sure the
+# JSON report is emitted as UTF-8 even when stdout is a pipe or redirected.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 
 def main():
