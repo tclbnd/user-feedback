@@ -1,0 +1,4 @@
+{
+  "query": "SELECT ?p WHERE { ?p <https://archive.example/name> ?name }",
+  "triples": []
+}

@@ -1,0 +1,78 @@
+{
+  "query": "PREFIX : <https://archive.example/> SELECT ?p ?n WHERE { { ?p :name ?label } UNION { ?p :name ?label } OPTIONAL { ?p :hours ?n FILTER (?n > 3) } } ORDER BY ?p",
+  "triples": [
+    [
+      {
+        "type": "uri",
+        "value": "https://archive.example/ada"
+      },
+      {
+        "type": "uri",
+        "value": "https://archive.example/name"
+      },
+      {
+        "type": "literal",
+        "value": "Ada"
+      }
+    ],
+    [
+      {
+        "type": "uri",
+        "value": "https://archive.example/bo"
+      },
+      {
+        "type": "uri",
+        "value": "https://archive.example/name"
+      },
+      {
+        "type": "literal",
+        "value": "Bo"
+      }
+    ],
+    [
+      {
+        "type": "uri",
+        "value": "https://archive.example/ada"
+      },
+      {
+        "type": "uri",
+        "value": "https://archive.example/hours"
+      },
+      {
+        "type": "literal",
+        "value": "0",
+        "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ],
+    [
+      {
+        "type": "uri",
+        "value": "https://archive.example/ada"
+      },
+      {
+        "type": "uri",
+        "value": "https://archive.example/hours"
+      },
+      {
+        "type": "literal",
+        "value": "7",
+        "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ],
+    [
+      {
+        "type": "uri",
+        "value": "https://archive.example/bo"
+      },
+      {
+        "type": "uri",
+        "value": "https://archive.example/hours"
+      },
+      {
+        "type": "literal",
+        "value": "1",
+        "datatype": "http://www.w3.org/2001/XMLSchema#integer"
+      }
+    ]
+  ]
+}
