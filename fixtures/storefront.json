@@ -1,0 +1,4 @@
+{
+  "template":"<ul>{%- for item in items limit:2 reversed -%}<li class=\"{% cycle 'light', 'shade' %}\">{{ item.title | strip }}: {{ item.price | divided_by: 100.0 }}</li>{%- else -%}<li>售罄</li>{%- endfor -%}</ul>",
+  "context":{"items":[{"title":" Cedar tea ","price":250},{"title":"Mint","price":199}]}
+}

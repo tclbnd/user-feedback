@@ -1,0 +1,1 @@
+{"template":"<h1>{{ store.name | upcase }}</h1>","context":{"store":{"name":"Cedar"}}}
