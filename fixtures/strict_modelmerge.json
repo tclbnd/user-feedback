@@ -1,0 +1,33 @@
+{
+  "jobs": [
+    {"id": "ties-vote", "method": "ties", "density": 0.5,
+     "base": {"attn": [0, 0, 0, 0], "mlp": [1, 1]},
+     "models": [{"name": "code", "weight": 1, "params": {"attn": [1, 0.5, -0.25, 0], "mlp": [1.5, 1]}},
+                {"name": "math", "weight": 1, "params": {"attn": [0.5, 0.75, 2, -0.25], "mlp": [0.75, 2]}},
+                {"name": "chat", "weight": 1, "params": {"attn": [0.25, -2, 0.5, -0.5], "mlp": [2, -1]}}]},
+    {"id": "ties-trim", "method": "ties", "density": 0.7, "lambda": 0.5,
+     "base": {"w": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+     "models": [{"name": "a", "weight": 2, "params": {"w": [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]}},
+                {"name": "b", "weight": 1, "params": {"w": [-1, -2, -3, -4, -5, -6, -7, -8, -9, -10]}}]},
+    {"id": "dare", "method": "dare_linear", "drop_rate": 0.75,
+     "base": {"w": [1, 1, 1, 1]},
+     "models": [{"name": "a", "weight": 1, "params": {"w": [2, 3, 0, 1.5]}, "u": {"w": [0.9, 0.1, 0.75, 0.5]}},
+                {"name": "b", "weight": 0.5, "params": {"w": [0, 1, 1.5, 3]}, "u": {"w": [0.2, 0.8, 0.95, 0.74]}}]},
+    {"id": "dare-ties", "method": "dare_ties", "drop_rate": 0.5,
+     "base": {"w": [0, 0, 0]},
+     "models": [{"name": "a", "weight": 1, "params": {"w": [1, -1, 0.5]}, "u": {"w": [0.5, 0.6, 0.1]}},
+                {"name": "b", "weight": 1, "params": {"w": [-0.25, 0.5, 2]}, "u": {"w": [0.7, 0.9, 0.5]}}]},
+    {"id": "slerp-ortho", "method": "slerp", "t": 0.5,
+     "base": {"w": [3, 0], "b": [1, 1, 0]},
+     "models": [{"name": "it", "weight": 1, "params": {"w": [0, 4], "b": [2, 2, 0]}}]},
+    {"id": "slerp-flip", "method": "slerp", "t": 0.25,
+     "base": {"w": [1, 2, -1]},
+     "models": [{"name": "it", "weight": 1, "params": {"w": [-2, -4, 2]}}]},
+    {"id": "no-density", "method": "ties", "base": {"w": [0]},
+     "models": [{"name": "a", "weight": 1, "params": {"w": [1]}}]},
+    {"id": "ragged", "method": "linear", "base": {"w": [0, 0]},
+     "models": [{"name": "a", "weight": 1, "params": {"w": [1]}}]},
+    {"id": "nan", "method": "linear", "base": {"w": [0, NaN]},
+     "models": [{"name": "a", "weight": 1, "params": {"w": [1, 1]}}]}
+  ]
+}

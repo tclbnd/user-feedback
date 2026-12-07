@@ -1,0 +1,15 @@
+{
+  "jobs": [
+    {"id": "code-math", "method": "linear", "base": {"attn": [0, 0, 0, 0], "mlp": [1, 1]},
+     "models": [{"name": "code", "weight": 1, "params": {"attn": [1, 0, -2, 0.5], "mlp": [1.5, 1]}},
+                {"name": "math", "weight": 0.5, "params": {"attn": [0.5, 0, 1, 0], "mlp": [0.5, 2]}}]},
+    {"id": "scaled", "method": "linear", "lambda": 0.5, "base": {"head": [2, -1, 0]},
+     "models": [{"name": "chat", "weight": 2, "params": {"head": [3, -1, 1]}}]},
+    {"id": "three-way", "method": "linear", "base": {"emb": [0.25, 0.5]},
+     "models": [{"name": "a", "weight": 1, "params": {"emb": [0.75, 0.5]}},
+                {"name": "b", "weight": 1, "params": {"emb": [0.25, 1.5]}},
+                {"name": "c", "weight": 2, "params": {"emb": [-0.25, 0.5]}}]},
+    {"id": "unchanged", "method": "linear", "base": {"norm": [1, 1]},
+     "models": [{"name": "same", "weight": 1, "params": {"norm": [1, 1]}}]}
+  ]
+}
