@@ -1,0 +1,49 @@
+{
+  "config": {
+    "total_pages": 10,
+    "page_size": 4,
+    "unit_weight": 3,
+    "tokens_per_page": 2,
+    "max_batch_tokens": 10,
+    "max_active_adapters": 3
+  },
+  "adapters": {
+    "lean": 1,
+    "wide": 4,
+    "other": 3
+  },
+  "requests": [
+    {
+      "id": "a",
+      "adapter": "lean",
+      "prompt_tokens": 2,
+      "max_new_tokens": 4,
+      "arrival": 0,
+      "priority": 0
+    },
+    {
+      "id": "b",
+      "adapter": "wide",
+      "prompt_tokens": 2,
+      "max_new_tokens": 3,
+      "arrival": 0,
+      "priority": 0
+    },
+    {
+      "id": "c",
+      "adapter": "lean",
+      "prompt_tokens": 2,
+      "max_new_tokens": 3,
+      "arrival": 1,
+      "priority": 0
+    },
+    {
+      "id": "d",
+      "adapter": "other",
+      "prompt_tokens": 2,
+      "max_new_tokens": 2,
+      "arrival": 3,
+      "priority": 0
+    }
+  ]
+}
