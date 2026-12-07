@@ -1,0 +1,27 @@
+{
+  "name": "strict_rougebleu",
+  "operations": [
+    {
+      "op": "bleu",
+      "max_n": 4,
+      "smoothing": "exp",
+      "samples": [
+        {
+          "candidate": "the the the the",
+          "references": ["the cat is on the mat", "a b"]
+        }
+      ]
+    },
+    {
+      "op": "rouge",
+      "metrics": ["rougeL", "rougeLsum"],
+      "lowercase": true,
+      "samples": [
+        {
+          "candidate": "alpha beta\nbeta gamma",
+          "references": ["Alpha beta gamma"]
+        }
+      ]
+    }
+  ]
+}
