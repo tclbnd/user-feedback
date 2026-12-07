@@ -1,0 +1,330 @@
+{
+ "name": "strict_outliercb",
+ "config": {
+  "split_external_local_origin_errors": true,
+  "consecutive_5xx": 3,
+  "consecutive_local_origin_failure": 3,
+  "base_ejection_time_ms": 10000,
+  "max_ejection_time_ms": 25000,
+  "max_ejection_percent": 50,
+  "success_rate_minimum_hosts": 3,
+  "success_rate_request_volume": 10,
+  "success_rate_stdev_factor": 500,
+  "retry_budget_percent": 25.0,
+  "min_retry_concurrency": 2
+ },
+ "hosts": [
+  "a",
+  "b",
+  "c",
+  "d",
+  "e"
+ ],
+ "events": [
+  {
+   "t": 100,
+   "type": "local",
+   "host": "b",
+   "result": "connect_failed",
+   "count": 2
+  },
+  {
+   "t": 100,
+   "type": "response",
+   "host": "b",
+   "status": 200
+  },
+  {
+   "t": 100,
+   "type": "local",
+   "host": "b",
+   "result": "timeout"
+  },
+  {
+   "t": 200,
+   "type": "response",
+   "host": "a",
+   "status": 503,
+   "count": 3
+  },
+  {
+   "t": 300,
+   "type": "response",
+   "host": "c",
+   "status": 503,
+   "count": 3
+  },
+  {
+   "t": 10100,
+   "type": "interval"
+  },
+  {
+   "t": 10200,
+   "type": "local",
+   "host": "b",
+   "result": "connect_failed",
+   "count": 3
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "e",
+   "status": 200,
+   "count": 10
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 200
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 503
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 200
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 503
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 200
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 503
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 200
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 503
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 200
+  },
+  {
+   "t": 10250,
+   "type": "response",
+   "host": "d",
+   "status": 503
+  },
+  {
+   "t": 10300,
+   "type": "interval"
+  },
+  {
+   "t": 30200,
+   "type": "interval"
+  },
+  {
+   "t": 30250,
+   "type": "local",
+   "host": "b",
+   "result": "reset",
+   "count": 3
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "a",
+   "status": 200,
+   "count": 20
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 200
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "c",
+   "status": 503
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "d",
+   "status": 200,
+   "count": 5
+  },
+  {
+   "t": 40000,
+   "type": "response",
+   "host": "e",
+   "status": 200,
+   "count": 20
+  },
+  {
+   "t": 40000,
+   "type": "interval"
+  },
+  {
+   "t": 50000,
+   "type": "retry",
+   "active_requests": 6,
+   "pending_requests": 6
+  },
+  {
+   "t": 50000,
+   "type": "retry",
+   "active_requests": 6,
+   "pending_requests": 6
+  },
+  {
+   "t": 50000,
+   "type": "retry",
+   "active_requests": 6,
+   "pending_requests": 6
+  },
+  {
+   "t": 50000,
+   "type": "retry",
+   "active_requests": 6,
+   "pending_requests": 6
+  },
+  {
+   "t": 50001,
+   "type": "retry_done"
+  },
+  {
+   "t": 50002,
+   "type": "retry",
+   "active_requests": 6,
+   "pending_requests": 6
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "name": "basic_outliercb",
+ "config": {
+  "consecutive_5xx": 3,
+  "base_ejection_time_ms": 10000
+ },
+ "hosts": [
+  "10.0.0.1:8080",
+  "10.0.0.2:8080",
+  "10.0.0.3:8080",
+  "10.0.0.4:8080",
+  "10.0.0.5:8080"
+ ],
+ "events": [
+  {
+   "t": 0,
+   "type": "response",
+   "host": "10.0.0.2:8080",
+   "status": 200,
+   "count": 4
+  },
+  {
+   "t": 100,
+   "type": "response",
+   "host": "10.0.0.1:8080",
+   "status": 503,
+   "count": 3
+  },
+  {
+   "t": 5000,
+   "type": "interval"
+  },
+  {
+   "t": 6000,
+   "type": "response",
+   "host": "10.0.0.1:8080",
+   "status": 200
+  },
+  {
+   "t": 10100,
+   "type": "interval"
+  },
+  {
+   "t": 11000,
+   "type": "retry",
+   "active_requests": 10
+  },
+  {
+   "t": 11001,
+   "type": "retry",
+   "active_requests": 10
+  },
+  {
+   "t": 11002,
+   "type": "retry",
+   "active_requests": 10
+  },
+  {
+   "t": 11003,
+   "type": "retry",
+   "active_requests": 10
+  },
+  {
+   "t": 11004,
+   "type": "retry_done"
+  },
+  {
+   "t": 11005,
+   "type": "retry",
+   "active_requests": 10
+  }
+ ]
+}
