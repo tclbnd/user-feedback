@@ -1,0 +1,290 @@
+{
+ "name": "strict_evalrater",
+ "metric": "ordinal",
+ "categories": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "raters": [
+  "r1",
+  "r2",
+  "r3",
+  "r4",
+  "r5",
+  "r6"
+ ],
+ "items": [
+  {
+   "id": "ans-00",
+   "labels": [
+    5,
+    5,
+    null,
+    null,
+    5,
+    1
+   ]
+  },
+  {
+   "id": "ans-01",
+   "labels": [
+    5,
+    4,
+    4,
+    4,
+    null,
+    2
+   ]
+  },
+  {
+   "id": "ans-02",
+   "labels": [
+    2,
+    null,
+    2,
+    3,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "ans-03",
+   "labels": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    5
+   ]
+  },
+  {
+   "id": "ans-04",
+   "labels": [
+    null,
+    3,
+    3,
+    null,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "ans-05",
+   "labels": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    1
+   ]
+  },
+  {
+   "id": "ans-06",
+   "labels": [
+    4,
+    4,
+    null,
+    4,
+    4,
+    2
+   ]
+  },
+  {
+   "id": "ans-07",
+   "labels": [
+    2,
+    2,
+    2,
+    1,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "ans-08",
+   "labels": [
+    1,
+    null,
+    1,
+    1,
+    null,
+    5
+   ]
+  },
+  {
+   "id": "ans-09",
+   "labels": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    3
+   ]
+  },
+  {
+   "id": "ans-10",
+   "labels": [
+    4,
+    4,
+    4,
+    null,
+    4,
+    2
+   ]
+  },
+  {
+   "id": "ans-11",
+   "labels": [
+    4,
+    5,
+    5,
+    5,
+    5,
+    1
+   ]
+  },
+  {
+   "id": "ans-12",
+   "labels": [
+    null,
+    2,
+    2,
+    2,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "ans-13",
+   "labels": [
+    3,
+    3,
+    2,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "id": "ans-14",
+   "labels": [
+    1,
+    1,
+    null,
+    1,
+    1,
+    5
+   ]
+  },
+  {
+   "id": "ans-15",
+   "labels": [
+    4,
+    5,
+    4,
+    4,
+    null,
+    2
+   ]
+  },
+  {
+   "id": "ans-16",
+   "labels": [
+    5,
+    5,
+    5,
+    5,
+    4,
+    1
+   ]
+  },
+  {
+   "id": "ans-17",
+   "labels": [
+    2,
+    null,
+    2,
+    2,
+    2,
+    4
+   ]
+  },
+  {
+   "id": "ans-18",
+   "labels": [
+    3,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "ans-19",
+   "labels": [
+    null,
+    null,
+    null,
+    4,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "ans-20",
+   "labels": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "ans-21",
+   "labels": [
+    null,
+    4,
+    null,
+    null,
+    2,
+    2
+   ]
+  },
+  {
+   "id": "ans-22",
+   "labels": [
+    1,
+    null,
+    null,
+    null,
+    null,
+    5
+   ]
+  },
+  {
+   "id": "ans-23",
+   "labels": [
+    null,
+    null,
+    5,
+    1,
+    null,
+    1
+   ]
+  }
+ ],
+ "dawid_skene": {
+  "max_iter": 100,
+  "tol": 1e-07,
+  "smoothing": 0.05
+ }
+}

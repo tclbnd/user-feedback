@@ -1,0 +1,79 @@
+{
+ "name": "basic_evalrater",
+ "categories": [
+  "helpful",
+  "partial",
+  "unhelpful"
+ ],
+ "raters": [
+  "ann",
+  "bo",
+  "cy"
+ ],
+ "items": [
+  {
+   "id": "resp-00",
+   "labels": [
+    "helpful",
+    "helpful",
+    "helpful"
+   ]
+  },
+  {
+   "id": "resp-01",
+   "labels": [
+    "partial",
+    "partial",
+    "helpful"
+   ]
+  },
+  {
+   "id": "resp-02",
+   "labels": [
+    "unhelpful",
+    "unhelpful",
+    "unhelpful"
+   ]
+  },
+  {
+   "id": "resp-03",
+   "labels": [
+    "helpful",
+    "partial",
+    "helpful"
+   ]
+  },
+  {
+   "id": "resp-04",
+   "labels": [
+    "partial",
+    "partial",
+    "partial"
+   ]
+  },
+  {
+   "id": "resp-05",
+   "labels": [
+    "unhelpful",
+    "partial",
+    "unhelpful"
+   ]
+  },
+  {
+   "id": "resp-06",
+   "labels": [
+    "helpful",
+    "helpful",
+    "partial"
+   ]
+  },
+  {
+   "id": "resp-07",
+   "labels": [
+    "unhelpful",
+    "unhelpful",
+    "partial"
+   ]
+  }
+ ]
+}
