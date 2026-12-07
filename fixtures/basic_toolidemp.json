@@ -1,0 +1,142 @@
+{
+  "name": "checkout_agent_basic",
+  "max_entries": 8,
+  "tools": {
+    "create_order": {
+      "mode": "mutating",
+      "ttl": 300
+    },
+    "get_order": {
+      "mode": "readonly",
+      "ttl": 60
+    }
+  },
+  "events": [
+    {
+      "op": "begin",
+      "id": "w1",
+      "at": 0,
+      "tenant": "acme",
+      "tool": "create_order",
+      "key": "k-1",
+      "args": {
+        "sku": "A1",
+        "qty": 2
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "w1",
+      "at": 1,
+      "status": "ok",
+      "result": {
+        "order_id": 100
+      }
+    },
+    {
+      "op": "begin",
+      "id": "w2",
+      "at": 5,
+      "tenant": "acme",
+      "tool": "create_order",
+      "key": "k-1",
+      "args": {
+        "qty": 2,
+        "sku": "A1"
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "r1",
+      "at": 6,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "r1",
+      "at": 7,
+      "status": "ok",
+      "result": {
+        "status": "created"
+      }
+    },
+    {
+      "op": "begin",
+      "id": "r2",
+      "at": 20,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "begin",
+      "id": "w3",
+      "at": 21,
+      "tenant": "globex",
+      "tool": "create_order",
+      "key": "k-1",
+      "args": {
+        "sku": "B2",
+        "qty": 1
+      },
+      "resources": [
+        "order:200"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "w3",
+      "at": 22,
+      "status": "ok",
+      "result": {
+        "order_id": 200
+      }
+    },
+    {
+      "op": "begin",
+      "id": "r3",
+      "at": 80,
+      "tenant": "acme",
+      "tool": "get_order",
+      "args": {
+        "order_id": 100
+      },
+      "resources": [
+        "order:100"
+      ]
+    },
+    {
+      "op": "finish",
+      "id": "r3",
+      "at": 81,
+      "status": "ok",
+      "result": {
+        "status": "created"
+      }
+    },
+    {
+      "op": "finish",
+      "id": "ghost",
+      "at": 82,
+      "status": "ok"
+    }
+  ]
+}
