@@ -1,0 +1,46 @@
+{
+ "name": "gateway_basic",
+ "decls": {
+  "req": "map(string, dyn)",
+  "limit": "int",
+  "tags": "list(string)"
+ },
+ "vars": {
+  "req": {
+   "user": {
+    "id": 42,
+    "role": "admin",
+    "groups": [
+     "ops",
+     "billing"
+    ]
+   },
+   "path": "/v1/orders",
+   "amount": 120,
+   "items": [
+    3,
+    5,
+    8
+   ]
+  },
+  "limit": 500,
+  "tags": [
+   "beta",
+   "internal"
+  ]
+ },
+ "exprs": [
+  "req.user.role == \"admin\" && req.amount <= limit",
+  "size(req.user.groups) + size(tags)",
+  "req.items.map(x, x * 2)",
+  "req.items.filter(x, x > 4)",
+  "req.items.all(x, x > 0) && req.items.exists(x, x == 8)",
+  "has(req.user.role) ? req.user.role : \"guest\"",
+  "\"beta\" in tags",
+  "limit - req.amount * 2",
+  "req.path + \"?page=\" + string(2)",
+  "req.missing",
+  "req.items[5]",
+  "req.amount >"
+ ]
+}

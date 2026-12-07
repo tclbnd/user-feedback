@@ -1,0 +1,54 @@
+{
+ "name": "gateway_strict",
+ "decls": {
+  "req": "map(string, dyn)",
+  "quota": "uint",
+  "ratio": "double",
+  "now": "timestamp",
+  "ttl": "duration",
+  "scores": "list(int)",
+  "blob": "bytes"
+ },
+ "vars": {
+  "req": {
+   "user": {
+    "role": "viewer"
+   },
+   "retries": -7,
+   "items": [
+    0,
+    2,
+    5
+   ]
+  },
+  "quota": 18446744073709551615,
+  "ratio": 0.5,
+  "now": "2024-02-28T23:30:00+08:00",
+  "ttl": "1h30m",
+  "scores": [
+   9223372036854775807,
+   1
+  ],
+  "blob": "/wA="
+ },
+ "exprs": [
+  "req.retries / 2",
+  "req.retries % 2",
+  "scores[0] + scores[1]",
+  "quota + 1u",
+  "quota + 1",
+  "ratio * 2",
+  "true == 1",
+  "dyn(1) == 1u",
+  "req.retries / 0 == 1 || req.user.role == \"viewer\"",
+  "req.retries / 0 > 0 && has(req.user.name)",
+  "req.items.exists(i, 10 / i == 5)",
+  "req.items.exists_one(i, 10 / i == 2)",
+  "has(req.profile.email)",
+  "now + ttl",
+  "timestamp(\"2024-03-01T00:00:00Z\") - now",
+  "size(blob)",
+  "1.0 / 0.0",
+  "scores.map(s, s * ratio)"
+ ]
+}
