@@ -1,0 +1,8 @@
+{
+  "locale": "en",
+  "cases": [
+    {"id": "welcome", "pattern": "Welcome, {name}!", "args": {"name": "Lan"}},
+    {"id": "digest", "pattern": "{0} / {1, plural, one {# alert} other {# alerts}}", "args": ["Inbox", 3]},
+    {"id": "tier", "pattern": "{tier, select, preview {Preview} other {Published}}", "args": {"tier": "preview"}}
+  ]
+}

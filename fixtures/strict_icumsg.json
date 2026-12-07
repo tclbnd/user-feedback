@@ -1,0 +1,10 @@
+{
+  "locale": "en",
+  "cases": [
+    {"id": "draft", "pattern": "It's '{draft}' for {name}.", "args": {"name": "Lan"}},
+    {"id": "guests", "pattern": "{n, plural, offset:1 =0 {No guests} one {# guest} other {{team, select, ops {Ops: # guests, {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} / #} other {# guests}}}}", "args": {"n": 5, "team": "ops", "rank": 22}},
+    {"id": "quota", "pattern": "{n, plural, =1.5 {exact #} one {one} other {other #}}", "args": {"n": 1.50}},
+    {"id": "fallback", "pattern": "{plan, select, trial {Trial}}", "args": {"plan": "regular"}},
+    {"id": "next", "locale": "ru", "pattern": "{n, plural, few {# приглашения} other {# приглашений}}", "args": {"n": 23}}
+  ]
+}
