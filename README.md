@@ -22,4 +22,11 @@ prefix_beam_search 返回 `beams:{ids:int[],tokens:str[],log_prob:num}[]`，概�
 同分按词元索引字典序，概率取自然对数，浮点保留六位。
 错误码 `INVALID_TARGET`、`IMPOSSIBLE_ALIGNMENT`，成功为 null。
 
+## 回归样本
+`fixtures/regression_ctcbeam.json` 覆盖三种操作与两种错误码，
+对应报告在 `fixtures/regression_ctcbeam.expected.json`。
+日常回归对照：
+`python3 -B ctcbeam_check.py fixtures/regression_ctcbeam.json | diff - fixtures/regression_ctcbeam.expected.json`
+样本数值可由 `tests/test_ctcbeam.py` 中的全对齐暴力枚举独立核对。
+
 参考 Graves 等（2006）及 Hannun（2017，[CTC](https://distill.pub/2017/ctc/)）。

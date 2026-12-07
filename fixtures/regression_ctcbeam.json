@@ -1,0 +1,12 @@
+{
+  "name": "regression_ctcbeam",
+  "vocab": ["<blk>", "a", "b"],
+  "blank_id": 0,
+  "operations": [
+    {"op": "greedy", "logits": [[0.0, 1.0, 0.5], [1.0, 0.0, 0.5], [0.0, 2.0, 1.0]]},
+    {"op": "ctc_loss", "logits": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]], "target": [1, 2, 1]},
+    {"op": "ctc_loss", "logits": [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "target": [1, 1]},
+    {"op": "ctc_loss", "logits": [[0.0, 1.0, 0.0]], "target": [0]},
+    {"op": "prefix_beam_search", "logits": [[0.0, 1.0, 0.5], [1.0, 0.0, 0.5], [0.0, 2.0, 1.0]], "beam_width": 3}
+  ]
+}

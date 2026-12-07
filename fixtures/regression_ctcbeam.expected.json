@@ -1,0 +1,84 @@
+[
+  {
+    "name": "regression_ctcbeam",
+    "valid": true,
+    "error": null,
+    "results": [
+      {
+        "op": "greedy",
+        "ok": true,
+        "error_code": null,
+        "ids": [
+          1,
+          1
+        ],
+        "tokens": [
+          "a",
+          "a"
+        ],
+        "path_log_prob": -1.768145
+      },
+      {
+        "op": "ctc_loss",
+        "ok": true,
+        "error_code": null,
+        "loss": 1.654334,
+        "log_prob": -1.654334
+      },
+      {
+        "op": "ctc_loss",
+        "ok": false,
+        "error_code": "IMPOSSIBLE_ALIGNMENT",
+        "loss": null,
+        "log_prob": null
+      },
+      {
+        "op": "ctc_loss",
+        "ok": false,
+        "error_code": "INVALID_TARGET",
+        "loss": null,
+        "log_prob": null
+      },
+      {
+        "op": "prefix_beam_search",
+        "ok": true,
+        "error_code": null,
+        "beams": [
+          {
+            "ids": [
+              2,
+              1
+            ],
+            "tokens": [
+              "b",
+              "a"
+            ],
+            "log_prob": -1.587876
+          },
+          {
+            "ids": [
+              1,
+              1
+            ],
+            "tokens": [
+              "a",
+              "a"
+            ],
+            "log_prob": -1.768145
+          },
+          {
+            "ids": [
+              1,
+              2
+            ],
+            "tokens": [
+              "a",
+              "b"
+            ],
+            "log_prob": -1.921044
+          }
+        ]
+      }
+    ]
+  }
+]
