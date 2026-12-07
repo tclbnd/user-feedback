@@ -24,7 +24,7 @@ def main(argv=None):
             result = evaluate(doc)
         except GrpoEvalError as exc:
             result = {"error": exc.code}
-        except (OverflowError, ZeroDivisionError, ValueError):
+        except (OverflowError, ZeroDivisionError, ValueError, TypeError):
             result = {"error": "NUMERIC_ERROR"}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result.get("error") is None else 1
