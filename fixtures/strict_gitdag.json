@@ -1,0 +1,147 @@
+{
+  "name": "strict_gitdag",
+  "commits": [
+    {
+      "id": "r",
+      "parents": [],
+      "time": 100
+    },
+    {
+      "id": "a",
+      "parents": [
+        "r"
+      ],
+      "time": 200
+    },
+    {
+      "id": "x",
+      "parents": [
+        "r"
+      ],
+      "time": 210
+    },
+    {
+      "id": "y",
+      "parents": [
+        "r"
+      ],
+      "time": 220
+    },
+    {
+      "id": "a2",
+      "parents": [
+        "a",
+        "x"
+      ],
+      "time": 300
+    },
+    {
+      "id": "x2",
+      "parents": [
+        "x",
+        "a"
+      ],
+      "time": 310
+    },
+    {
+      "id": "a3",
+      "parents": [
+        "a2"
+      ],
+      "time": 400
+    },
+    {
+      "id": "x3",
+      "parents": [
+        "x2"
+      ],
+      "time": 410
+    },
+    {
+      "id": "s",
+      "parents": [
+        "a3"
+      ],
+      "time": 50
+    },
+    {
+      "id": "t",
+      "parents": [
+        "s"
+      ],
+      "time": 600
+    }
+  ],
+  "queries": [
+    {
+      "op": "merge_base",
+      "commits": [
+        "a3",
+        "x3"
+      ]
+    },
+    {
+      "op": "merge_base",
+      "commits": [
+        "a3",
+        "x3"
+      ],
+      "all": true
+    },
+    {
+      "op": "merge_base",
+      "commits": [
+        "a3",
+        "x3",
+        "y"
+      ],
+      "all": true
+    },
+    {
+      "op": "merge_base",
+      "commits": [
+        "a3",
+        "x3",
+        "y"
+      ],
+      "octopus": true,
+      "all": true
+    },
+    {
+      "op": "independent",
+      "commits": [
+        "a",
+        "x",
+        "a2",
+        "r"
+      ]
+    },
+    {
+      "op": "rev_list",
+      "spec": "a3...x3"
+    },
+    {
+      "op": "rev_list",
+      "spec": "x..a3",
+      "ancestry_path": true
+    },
+    {
+      "op": "rev_list",
+      "spec": "x3~2..a3"
+    },
+    {
+      "op": "rev_list",
+      "spec": "a2..t"
+    },
+    {
+      "op": "rev_list",
+      "spec": "t ^a",
+      "first_parent": true
+    },
+    {
+      "op": "is_ancestor",
+      "a": "a3~1^2",
+      "b": "x3^1"
+    }
+  ]
+}

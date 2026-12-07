@@ -1,0 +1,80 @@
+{
+  "name": "basic_gitdag",
+  "commits": [
+    {
+      "id": "r",
+      "parents": [],
+      "time": 100
+    },
+    {
+      "id": "a",
+      "parents": [
+        "r"
+      ],
+      "time": 200
+    },
+    {
+      "id": "b",
+      "parents": [
+        "a"
+      ],
+      "time": 300
+    },
+    {
+      "id": "f1",
+      "parents": [
+        "a"
+      ],
+      "time": 250
+    },
+    {
+      "id": "f2",
+      "parents": [
+        "f1"
+      ],
+      "time": 320
+    },
+    {
+      "id": "m",
+      "parents": [
+        "b",
+        "f2"
+      ],
+      "time": 400
+    },
+    {
+      "id": "c",
+      "parents": [
+        "m"
+      ],
+      "time": 500
+    }
+  ],
+  "queries": [
+    {
+      "op": "is_ancestor",
+      "a": "a",
+      "b": "c"
+    },
+    {
+      "op": "is_ancestor",
+      "a": "f2",
+      "b": "b"
+    },
+    {
+      "op": "merge_base",
+      "commits": [
+        "b",
+        "f2"
+      ]
+    },
+    {
+      "op": "rev_list",
+      "spec": "b..c"
+    },
+    {
+      "op": "rev_list",
+      "spec": "f1"
+    }
+  ]
+}
