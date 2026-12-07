@@ -1,0 +1,20 @@
+{
+  "op": "encode",
+  "schema": [
+    {
+      "id": 1,
+      "name": "port",
+      "type": "i32",
+      "required": true
+    },
+    {
+      "id": 2,
+      "name": "node",
+      "type": "string"
+    }
+  ],
+  "value": {
+    "port": 8080,
+    "node": "edge"
+  }
+}
