@@ -28,3 +28,18 @@ absorption 含 main_features、positives、false_negatives、absorbed、absorpti
 Bricken 等《Towards Monosemanticity》（2023）的重采样和 Chanin 等（2024）的特征吸收定义。
 
 错误码：BAD_FIXTURE、BAD_SAE、BAD_INPUT、BAD_RESAMPLE、BAD_ABSORPTION。
+
+## 测试
+
+仅用标准库的离线单元测试（含 `fixtures/basic.json`、`fixtures/topk_audit.json`
+的端到端断言、两种架构的前向/并列取舍、FVU、重采样抽样与吸收分析分支、
+全部错误码和 CLI 退出码）：
+
+    python3 -m unittest discover -s tests -v
+
+约定：TopK 编码器按 Gao 等（2024）在 `x - b_dec` 上计算预激活并取最大的 k 个
+原始值，预激活并列时特征编号小者优先；JumpReLU 沿用 `pre >= threshold`
+放行且激活值为原始 `pre`；`mse` 为批 × 输入维的逐元素均方误差，
+`fvu = 重构平方误差和 / 输入相对逐维均值的方差和`（分母为 0 时为 null）；
+重采样的 `draws` 与升序死特征一一对应，按损失质量逆 CDF 抽样，
+新 `W_enc`/`W_dec` 取采样中心化激活的单位方向、`b_enc` 置 0。
