@@ -1,0 +1,16 @@
+{
+  "sketches": {
+    "north": {"p": 5, "sparse_threshold": 5},
+    "south": {"p": 5, "sparse_threshold": 1},
+    "mobile": {"p": 5, "sparse_threshold": 6}
+  },
+  "ops": [
+    {"op": "add", "name": "north", "items": ["帐号-甲", "帐号-乙", "帐号-甲"]},
+    {"op": "add", "name": "south", "items": ["帐号-乙", "帐号-丙", "帐号-丁"]},
+    {"op": "add", "name": "mobile", "items": ["帐号-乙", "帐号-丙"]},
+    {"op": "stats", "name": "south"},
+    {"op": "intersection", "names": ["north", "south", "mobile"]},
+    {"op": "merge", "name": "north", "source": "south"},
+    {"op": "stats", "name": "north"}
+  ]
+}

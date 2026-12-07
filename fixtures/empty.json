@@ -1,0 +1,4 @@
+{
+  "sketches": {"region": {"p": 4}},
+  "ops": [{"op": "stats", "name": "region"}]
+}
