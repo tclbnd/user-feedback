@@ -1,0 +1,143 @@
+{
+  "name": "basic_mvccsnap",
+  "operations": [
+    {
+      "op": "visible",
+      "snapshot": {
+        "xmin": 100,
+        "xmax": 104,
+        "xip": [
+          101
+        ]
+      },
+      "clog": {
+        "90": "committed",
+        "100": "committed",
+        "102": "aborted",
+        "103": "committed"
+      },
+      "tuples": [
+        {
+          "id": "r1",
+          "xmin": 90
+        },
+        {
+          "id": "r2",
+          "xmin": 101
+        },
+        {
+          "id": "r3",
+          "xmin": 102
+        },
+        {
+          "id": "r4",
+          "xmin": 90,
+          "xmax": 100
+        },
+        {
+          "id": "r5",
+          "xmin": 90,
+          "xmax": 102
+        },
+        {
+          "id": "r6",
+          "xmin": 103
+        },
+        {
+          "id": "r7",
+          "xmin": 2
+        }
+      ]
+    },
+    {
+      "op": "schedule",
+      "rows": {
+        "acct:1": "100",
+        "acct:2": "50"
+      },
+      "steps": [
+        {
+          "tx": "A",
+          "action": "begin"
+        },
+        {
+          "tx": "A",
+          "action": "update",
+          "key": "acct:1",
+          "value": "80"
+        },
+        {
+          "tx": "B",
+          "action": "begin"
+        },
+        {
+          "tx": "B",
+          "action": "read",
+          "key": "acct:1"
+        },
+        {
+          "tx": "A",
+          "action": "commit"
+        },
+        {
+          "tx": "B",
+          "action": "read",
+          "key": "acct:1"
+        },
+        {
+          "tx": "B",
+          "action": "delete",
+          "key": "acct:2"
+        },
+        {
+          "tx": "B",
+          "action": "insert",
+          "key": "acct:3",
+          "value": "20"
+        },
+        {
+          "tx": "B",
+          "action": "commit"
+        }
+      ]
+    },
+    {
+      "op": "vacuum",
+      "next_xid": 300,
+      "running": [
+        250
+      ],
+      "clog": {
+        "100": "committed",
+        "120": "committed",
+        "200": "committed",
+        "210": "aborted"
+      },
+      "freeze_min_age": 100,
+      "tuples": [
+        {
+          "id": "v1",
+          "xmin": 100,
+          "xmax": 120
+        },
+        {
+          "id": "v2",
+          "xmin": 120
+        },
+        {
+          "id": "v3",
+          "xmin": 210
+        },
+        {
+          "id": "v4",
+          "xmin": 200,
+          "xmax": 250
+        },
+        {
+          "id": "v5",
+          "xmin": 250
+        }
+      ]
+    }
+  ]
+}

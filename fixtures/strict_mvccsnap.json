@@ -1,0 +1,225 @@
+{
+  "name": "strict_mvccsnap",
+  "operations": [
+    {
+      "op": "visible",
+      "snapshot": {
+        "xmin": 500,
+        "xmax": 505,
+        "xip": [
+          501,
+          502
+        ]
+      },
+      "clog": {
+        "400": "committed",
+        "501": "committed",
+        "503": "committed",
+        "505": "committed"
+      },
+      "current": {
+        "xid": 502,
+        "subxids": [
+          504
+        ],
+        "aborted_subxids": [
+          504
+        ],
+        "cid": 4
+      },
+      "tuples": [
+        {
+          "id": "s1",
+          "xmin": 505
+        },
+        {
+          "id": "s2",
+          "xmin": 400,
+          "xmax": 501
+        },
+        {
+          "id": "s3",
+          "xmin": 502,
+          "cmin": 4
+        },
+        {
+          "id": "s4",
+          "xmin": 502,
+          "xmax": 502,
+          "cmin": 1,
+          "cmax": 4
+        },
+        {
+          "id": "s5",
+          "xmin": 504,
+          "cmin": 1
+        },
+        {
+          "id": "s6",
+          "xmin": 400,
+          "xmax": 504,
+          "cmax": 2
+        },
+        {
+          "id": "s7",
+          "xmin": 400,
+          "xmax": 503,
+          "lock_only": true
+        }
+      ]
+    },
+    {
+      "op": "schedule",
+      "isolation": "repeatable_read",
+      "first_xid": 700,
+      "rows": {
+        "stock:9": "5"
+      },
+      "steps": [
+        {
+          "tx": "R",
+          "action": "begin"
+        },
+        {
+          "tx": "W",
+          "action": "begin",
+          "isolation": "read_committed"
+        },
+        {
+          "tx": "W",
+          "action": "update",
+          "key": "stock:9",
+          "value": "4"
+        },
+        {
+          "tx": "W",
+          "action": "commit"
+        },
+        {
+          "tx": "R",
+          "action": "read",
+          "key": "stock:9"
+        },
+        {
+          "tx": "X",
+          "action": "begin"
+        },
+        {
+          "tx": "X",
+          "action": "read",
+          "key": "stock:9"
+        },
+        {
+          "tx": "R",
+          "action": "update",
+          "key": "stock:9",
+          "value": "3"
+        },
+        {
+          "tx": "R",
+          "action": "commit"
+        },
+        {
+          "tx": "X",
+          "action": "update",
+          "key": "stock:9",
+          "value": "2"
+        },
+        {
+          "tx": "X",
+          "action": "read",
+          "key": "stock:9"
+        },
+        {
+          "tx": "X",
+          "action": "rollback"
+        }
+      ]
+    },
+    {
+      "op": "schedule",
+      "first_xid": 800,
+      "rows": {
+        "order:1": "new"
+      },
+      "steps": [
+        {
+          "tx": "T",
+          "action": "begin"
+        },
+        {
+          "tx": "T",
+          "action": "savepoint",
+          "name": "sp"
+        },
+        {
+          "tx": "T",
+          "action": "update",
+          "key": "order:1",
+          "value": "paid"
+        },
+        {
+          "tx": "T",
+          "action": "rollback_to",
+          "name": "sp"
+        },
+        {
+          "tx": "T",
+          "action": "read",
+          "key": "order:1"
+        },
+        {
+          "tx": "T",
+          "action": "delete",
+          "key": "order:1"
+        },
+        {
+          "tx": "T",
+          "action": "insert",
+          "key": "order:1",
+          "value": "re"
+        },
+        {
+          "tx": "T",
+          "action": "commit"
+        }
+      ]
+    },
+    {
+      "op": "vacuum",
+      "next_xid": 900,
+      "running": [
+        880
+      ],
+      "snapshot_xmins": [
+        850
+      ],
+      "clog": {
+        "700": "committed",
+        "800": "committed",
+        "860": "committed"
+      },
+      "freeze_min_age": 100,
+      "tuples": [
+        {
+          "id": "d1",
+          "xmin": 700,
+          "xmax": 860
+        },
+        {
+          "id": "d2",
+          "xmin": 800,
+          "xmax": 840
+        },
+        {
+          "id": "d3",
+          "xmin": 750
+        },
+        {
+          "id": "d4",
+          "xmin": 700
+        }
+      ]
+    }
+  ]
+}
