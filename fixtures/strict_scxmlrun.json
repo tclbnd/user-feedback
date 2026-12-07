@@ -1,0 +1,33 @@
+{
+  "initial": "desk",
+  "states": [
+    {"id": "desk", "transitions": [{"event": "open", "target": "dispatch"}]},
+    {"id": "dispatch", "type": "compound", "initial": "channels",
+     "onEntry": ["开单"], "onExit": ["离开调度"],
+     "transitions": [
+       {"event": "suspend", "target": "suspended", "actions": ["暂存进度"]},
+       {"event": "done.state.channels", "target": "closed", "actions": ["确认双线结案"]}
+     ],
+     "states": [
+       {"id": "channels", "type": "parallel", "onExit": ["关闭并行通道"],
+        "states": [
+          {"id": "billing", "type": "compound",
+           "states": [
+             {"id": "invoice", "onExit": ["离开发票队列"],
+              "transitions": [{"event": "bill", "target": "charged"}]},
+             {"id": "charged", "type": "final", "onEntry": ["记账完成"]}
+           ]},
+          {"id": "shipping", "type": "compound",
+           "states": [
+             {"id": "packing", "onExit": ["退出装箱"],
+              "transitions": [{"event": "ship", "target": "sent"}]},
+             {"id": "sent", "type": "final", "onEntry": ["成功发货"]}
+           ]}
+        ]},
+       {"id": "checkpoint", "type": "deep", "default": {"target": "channels"}}
+     ]},
+    {"id": "suspended", "transitions": [{"event": "resume", "target": "checkpoint"}]},
+    {"id": "closed", "type": "final", "onEntry": ["关闭工单"]}
+  ],
+  "events": ["open", "bill", "suspend", "resume", "ship", "after"]
+}
