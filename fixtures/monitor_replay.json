@@ -1,0 +1,41 @@
+{
+  "algorithm": "csi",
+  "features": {
+    "latency": {
+      "baseline": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "current": [
+        15,
+        20,
+        45,
+        80
+      ],
+      "edges": [
+        20,
+        40
+      ],
+      "epsilon": 0.001
+    },
+    "score": {
+      "baseline": [
+        0,
+        0,
+        0.5,
+        1,
+        1
+      ],
+      "current": [
+        0.1,
+        0.3,
+        0.7,
+        0.9,
+        1
+      ],
+      "bins": 4
+    }
+  }
+}
