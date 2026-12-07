@@ -1,0 +1,1 @@
+{"op":"ANDNOT","left":{"ranges":[[65532,65544]],"run_optimize":true},"right":[65538,65541],"rank":[65535,65543],"select":[3,4,9]}
