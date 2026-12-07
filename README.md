@@ -1,9 +1,25 @@
 # gpxtrack 航迹报告
 
-运行 `python3 -B gpxtrack_check.py fixtures/river.gpx`，用 Python 3.9+ 标准库读取一份 GPX 1.1。输入是设备原始导出文件。每条 track、每段 segment 均按文件顺序输出，段内序号从 0 开始。命令参数 `--max-speed` 为米每秒，默认 30，`--elevation-threshold` 和 `--tolerance` 为米，默认 3 和 15。参数接受有限非负数。里程报告采用 6371008.8 米的平均地球半径。可以用 `summarize(xml, max_speed, elevation_threshold, tolerance)` 从 Python 调用同一入口。
+运行 `python3 -B gpxtrack_check.py fixtures/river.gpx`，用 Python 3.9+ 标准库读取一份 GPX 1.1。输入是设备原始导出文件。每条 track、每段 segment 均按文件顺序输出，段内序号从 0 开始。命令参数 `--max-speed` 为米每秒，默认 30，`--elevation-threshold` 和 `--tolerance` 为米，默认 3 和 15。三个参数都必须是有限非负数（0 允许），否则输出 `error` 对象并退出 1。里程报告采用 6371008.8 米的平均地球半径。可以用 `summarize(xml, max_speed, elevation_threshold, tolerance)` 从 Python 调用同一入口。
+
+## 分段与溯源
+
+设备何时停采由文件里的 `trkseg` 说了算：里程与升降只在清洗后的段内累计，段与段之间绝不连线，轨迹级里程是各段里程之和。同一个导出里可以有任意多条 track，即使名称完全相同也各自独立出报告。
+
+每段保留三层证据，拿原始文件回来时可逐步定位某个点是在哪一步被拿掉的：`raw` 是原始 `trkpt` 数量，`kept` 是通过清洗、参与统计的点的原始段内序号，`simplified` 是详情页实际画线采用的点（必为 `kept` 的子集，且始终包含段的两个端点），`rejected` 按段内顺序记录被剔除点的 `index` 与 `reason`。`kept` 与 `rejected` 的序号并集恰好覆盖 `0..raw-1`。
+
+## 里程与抽稀
+
+里程按 WGS84 经纬度做 Haversine 球面距离，经度差先归一化到 ±180°，因此跨越 180° 经线的相邻点按短弧计算，不会拉出一条横穿地图的直线。详情页画线前用 Douglas-Peucker 抽稀，点到弦的垂直距离以米为单位在局部等距平面上度量：明显偏离的弯道会保留，直线上的冗余点被剔除，折返路线的拐角和每段端点不会被压成一条直线。
+
+## 清洗规则
+
+原因字段分别用 `coordinate`、`elevation`、`timestamp`、`time`、`speed` 表示点位置、点高程、点时间格式、时间顺序或速度有问题。高程和时间可以缺省：缺高程不影响点入列，缺时间的点同样留在路线里，速度检查会继续回退到上一个带有效时间的保留点。时间倒退（重复或回退的时间戳）记 `time`；当两个有效时间之间的平均速度（到上一个保留点的距离除以时间差）超过 `--max-speed` 时记 `speed`，用来识别几秒内突然飘出很远的点。任何坏记录被剔除后，其后的正常点仍按原流程继续处理。
+
+## 升降统计
+
+平路上的高程抖动不会被逐笔记成爬坡或下坡。算法以死区（lag/zigzag）滤波工作：未确认方向时，一连串小步相对候选段起点累计，真正越过 `--elevation-threshold` 才确认爬升或下降；方向确认后持续延伸当前峰顶或谷底，只有反向回撤越过死区才确认转向，并顺着上一次确认的方向把整段结算到峰顶（或谷底），新段从该极值开始。遇到缺高程的点，先按最后已知极值结算已确认的腿，再断开与后续高程的连接重新开始。
 
 ## Output
 
-根对象的 `tracks` 是列表。每条轨迹有名称 `name`、分段 `segments` 和轨迹级 `distance_m`、`ascent_m`、`descent_m`。每段也有这三个统计字段，单位为米，保留到小数点后三位。段报告的 `raw` 是原始点数，`kept` 列出参与统计的点，`simplified` 列出可用于画线的点。两个索引列表保持原始段内顺序。未命名轨迹的名称为空字符串。
-
-`rejected` 按段内顺序列出被排除的点，每项含 `index` 和 `reason`。原因字段分别用 `coordinate`、`elevation`、`timestamp`、`time`、`speed` 表示点位置、点高程、点时间格式、时间顺序或速度有问题。高程和时间可以缺省。文档或参数整体无法读取时输出一个带 `error` 的对象并退出 1，正常报告退出 0。本地自测用 `python3 -B -m unittest discover -s tests`。
+根对象的 `tracks` 是列表。每条轨迹有名称 `name`、分段 `segments` 和轨迹级 `distance_m`、`ascent_m`、`descent_m`。每段也有这三个统计字段，单位为米，保留到小数点后三位。两个索引列表保持原始段内顺序。未命名轨迹的名称为空字符串。文档或参数整体无法读取时输出一个带 `error` 的对象并退出 1，正常报告退出 0。本地自测用 `python3 -B -m unittest discover -s tests`。
