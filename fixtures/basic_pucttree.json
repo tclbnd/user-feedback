@@ -1,0 +1,9 @@
+{"name": "plan_steps", "root": "q",
+ "nodes": {"q": {"children": ["a", "b", "c"], "priors": [0.5, 0.3, 0.2], "value": 0.1, "terminal": false},
+           "a": {"children": ["a1", "a2"], "priors": [0.6, 0.4], "value": 0.2, "terminal": false},
+           "b": {"children": [], "value": 0.7, "terminal": true},
+           "c": {"children": [], "value": -0.4, "terminal": true},
+           "a1": {"children": [], "value": 0.9, "terminal": true},
+           "a2": {"children": [], "value": -0.6, "terminal": true}},
+ "config": {"simulations": 9, "batch_size": 1, "c_puct": 1.5, "virtual_loss": 1.0,
+            "fpu_mode": "fixed", "fpu_value": 0.0, "fpu_reduction": 0.0}}

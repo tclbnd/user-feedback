@@ -1,0 +1,13 @@
+{"name": "proof_search", "root": "q",
+ "nodes": {"q": {"children": ["s1", "s2", "s3"], "logits": [2.0, 1.2, 0.4], "value": 0.1, "terminal": false},
+           "s1": {"children": ["s1b", "s1a"], "priors": [0.55, 0.45], "value": 0.4, "terminal": false},
+           "s2": {"children": ["s2a", "s2b"], "priors": [0.4, 0.6], "value": 0.35, "terminal": false},
+           "s3": {"children": [], "value": 0.3, "terminal": true},
+           "s1a": {"children": [], "value": 1.0, "terminal": true},
+           "s1b": {"children": ["s1b1", "s1b2"], "logits": [0.0, 0.5], "value": 0.5, "terminal": false},
+           "s1b1": {"children": [], "value": 0.0, "terminal": true},
+           "s1b2": {"children": [], "value": 0.8, "terminal": true},
+           "s2a": {"children": [], "value": 0.9, "terminal": true},
+           "s2b": {"children": [], "value": -0.2, "terminal": true}},
+ "config": {"simulations": 14, "batch_size": 4, "c_puct": 1.25, "virtual_loss": 1.0, "fpu_mode": "reduction",
+            "fpu_value": 0.0, "fpu_reduction": 0.3, "temperature": 0.7, "root_uniform_mix": 0.25}}
