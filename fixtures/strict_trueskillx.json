@@ -1,0 +1,148 @@
+{
+  "players": {
+    "astra": {
+      "mu": 27,
+      "sigma": 5.5
+    },
+    "beacon": {
+      "mu": 16,
+      "sigma": 7.1
+    },
+    "cairn": {
+      "mu": 26,
+      "sigma": 6.2
+    },
+    "dune": {
+      "mu": 19,
+      "sigma": 4.2
+    },
+    "ember": {
+      "mu": 32,
+      "sigma": 5.3
+    }
+  },
+  "events": [
+    {
+      "kind": "quality",
+      "teams": [
+        [
+          "astra",
+          "beacon"
+        ],
+        [
+          "cairn"
+        ],
+        [
+          "dune",
+          "ember"
+        ]
+      ],
+      "weights": [
+        [
+          1,
+          0.35
+        ],
+        [
+          0.8
+        ],
+        [
+          0.45,
+          0.7
+        ]
+      ]
+    },
+    {
+      "kind": "match",
+      "teams": [
+        [
+          "astra",
+          "beacon"
+        ],
+        [
+          "cairn"
+        ],
+        [
+          "dune",
+          "ember"
+        ]
+      ],
+      "ranks": [
+        2,
+        0,
+        0
+      ],
+      "weights": [
+        [
+          1,
+          0.35
+        ],
+        [
+          0.8
+        ],
+        [
+          0.45,
+          0.7
+        ]
+      ]
+    },
+    {
+      "kind": "match",
+      "teams": [
+        [
+          "ember"
+        ],
+        [
+          "beacon",
+          "cairn"
+        ]
+      ],
+      "ranks": [
+        1,
+        0
+      ],
+      "weights": [
+        [
+          1
+        ],
+        [
+          0.25,
+          0.9
+        ]
+      ]
+    },
+    {
+      "kind": "quality",
+      "teams": [
+        [
+          "astra",
+          "beacon"
+        ],
+        [
+          "cairn"
+        ],
+        [
+          "dune",
+          "ember"
+        ]
+      ],
+      "weights": [
+        [
+          1,
+          0.35
+        ],
+        [
+          0.8
+        ],
+        [
+          0.45,
+          0.7
+        ]
+      ]
+    }
+  ],
+  "settings": {
+    "beta": 3.7,
+    "tau": 0.31,
+    "draw_probability": 0.27
+  }
+}

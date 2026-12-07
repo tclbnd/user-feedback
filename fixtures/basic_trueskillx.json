@@ -1,0 +1,12 @@
+{
+  "players": {
+    "zephyr": {},
+    "aurora": {},
+    "drift": {
+      "mu": 28,
+      "sigma": 6
+    }
+  },
+  "events": [],
+  "settings": {}
+}
