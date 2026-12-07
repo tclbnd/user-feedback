@@ -1,0 +1,12 @@
+{
+  "name": "basic_minhashlsh",
+  "documents": [
+    {"doc_id": "d1", "text": "the quick brown fox jumps over the lazy dog"},
+    {"doc_id": "d2", "text": "the quick brown fox jumps over the lazy dog"},
+    {"doc_id": "d3", "text": "unrelated quantum physics lecture notes today"}
+  ],
+  "operations": [
+    {"op": "pair_similarity", "doc_a": "d1", "doc_b": "d2", "shingle_mode": "word", "shingle_k": 2, "num_perm": 32, "seed": 42},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 2, "num_perm": 32, "seed": 42, "bands": 8, "rows": 4, "threshold": 0.8, "verify_mode": "exact"}
+  ]
+}
