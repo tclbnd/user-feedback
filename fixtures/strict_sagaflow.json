@@ -1,0 +1,24 @@
+{
+  "name": "split_fulfillment",
+  "steps": [
+    {"id":"discount","kind":"compensatable","action":"hold_coupon","compensate":"release_coupon"},
+    [
+      {"id":"stock","kind":"compensatable","action":"reserve_stock","compensate":"release_stock"},
+      {"id":"slot","kind":"compensatable","action":"hold_slot","compensate":"release_slot"},
+      {"id":"pack","kind":"compensatable","action":"reserve_packaging","compensate":"release_packaging"}
+    ],
+    {"id":"charge","kind":"pivot","action":"capture_payment"},
+    {"id":"ship","kind":"retriable","action":"request_shipment"}
+  ],
+  "events": [
+    {"event_id":"discount-ok","step":"discount","phase":"forward","attempt":1,"result":"ok"},
+    {"event_id":"slot-ok","step":"slot","phase":"forward","attempt":1,"result":"ok"},
+    {"event_id":"stock-timeout","step":"stock","phase":"forward","attempt":1,"result":"timeout"},
+    {"event_id":"pack-late","step":"pack","phase":"forward","attempt":1,"result":"ok"},
+    {"event_id":"pack-undo","step":"pack","phase":"compensate","attempt":1,"result":"ok"},
+    {"event_id":"stock-undo-fail","step":"stock","phase":"compensate","attempt":1,"result":"fail"},
+    {"event_id":"stock-undo-ok","step":"stock","phase":"compensate","attempt":2,"result":"ok"},
+    {"event_id":"slot-undo","step":"slot","phase":"compensate","attempt":1,"result":"ok"},
+    {"event_id":"discount-undo","step":"discount","phase":"compensate","attempt":1,"result":"ok"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "standard_order",
+  "steps": [
+    {"id":"stock","kind":"compensatable","action":"reserve_stock","compensate":"release_stock"},
+    {"id":"charge","kind":"pivot","action":"capture_payment"},
+    {"id":"ship","kind":"retriable","action":"request_shipment"}
+  ],
+  "events": [
+    {"event_id":"stock-ok","step":"stock","phase":"forward","attempt":1,"result":"ok"},
+    {"event_id":"charge-ok","step":"charge","phase":"forward","attempt":1,"result":"ok"},
+    {"event_id":"ship-ok","step":"ship","phase":"forward","attempt":1,"result":"ok"}
+  ]
+}
