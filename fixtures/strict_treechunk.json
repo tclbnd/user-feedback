@@ -1,0 +1,15 @@
+{
+  "name": "strict_treechunk",
+  "operations": [
+    {
+      "op": "chunk",
+      "config": {"parent_max_chars": 200, "child_max_chars": 60, "child_overlap_chars": 15, "allow_oversize_atomic": true},
+      "markdown": "前言说明文档。\n\n# Guide\n## Auth\n````python\n# not a heading\n```nested```\ndef token():\n    return '中文😀'\n````\n\n| Key | Val |\n| --- | --- |\n| timeout | 30s |\n| retries | 3 |\n\n### Tokens\nalpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma.\n"
+    },
+    {
+      "op": "chunk",
+      "config": {"parent_max_chars": 120, "child_max_chars": 30, "child_overlap_chars": 0, "allow_oversize_atomic": false},
+      "markdown": "# Code\n```txt\nline_one_aaaaaaaaaa\nline_two_bbbbbbbbbb\nline_three_cccccccc\n```\n"
+    }
+  ]
+}
