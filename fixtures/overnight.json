@@ -1,0 +1,69 @@
+{
+  "ops": [
+    {
+      "op": "build",
+      "name": "base",
+      "pairs": [
+        [
+          "冰茶",
+          {
+            "箱": 8
+          }
+        ],
+        [
+          "米",
+          22
+        ],
+        [
+          "茶",
+          null
+        ]
+      ]
+    },
+    {
+      "op": "build",
+      "name": "left",
+      "pairs": [
+        [
+          "冰茶",
+          {
+            "箱": 9
+          }
+        ],
+        [
+          "米",
+          22
+        ],
+        [
+          "茶",
+          null
+        ]
+      ]
+    },
+    {
+      "op": "build",
+      "name": "right",
+      "pairs": [
+        [
+          "茶",
+          null
+        ],
+        [
+          "米",
+          18
+        ]
+      ]
+    },
+    {
+      "op": "merge",
+      "name": "merged",
+      "base": "base",
+      "left": "left",
+      "right": "right"
+    },
+    {
+      "op": "read",
+      "name": "merged"
+    }
+  ]
+}
