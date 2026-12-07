@@ -1,0 +1,15 @@
+{
+  "name": "basic",
+  "sources": [
+    {
+      "id": "news",
+      "base": "https://news.example.com/rss.xml",
+      "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel><title>Example News</title><link>https://news.example.com/</link><item><title>Rate decision announced</title><link>https://news.example.com/2026/03/rates</link><guid>https://news.example.com/2026/03/rates</guid><description>Central bank holds rates.</description><pubDate>Tue, 03 Mar 2026 09:30:00 +0000</pubDate></item><item><title>Weather update</title><link>https://news.example.com/2026/03/weather</link><guid>https://news.example.com/2026/03/weather</guid><description>Rain expected tonight.</description><pubDate>Mon, 02 Mar 2026 18:00:00 +0100</pubDate></item></channel></rss>"
+    },
+    {
+      "id": "blog",
+      "base": "https://blog.example.org/atom.xml",
+      "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Example Blog</title><link rel=\"alternate\" href=\"https://blog.example.org/\"/><id>urn:uuid:7d0c-blog</id><updated>2026-03-03T12:00:00Z</updated><entry><title>Release 2.4</title><id>urn:uuid:7d0c-e1</id><link rel=\"alternate\" href=\"https://blog.example.org/posts/release-2-4\"/><published>2026-03-03T08:00:00Z</published><updated>2026-03-03T10:15:00Z</updated><summary>Notes for 2.4.</summary></entry><entry><title>We are hiring</title><id>urn:uuid:7d0c-e2</id><link href=\"https://blog.example.org/posts/hiring\"/><updated>2026-03-01T07:00:00Z</updated></entry></feed>"
+    }
+  ]
+}

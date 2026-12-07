@@ -1,0 +1,15 @@
+{
+  "name": "mixed",
+  "sources": [
+    {
+      "id": "eng",
+      "base": "https://eng.example.com/feeds/atom.xml",
+      "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:x=\"http://www.w3.org/1999/xhtml\" xml:base=\"/blog/\"><title type=\"html\">Engineering &amp;amp; Ops</title><link rel=\"self\" href=\"atom.xml\"/><link href=\"./\"/><id>tag:eng.example.com,2026:feed</id><updated>2026-03-03T03:00:00Z</updated><entry xml:base=\"2026/\"><id>tag:eng.example.com,2026:release</id><title type=\"html\">&lt;em&gt;Faster&lt;/em&gt;   builds &amp;amp; caches</title><link rel=\"edit\" href=\"/api/posts/17\"/><link rel=\"alternate\" xml:base=\"03/\" href=\"./release?x=1\"/><published>2026-03-02t20:00:00+08:00</published><updated>2026-03-02T23:30:00.250-02:30</updated><summary type=\"xhtml\"><x:div>Cache hits <x:b>doubled</x:b> after the\n   rollout.</x:div></summary></entry><entry><id>tag:eng.example.com,2026:oncall</id><title>On-call   rotation</title><link href=\"../oncall#2026\"/><updated>2026-03-03T02:00:00z</updated></entry></feed>"
+    },
+    {
+      "id": "ops",
+      "base": "https://ops.example.net/status/feed.rss",
+      "xml": "<rss version=\"2.0\"><channel xml:base=\"https://ops.example.net/incidents/\"><title>Ops Status</title><link>.</link><item><title>Release rolled back</title><link>../reports/42</link><guid isPermaLink=\"false\">tag:eng.example.com,2026:release</guid><description>&lt;p&gt;Rolled back &lt;b&gt;2.4&lt;/b&gt; at 21:40.&lt;/p&gt;</description><pubDate>Mon, 2 Mar 26 20:40 EST</pubDate></item><item><title>Database maintenance</title><guid isPermaLink=\"false\">ops-maint-7</guid><pubDate>Tue, 03 Mar 2026 02:00:00 GMT</pubDate></item><item><title>Status page moved</title><guid>/status/v2</guid></item></channel></rss>"
+    }
+  ]
+}
