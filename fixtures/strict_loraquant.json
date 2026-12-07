@@ -1,0 +1,50 @@
+{
+  "name": "strict_loraquant",
+  "operations": [
+    {
+      "op": "quantize",
+      "weight": [
+        [-1.0, -0.525, 0.0, 0.16, 0.72],
+        [0.0, 0.0, 0.0, 2.5, 5.0]
+      ],
+      "scheme": "nf4",
+      "group_size": 4,
+      "double_quant": true,
+      "dq_block_size": 2
+    },
+    {
+      "op": "quantize",
+      "weight": [[3.5, 3.5, 3.5], [1.0, 4.0, 7.0]],
+      "scheme": "int4_asym",
+      "group_size": 3
+    },
+    {
+      "op": "merge_audit",
+      "weight": [[0.8, -0.4, 0.2], [-0.5, 0.9, -0.1]],
+      "scheme": "nf4",
+      "group_size": 3,
+      "double_quant": true,
+      "dq_block_size": 2,
+      "mode": "dequant_then_merge",
+      "adapters": [
+        {"name": "a1", "r": 2, "alpha": 4.0, "rslora": false, "B": [[0.5, -0.2], [0.1, 0.4]], "A": [[0.3, 0.1, -0.2], [0.2, -0.5, 0.4]]},
+        {"name": "a2", "r": 4, "alpha": 2.0, "rslora": true, "B": [[0.2, 0.0, -0.1, 0.3], [0.1, 0.2, 0.0, -0.2]], "A": [[0.1, 0.2, 0.3], [-0.1, 0.0, 0.2], [0.4, -0.2, 0.1], [0.0, 0.3, -0.1]]}
+      ],
+      "input_vec": [1.0, -0.5, 2.0]
+    },
+    {
+      "op": "merge_audit",
+      "weight": [[0.8, -0.4, 0.2], [-0.5, 0.9, -0.1]],
+      "scheme": "nf4",
+      "group_size": 3,
+      "double_quant": true,
+      "dq_block_size": 2,
+      "mode": "merge_then_quant",
+      "adapters": [
+        {"name": "a1", "r": 2, "alpha": 4.0, "rslora": false, "B": [[0.5, -0.2], [0.1, 0.4]], "A": [[0.3, 0.1, -0.2], [0.2, -0.5, 0.4]]},
+        {"name": "a2", "r": 4, "alpha": 2.0, "rslora": true, "B": [[0.2, 0.0, -0.1, 0.3], [0.1, 0.2, 0.0, -0.2]], "A": [[0.1, 0.2, 0.3], [-0.1, 0.0, 0.2], [0.4, -0.2, 0.1], [0.0, 0.3, -0.1]]}
+      ],
+      "input_vec": [1.0, -0.5, 2.0]
+    }
+  ]
+}

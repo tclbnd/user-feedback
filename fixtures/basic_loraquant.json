@@ -1,0 +1,11 @@
+{
+  "name": "basic_loraquant",
+  "operations": [
+    {
+      "op": "quantize",
+      "weight": [[-0.7, 0.0, 0.7], [0.35, -0.35, 0.7]],
+      "scheme": "int4_sym",
+      "group_size": 6
+    }
+  ]
+}
