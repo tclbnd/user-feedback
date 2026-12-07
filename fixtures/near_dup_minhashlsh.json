@@ -1,0 +1,17 @@
+{
+  "name": "near_dup_minhashlsh",
+  "documents": [
+    {"doc_id": "n1", "text": "the quick brown fox jumps over the lazy dog again"},
+    {"doc_id": "n2", "text": "the quick brown fox jumps over the lazy dog today"},
+    {"doc_id": "n3", "text": "the quick brown fox jumps over the lazy dog"},
+    {"doc_id": "n4", "text": "unrelated quantum physics lecture notes today"},
+    {"doc_id": "n5", "text": "the quick brown fox jumps over the lazy dog again"}
+  ],
+  "operations": [
+    {"op": "pair_similarity", "doc_a": "n1", "doc_b": "n2", "shingle_mode": "word", "shingle_k": 2, "num_perm": 128, "seed": 42},
+    {"op": "pair_similarity", "doc_a": "n1", "doc_b": "n4", "shingle_mode": "word", "shingle_k": 2, "num_perm": 128, "seed": 42},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 2, "num_perm": 64, "seed": 42, "bands": 16, "rows": 4, "threshold": 0.7, "verify_mode": "exact"},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 2, "num_perm": 64, "seed": 42, "bands": 16, "rows": 4, "threshold": 0.95, "verify_mode": "exact"},
+    {"op": "deduplicate", "shingle_mode": "word", "shingle_k": 2, "num_perm": 64, "seed": 42, "bands": 16, "rows": 4, "threshold": 0.7, "verify_mode": "exact", "keep_policy": "longest"}
+  ]
+}
