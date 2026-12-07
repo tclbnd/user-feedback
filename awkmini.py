@@ -34,20 +34,27 @@ def parse(program):
         elif first in {"BEGIN", "END"}:
             phase, patterns = first, ()
         elif first.startswith("/"):
-            phase, patterns = "row", (compile_ere(first[1:-1]),)
+            phase = "row"
+            start = compile_ere(first[1:-1])
             if tokens and tokens[0] == ",":
                 tokens.popleft()
                 end = tokens.popleft()
                 if not end.startswith("/"):
                     raise ValueError("expected range end")
-                patterns += (compile_ere(end[1:-1]),)
-            if not tokens or tokens[0] == ";":
-                yield phase, patterns, [("print", [])]
-                continue
+                patterns = (start, compile_ere(end[1:-1]))
+            else:
+                patterns = (start,)
         else:
             raise ValueError("expected rule")
-        if tokens.popleft() != "{":
+        if phase in {"BEGIN", "END"}:
+            while tokens and tokens[0] == ";":
+                tokens.popleft()
+        elif patterns and (not tokens or tokens[0] == ";"):
+            yield phase, patterns, [("print", [])]
+            continue
+        if not tokens or tokens[0] != "{":
             raise ValueError("expected action")
+        tokens.popleft()
         actions, statement = [], []
         while True:
             token = tokens.popleft()
@@ -67,10 +74,30 @@ def compile_ere(source):
 
 
 def records(text, rs):
-    rows = text.split(rs or "\n\n")
-    if rows[-1] == "":
-        rows.pop()
-    return rows
+    if rs == "":
+        # Paragraph mode: one or more blank lines separate records.  A
+        # blank line may be empty or contain only spaces/tabs, and leading
+        # or trailing blank lines never yield records of their own.
+        rows, current = [], []
+        for line in text.split("\n"):
+            if line.strip(" \t") == "":
+                if current:
+                    rows.append("\n".join(current))
+                    current = []
+            else:
+                current.append(line)
+        if current:
+            rows.append("\n".join(current))
+        return rows
+    if rs == "\n":
+        rows = text.split("\n")
+        if rows and rows[-1] == "":
+            rows.pop()
+        return rows
+    parts = text.split(rs)
+    if parts and parts[-1] == "":
+        parts.pop()
+    return parts
 
 
 class Report:
@@ -80,15 +107,29 @@ class Report:
         self.raw, self.fields = "", []
         self.output = []
 
+    def split_fields(self, raw):
+        fs = self.options["FS"]
+        paragraph = self.options["RS"] == ""
+        if fs == " ":
+            # POSIX default splitting: runs of blanks, ignoring leading and
+            # trailing blanks.  In paragraph mode newlines split too.
+            blanks = "[ \t\n]+" if paragraph else "[ \t]+"
+            stripped = raw.strip(" \t\n" if paragraph else " \t")
+            if not stripped:
+                return []
+            return re.split(blanks, stripped)
+        if not raw:
+            return []
+        if not fs:
+            return list(raw)
+        pattern = re.escape(fs) if len(fs) == 1 else "(?:%s)" % fs
+        if paragraph:
+            pattern = "%s|\n" % pattern
+        return re.split(pattern, raw)
+
     def load(self, raw):
         self.raw = raw
-        fs = self.options["FS"]
-        if fs == " ":
-            self.fields = raw.split(" ")
-        elif raw:
-            self.fields = re.split(fs, raw)
-        else:
-            self.fields = []
+        self.fields = self.split_fields(raw)
 
     def field_number(self, token):
         return len(self.fields) if token == "$NF" else int(token[1:])
@@ -126,11 +167,12 @@ class Report:
             elif target.startswith("$"):
                 number = self.field_number(target)
                 if number == 0:
-                    self.raw = value
+                    # Assigning $0 re-splits it using the current FS.
+                    self.load(value)
                 else:
                     self.fields.extend([""] * max(0, number - len(self.fields)))
                     self.fields[number - 1] = value
-                    self.raw = " ".join(self.fields)
+                    self.raw = self.options["OFS"].join(self.fields)
             else:
                 raise ValueError("unknown assignment target")
 
@@ -138,16 +180,37 @@ class Report:
 def render(program, inputs):
     rules = list(parse(program))
     report = Report()
+    active = [False] * len(rules)
     for phase, _, actions in rules:
-        if phase == "BEGIN" and inputs:
+        if phase == "BEGIN":
             report.act(actions)
     for source in inputs:
+        report.fnr = 0
         for row in records(source, report.options["RS"]):
             report.nr += 1
-            report.fnr = report.nr
+            report.fnr += 1
             report.load(row)
-            for phase, patterns, actions in rules:
-                if phase == "row" and (not patterns or all(rx.search(row) for rx in patterns)):
+            for index, (phase, patterns, actions) in enumerate(rules):
+                if phase != "row":
+                    continue
+                if not patterns:
+                    matched = True
+                elif len(patterns) == 1:
+                    matched = bool(patterns[0].search(report.raw))
+                else:
+                    start, end = patterns
+                    if active[index]:
+                        matched = True
+                        if end.search(report.raw):
+                            active[index] = False
+                    elif start.search(report.raw):
+                        matched = True
+                        active[index] = True
+                        if end.search(report.raw):
+                            active[index] = False
+                    else:
+                        matched = False
+                if matched:
                     report.act(actions)
     for phase, _, actions in rules:
         if phase == "END":
