@@ -1,0 +1,296 @@
+{
+  "name": "catalog_mongoq",
+  "docs": [
+    {
+      "_id": "s1",
+      "sku": "TSHIRT",
+      "variants": [
+        {
+          "color": "red",
+          "sizes": [
+            "S",
+            "M"
+          ],
+          "qty": 4
+        },
+        {
+          "color": "blue",
+          "sizes": [
+            "L"
+          ],
+          "qty": 0
+        }
+      ],
+      "ratings": [
+        5,
+        3
+      ],
+      "dims": {
+        "w": 20,
+        "h": 30
+      },
+      "discount": null,
+      "flags": [
+        "sale",
+        "new"
+      ]
+    },
+    {
+      "_id": "s2",
+      "sku": "MUG",
+      "variants": [
+        {
+          "color": "white",
+          "sizes": [],
+          "qty": 40
+        }
+      ],
+      "ratings": [
+        4,
+        9
+      ],
+      "dims": {
+        "h": 30,
+        "w": 20
+      },
+      "flags": [
+        "new"
+      ]
+    },
+    {
+      "_id": "s3",
+      "sku": "POSTER",
+      "variants": [],
+      "ratings": [
+        1,
+        2,
+        2
+      ],
+      "dims": {
+        "w": 50,
+        "h": 70
+      },
+      "discount": 0.2,
+      "flags": "clearance"
+    },
+    {
+      "_id": "s4",
+      "sku": "SOCKS",
+      "variants": [
+        {
+          "color": "red",
+          "qty": 7
+        },
+        {
+          "color": "black",
+          "sizes": [
+            "M"
+          ],
+          "qty": 2
+        }
+      ],
+      "ratings": [
+        true,
+        2
+      ],
+      "dims": {
+        "w": 10.0,
+        "h": 25
+      },
+      "flags": []
+    },
+    {
+      "_id": "s5",
+      "sku": "GIFT",
+      "ratings": [],
+      "flags": [
+        "sale"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "c01",
+      "filter": {
+        "variants.color": "red"
+      },
+      "projection": {
+        "variants.qty": 1,
+        "_id": 0
+      }
+    },
+    {
+      "id": "c02",
+      "filter": {
+        "variants.sizes": "M"
+      }
+    },
+    {
+      "id": "c03",
+      "filter": {
+        "variants": {
+          "$elemMatch": {
+            "color": "red",
+            "qty": {
+              "$gte": 5
+            }
+          }
+        }
+      },
+      "projection": {
+        "sku": 1
+      }
+    },
+    {
+      "id": "c04",
+      "filter": {
+        "ratings": {
+          "$gt": 4,
+          "$lt": 5
+        }
+      },
+      "projection": {
+        "sku": 1
+      }
+    },
+    {
+      "id": "c05",
+      "filter": {
+        "ratings": {
+          "$elemMatch": {
+            "$gt": 4,
+            "$lt": 9
+          }
+        }
+      },
+      "projection": {
+        "sku": 1
+      }
+    },
+    {
+      "id": "c06",
+      "filter": {
+        "discount": {
+          "$exists": true
+        }
+      },
+      "projection": {
+        "discount": 1
+      }
+    },
+    {
+      "id": "c07",
+      "filter": {
+        "discount": null
+      },
+      "projection": {
+        "_id": 1
+      }
+    },
+    {
+      "id": "c08",
+      "filter": {
+        "flags": {
+          "$ne": "new"
+        }
+      },
+      "projection": {
+        "flags": 1
+      }
+    },
+    {
+      "id": "c09",
+      "filter": {
+        "flags": {
+          "$all": [
+            "clearance"
+          ]
+        }
+      },
+      "projection": {
+        "sku": 1,
+        "_id": 0
+      }
+    },
+    {
+      "id": "c10",
+      "filter": {
+        "ratings": 1
+      },
+      "projection": {
+        "sku": 1
+      }
+    },
+    {
+      "id": "c11",
+      "filter": {
+        "dims": {
+          "w": 20,
+          "h": 30
+        }
+      },
+      "projection": {
+        "dims": 0,
+        "variants": 0,
+        "ratings": 0
+      }
+    },
+    {
+      "id": "c12",
+      "filter": {
+        "dims.w": {
+          "$not": {
+            "$gt": 15
+          }
+        }
+      },
+      "projection": {
+        "sku": 1
+      }
+    },
+    {
+      "id": "c13",
+      "filter": {
+        "variants.1.sizes": {
+          "$size": 1
+        }
+      },
+      "projection": {
+        "variants.sizes": 1,
+        "_id": 0
+      }
+    },
+    {
+      "id": "c14",
+      "filter": {},
+      "projection": {
+        "sku": 1,
+        "variants": {
+          "$elemMatch": {
+            "qty": {
+              "$lt": 5
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "c15",
+      "filter": {
+        "sku": "MUG"
+      },
+      "projection": {
+        "sku": 1,
+        "dims": 0
+      }
+    },
+    {
+      "id": "c16",
+      "filter": {
+        "sku": {
+          "$regex": "^M"
+        }
+      }
+    }
+  ]
+}
