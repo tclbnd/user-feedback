@@ -1,0 +1,4 @@
+{
+  "program": "BEGIN { RS=\"\"; FS=\"[:,]+\"; OFS=\" | \" }\n{ print NR,NF,$0 }",
+  "inputs": ["\nfan:slow\nroom:2\n\n\npump,ready\nstation:4\n"]
+}

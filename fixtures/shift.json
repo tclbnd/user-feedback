@@ -1,0 +1,4 @@
+{
+  "program": "BEGIN { OFS=\" | \"; print \"班次记录\" }\n{ print NR,FNR,NF,$1,$2 }\nEND { print \"交接完毕\",NR }",
+  "inputs": ["  PRESS\tok  \nFAN   hold\n", "PUMP ok\n"]
+}

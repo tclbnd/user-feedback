@@ -1,0 +1,4 @@
+{
+  "program": "BEGIN { FS=\"|\"; OFS=\";\" }\n/OPEN/,/CLEAR/ { $3=\"已登记\"; print NR,FNR,$0 }\nEND { print \"已读取\",NR }",
+  "inputs": ["A|OPEN|\nB|in progress|old\n", "C|CLEAR|\nD|ready|\nE|OPEN+CLEAR|\nF|ready|\n"]
+}
