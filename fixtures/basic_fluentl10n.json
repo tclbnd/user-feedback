@@ -1,0 +1,14 @@
+{
+  "resource": "# Content preview\ngreeting = Hello, { $name }!\nfooter = Content Desk",
+  "queries": [
+    {
+      "id": "greeting",
+      "vars": {
+        "name": "Ada"
+      }
+    },
+    {
+      "id": "footer"
+    }
+  ]
+}

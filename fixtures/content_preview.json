@@ -1,0 +1,19 @@
+{
+  "resource": "### Publish preview\n-brand = { $case ->\n    [genitive] Northwind's\n   *[other] Northwind\n    }\npanel =\n    .title = Notes from { -brand(case: \"genitive\") }\nsummary = { $count ->\n    [0] No notes\n    [one] One note\n   *[other] { $count } notes\n    }\nbad = { ! }\nfooter = Go to { panel.title }\n",
+  "locale": "en",
+  "use_isolating": true,
+  "queries": [
+    {
+      "id": "panel.title"
+    },
+    {
+      "id": "summary",
+      "vars": {
+        "count": 5
+      }
+    },
+    {
+      "id": "footer"
+    }
+  ]
+}
