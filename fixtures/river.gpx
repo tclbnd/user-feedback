@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Survey">
+<trk><name>Riverside</name>
+      <trkseg>
+        <trkpt lat="1" lon="103"><ele>6</ele><time>2026-10-10T09:00:00Z</time></trkpt>
+        <trkpt lat="1.0004" lon="103.0003"><ele>8</ele><time>2026-10-10T09:00:07Z</time></trkpt>
+        <trkpt lat="1.001" lon="103"><ele>10</ele><time>2026-10-10T09:00:15Z</time></trkpt>
+      </trkseg>
+      <trkseg><trkpt lat="1.5" lon="103.4"><ele>32</ele></trkpt></trkseg>
+    </trk>
+    <trk><name>Pump house</name><trkseg/></trk>
+</gpx>
