@@ -1,0 +1,49 @@
+{
+  "name": "strict_dpocalib",
+  "operations": [
+    {
+      "op": "evaluate_batch",
+      "method": "cdpo",
+      "beta": 0.2,
+      "label_smoothing": 0.1,
+      "samples": [
+        {
+          "sample_id": "masked_disp",
+          "chosen": {"policy_logps": [99.0, -2.0, -2.0], "ref_logps": [99.0, -1.0, -1.0], "mask": [0, 1, 1]},
+          "rejected": {"policy_logps": [50.0, -4.0, -4.0], "ref_logps": [50.0, -1.0, -1.0], "mask": [0, 1, 1]}
+        },
+        {
+          "sample_id": "bad_pos",
+          "chosen": {"policy_logps": [-0.5, 0.2], "ref_logps": [-0.5, -0.5], "mask": [1, 1]},
+          "rejected": {"policy_logps": [-1.0, -1.0], "ref_logps": [-1.0, -1.0], "mask": [1, 1]}
+        }
+      ]
+    },
+    {
+      "op": "evaluate_batch",
+      "method": "ipo",
+      "beta": 0.25,
+      "samples": [
+        {
+          "sample_id": "ipo1",
+          "chosen": {"policy_logps": [-5.0, -1.0, -1.0], "ref_logps": [-5.0, -2.0, -2.0], "mask": [0, 1, 1]},
+          "rejected": {"policy_logps": [-5.0, -3.0, -1.0], "ref_logps": [-5.0, -2.0, -2.0], "mask": [0, 1, 1]}
+        }
+      ]
+    },
+    {
+      "op": "evaluate_batch",
+      "method": "simpo",
+      "beta": 2.0,
+      "gamma": 0.5,
+      "label_smoothing": 0.05,
+      "samples": [
+        {
+          "sample_id": "len_bias",
+          "chosen": {"policy_logps": [-10.0, -0.5, -0.5], "mask": [0, 1, 1]},
+          "rejected": {"policy_logps": [-10.0, -0.4, -0.4, -0.4, -0.4], "mask": [0, 1, 1, 1, 1]}
+        }
+      ]
+    }
+  ]
+}

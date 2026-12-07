@@ -1,0 +1,17 @@
+{
+  "name": "basic_dpocalib",
+  "operations": [
+    {
+      "op": "evaluate_batch",
+      "method": "dpo",
+      "beta": 0.1,
+      "samples": [
+        {
+          "sample_id": "s1",
+          "chosen": {"policy_logps": [-0.5, -0.5], "ref_logps": [-0.8, -0.8], "mask": [1, 1]},
+          "rejected": {"policy_logps": [-1.2, -1.0], "ref_logps": [-0.9, -0.9], "mask": [1, 1]}
+        }
+      ]
+    }
+  ]
+}
