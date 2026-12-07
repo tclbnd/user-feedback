@@ -1,0 +1,81 @@
+{
+  "name": "basic_chunkdiff",
+  "snapshot": {
+    "version": 1,
+    "documents": [
+      {
+        "doc_id": "guide",
+        "chunks": [
+          {
+            "chunk_id": "s1",
+            "parent": null,
+            "text": "Install the agent"
+          },
+          {
+            "chunk_id": "s1a",
+            "parent": "s1",
+            "text": "Run pip install"
+          },
+          {
+            "chunk_id": "s2",
+            "parent": null,
+            "text": "Configure tokens"
+          }
+        ]
+      },
+      {
+        "doc_id": "faq",
+        "chunks": [
+          {
+            "chunk_id": "q1",
+            "parent": null,
+            "text": "How to reset a password"
+          }
+        ]
+      }
+    ]
+  },
+  "batches": [
+    {
+      "batch_id": "b1",
+      "version": 2,
+      "ops": [
+        {
+          "op": "upsert",
+          "doc_id": "guide",
+          "chunks": [
+            {
+              "chunk_id": "s1",
+              "parent": null,
+              "text": "Install the agent"
+            },
+            {
+              "chunk_id": "s1a",
+              "parent": "s1",
+              "text": "Run the installer"
+            },
+            {
+              "chunk_id": "s3",
+              "parent": null,
+              "text": "Rotate tokens weekly"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "batch_id": "b2",
+      "version": 3,
+      "ops": [
+        {
+          "op": "delete",
+          "doc_id": "faq"
+        }
+      ]
+    }
+  ],
+  "queries": [
+    "installer",
+    "password"
+  ]
+}
