@@ -1,0 +1,91 @@
+{
+  "name": "strict_webdavlock",
+  "resources": {
+    "/proj": null,
+    "/proj/b": null,
+    "/proj/b/x.md": "\"x1\"",
+    "/proj/bc": null,
+    "/proj/bc/y.md": "\"y1\"",
+    "/share": null
+  },
+  "operations": [
+    {
+      "op": "LOCK",
+      "path": "/proj/b",
+      "owner": "alice",
+      "scope": "exclusive",
+      "depth": "infinity",
+      "timeout": 100,
+      "now": 0
+    },
+    {
+      "op": "PUT",
+      "path": "/proj/bc/y.md",
+      "etag": "\"y2\"",
+      "now": 1
+    },
+    {
+      "op": "LOCK",
+      "path": "/share",
+      "owner": "carol",
+      "scope": "shared",
+      "depth": "infinity",
+      "timeout": 1000,
+      "now": 2
+    },
+    {
+      "op": "LOCK",
+      "path": "/share",
+      "owner": "dave",
+      "scope": "shared",
+      "depth": "0",
+      "timeout": 1000,
+      "now": 3
+    },
+    {
+      "op": "PUT",
+      "path": "/share/n.txt",
+      "etag": "\"n1\"",
+      "if": "(Not <DAV:no-lock>)",
+      "now": 4
+    },
+    {
+      "op": "PUT",
+      "path": "/share/n.txt",
+      "etag": "\"n1\"",
+      "if": "(<urn:uuid:00000000-0000-4000-8000-000000000002>) (Not <DAV:no-lock>)",
+      "now": 5
+    },
+    {
+      "op": "PUT",
+      "path": "/proj/bc/y.md",
+      "etag": "\"y3\"",
+      "if": "</proj/b/x.md> ([\"x1\"])",
+      "now": 6
+    },
+    {
+      "op": "PUT",
+      "path": "/proj/bc/y.md",
+      "etag": "\"y3\"",
+      "if": "</proj/bc/y.md> ([\"x1\"]) ([\"y2\"])",
+      "now": 7
+    },
+    {
+      "op": "DELETE",
+      "path": "/proj",
+      "now": 8
+    },
+    {
+      "op": "PUT",
+      "path": "/proj/b/x.md",
+      "etag": "\"x2\"",
+      "now": 100
+    },
+    {
+      "op": "DELETE",
+      "path": "/proj",
+      "if": "([\"nope\"]) (Not <DAV:no-lock>)",
+      "now": 101
+    }
+  ]
+}

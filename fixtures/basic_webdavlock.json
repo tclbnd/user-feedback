@@ -1,0 +1,50 @@
+{
+  "name": "basic_webdavlock",
+  "resources": {
+    "/docs": null,
+    "/docs/a.txt": "\"v1\""
+  },
+  "operations": [
+    {
+      "op": "LOCK",
+      "path": "/docs/a.txt",
+      "owner": "alice",
+      "scope": "exclusive",
+      "depth": "0",
+      "timeout": 300,
+      "now": 0
+    },
+    {
+      "op": "PUT",
+      "path": "/docs/a.txt",
+      "etag": "\"v2\"",
+      "now": 10
+    },
+    {
+      "op": "PUT",
+      "path": "/docs/a.txt",
+      "etag": "\"v2\"",
+      "if": "(<urn:uuid:00000000-0000-4000-8000-000000000001>)",
+      "now": 20
+    },
+    {
+      "op": "LOCK",
+      "path": "/docs/new.txt",
+      "owner": "bob",
+      "depth": "0",
+      "now": 30
+    },
+    {
+      "op": "UNLOCK",
+      "path": "/docs/a.txt",
+      "token": "urn:uuid:00000000-0000-4000-8000-000000000001",
+      "owner": "alice",
+      "now": 40
+    },
+    {
+      "op": "DELETE",
+      "path": "/docs/a.txt",
+      "now": 50
+    }
+  ]
+}
