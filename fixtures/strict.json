@@ -1,0 +1,652 @@
+{
+ "items": [
+  {
+   "op": "specificity",
+   "selector": ":where(#content .card) p"
+  },
+  {
+   "op": "specificity",
+   "selector": ":is(#content, .card) :not(h2, .lead)"
+  },
+  {
+   "op": "specificity",
+   "selector": "li:nth-child(2 of .done)"
+  },
+  {
+   "op": "select",
+   "selector": "li:nth-child(2 of .done)",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "op": "select",
+   "selector": "li:nth-child(-n+2)",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "op": "select",
+   "selector": "a[href$=\".pdf\" i]",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "op": "select",
+   "selector": "[lang^=\"\"]",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "op": "select",
+   "selector": "p:not(.promo p)",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "op": "select",
+   "selector": ".step.done, li:first-child",
+   "document": {
+    "tag": "html",
+    "children": [
+     {
+      "tag": "body",
+      "attrs": {
+       "class": "page"
+      },
+      "children": [
+       {
+        "tag": "main",
+        "attrs": {
+         "id": "content",
+         "class": "layout"
+        },
+        "children": [
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card"
+          },
+          "children": [
+           {
+            "tag": "h2",
+            "attrs": {
+             "class": "title"
+            }
+           },
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead",
+             "lang": "zh-CN"
+            }
+           },
+           {
+            "tag": "a",
+            "attrs": {
+             "href": "/files/Report.PDF",
+             "rel": "nofollow"
+            }
+           }
+          ]
+         },
+         {
+          "tag": "article",
+          "attrs": {
+           "class": "card promo"
+          },
+          "children": [
+           {
+            "tag": "p",
+            "attrs": {
+             "class": "lead"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "attrs": {
+         "class": "steps"
+        },
+        "children": [
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step done"
+          }
+         },
+         {
+          "tag": "li",
+          "attrs": {
+           "class": "step"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
