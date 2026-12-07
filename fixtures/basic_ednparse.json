@@ -1,0 +1,9 @@
+{
+  "documents": [
+    {"id": "svc", "edn": "{:service \"billing\" :port 8080 :enabled true}"},
+    {"id": "mixed", "edn": "[1 -2 3.5 nil \"tab\\tsep\"]"},
+    {"id": "call", "edn": "(retry :max 3 :backoff 0.25)"},
+    {"id": "perms", "edn": "#{:read :write}"},
+    {"id": "nested", "edn": "[:a {:nested (\"x\" \"y\")}] false"}
+  ]
+}

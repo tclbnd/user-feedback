@@ -1,0 +1,12 @@
+{
+  "documents": [
+    {"id": "event", "edn": "{:id #uuid \"6BA7B810-9DAD-11D1-80B4-00C04FD430C8\", :at #inst \"2024-02-29T23:30:00.500-05:00\",\n :tags #{:x, :y}}"},
+    {"id": "batch", "edn": "[1, 2,, 3 #_ 4 #_ #_ 5 6 7] ; trailing note"},
+    {"id": "scalars", "edn": "(\\a \\newline \\u00e9 \"q\\\"\\u0041\" 42N 12.340M 1.5e-2)"},
+    {"id": "money", "edn": "#acme/money {:amount 12.50M :ccy \"EUR\"} #_ #acme/unused [1]"},
+    {"id": "symbols", "edn": "[+ - / . -x +y ns/name a#b:c]"},
+    {"id": "odd", "edn": "{:a 1\n :b}"},
+    {"id": "dup", "edn": "#{[1 2] (1 2)}"},
+    {"id": "bare-tag", "edn": "#point [1 2]"}
+  ]
+}
