@@ -1,0 +1,9 @@
+{
+  "name": "curie_multihop",
+  "entities": ["curie", "radium", "polonium", "sorbonne", "warsaw", "nobel", "pierre", "radioactivity", "isotope"],
+  "passages": {"d_warsaw": {"curie": 1, "warsaw": 2}, "d_radium": {"radium": 2, "curie": 1, "pierre": 1}, "d_polonium": {"polonium": 2, "pierre": 1, "curie": 1}, "d_sorbonne": {"sorbonne": 2, "curie": 1, "nobel": 0}, "d_nobel": {"nobel": 3, "curie": 1}, "d_scan": {}, "d_draft": {"curie": 4, "radium": 4}},
+  "triples": [["curie", "discovered", "radium", 1.5], ["curie", "isolated", "radium", 0.5], ["curie", "discovered", "polonium", 2], ["curie", "taught_at", "sorbonne"], ["curie", "born_in", "warsaw"], ["curie", "won", "nobel"], ["pierre", "married", "curie"], ["radium", "decays_to", "radium", 3], ["nobel", "awarded_for", "radioactivity", 0]],
+  "synonyms": [["radium", "polonium", 0.75], ["radioactivity", "isotope", 0.62], ["sorbonne", "warsaw", 0.4]],
+  "query": {"seeds": {"radioactivity": 3, "pierre": 1, "isotope": 0}, "priors": {"d_scan": 2, "d_draft": 5, "d_nobel": 2}},
+  "options": {"damping": 0.6, "tol": 1e-10, "top_k": 6, "passage_weight_factor": 0.2, "synonym_threshold": 0.62, "exclude_docs": ["d_draft"]}
+}

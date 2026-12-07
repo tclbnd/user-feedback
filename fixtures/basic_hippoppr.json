@@ -1,0 +1,9 @@
+{
+  "name": "lovelace_memory",
+  "entities": ["ada", "babbage", "engine", "machine", "london", "poetry"],
+  "passages": {"p_engine": {"babbage": 2, "engine": 2, "machine": 1}, "p_notes": {"ada": 2, "engine": 1}, "p_london": {"london": 1, "babbage": 1}, "p_byron": {"ada": 1, "poetry": 2}},
+  "triples": [["ada", "translated", "engine"], ["babbage", "designed", "engine", 2], ["babbage", "lived_in", "london"]],
+  "synonyms": [["engine", "machine", 0.91], ["poetry", "london", 0.3]],
+  "query": {"seeds": {"ada": 1}},
+  "options": {"top_k": 3}
+}
