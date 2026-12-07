@@ -1,0 +1,113 @@
+{
+  "name": "basic_mongoq",
+  "docs": [
+    {
+      "_id": "p1",
+      "title": "Desk Lamp",
+      "price": 39,
+      "brand": {
+        "name": "Lumo",
+        "country": "DE"
+      },
+      "tags": [
+        "home",
+        "light"
+      ],
+      "stock": 12
+    },
+    {
+      "_id": "p2",
+      "title": "Office Chair",
+      "price": 149,
+      "brand": {
+        "name": "Sitz",
+        "country": "SE"
+      },
+      "tags": [
+        "office"
+      ],
+      "stock": 0
+    },
+    {
+      "_id": "p3",
+      "title": "Notebook",
+      "price": 4.5,
+      "brand": {
+        "name": "Paperly",
+        "country": "JP"
+      },
+      "tags": [
+        "office",
+        "paper"
+      ],
+      "stock": 230
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "filter": {
+        "price": {
+          "$lt": 50
+        }
+      },
+      "projection": {
+        "title": 1
+      }
+    },
+    {
+      "id": "q2",
+      "filter": {
+        "brand.country": "SE"
+      }
+    },
+    {
+      "id": "q3",
+      "filter": {
+        "tags": "office",
+        "stock": {
+          "$gt": 0
+        }
+      },
+      "projection": {
+        "title": 1,
+        "_id": 0
+      }
+    },
+    {
+      "id": "q4",
+      "filter": {
+        "$or": [
+          {
+            "price": {
+              "$gte": 100
+            }
+          },
+          {
+            "tags": {
+              "$size": 2
+            }
+          }
+        ]
+      },
+      "projection": {
+        "brand": 0,
+        "tags": 0
+      }
+    },
+    {
+      "id": "q5",
+      "filter": {
+        "brand.name": {
+          "$in": [
+            "Lumo",
+            "Paperly"
+          ]
+        }
+      },
+      "projection": {
+        "brand.name": 1
+      }
+    }
+  ]
+}
