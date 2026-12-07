@@ -1,0 +1,78 @@
+{
+  "name": "basic_agentocc",
+  "doc": {
+    "task": "summarize",
+    "status": "open",
+    "notes": []
+  },
+  "operations": [
+    {
+      "op": "ACQUIRE",
+      "agent": "planner",
+      "ttl": 30,
+      "now": 0
+    },
+    {
+      "op": "ACQUIRE",
+      "agent": "coder",
+      "now": 5
+    },
+    {
+      "op": "WRITE",
+      "agent": "planner",
+      "token": 1,
+      "base_version": 0,
+      "doc": {
+        "task": "summarize",
+        "status": "running",
+        "notes": []
+      },
+      "now": 6
+    },
+    {
+      "op": "WRITE",
+      "agent": "planner",
+      "token": 1,
+      "base_version": 0,
+      "doc": {
+        "task": "summarize",
+        "status": "open",
+        "notes": [
+          "draft"
+        ]
+      },
+      "now": 8
+    },
+    {
+      "op": "WRITE",
+      "agent": "planner",
+      "token": 1,
+      "base_version": 1,
+      "merge": false,
+      "doc": {
+        "task": "summarize",
+        "status": "paused",
+        "notes": []
+      },
+      "now": 9
+    },
+    {
+      "op": "WRITE",
+      "agent": "planner",
+      "token": 1,
+      "base_version": 1,
+      "doc": {
+        "task": "summarize",
+        "status": "done",
+        "notes": []
+      },
+      "now": 10
+    },
+    {
+      "op": "RELEASE",
+      "agent": "planner",
+      "token": 1,
+      "now": 12
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "name": "strict_agentocc",
+  "doc": {
+    "plan": {
+      "steps": [
+        "a"
+      ],
+      "owner": "planner"
+    },
+    "cfg": {
+      "m~n": {
+        "x": 1
+      },
+      "a/b": 1
+    },
+    "status": "open"
+  },
+  "operations": [
+    {
+      "op": "ACQUIRE",
+      "agent": "planner",
+      "ttl": 10,
+      "now": 0
+    },
+    {
+      "op": "ACQUIRE",
+      "agent": "coder",
+      "ttl": 20,
+      "now": 10
+    },
+    {
+      "op": "WRITE",
+      "agent": "planner",
+      "token": 1,
+      "base_version": 0,
+      "doc": {
+        "status": "stolen"
+      },
+      "now": 11
+    },
+    {
+      "op": "WRITE",
+      "agent": "coder",
+      "token": 2,
+      "base_version": 0,
+      "doc": {
+        "plan": {
+          "steps": [
+            "a"
+          ],
+          "owner": "coder"
+        },
+        "cfg": {
+          "m~n": {
+            "x": 1
+          },
+          "a/b": 1
+        },
+        "status": "open"
+      },
+      "now": 12
+    },
+    {
+      "op": "RENEW",
+      "agent": "coder",
+      "token": 2,
+      "ttl": 20,
+      "now": 20
+    },
+    {
+      "op": "WRITE",
+      "agent": "coder",
+      "token": 2,
+      "base_version": 0,
+      "doc": {
+        "plan": {
+          "steps": [
+            "a",
+            "b"
+          ],
+          "owner": "planner"
+        },
+        "cfg": {
+          "m~n": {
+            "x": 5
+          },
+          "a/b": 2
+        },
+        "status": "open"
+      },
+      "now": 21
+    },
+    {
+      "op": "WRITE",
+      "agent": "coder",
+      "token": 2,
+      "base_version": 1,
+      "doc": {
+        "plan": {
+          "steps": [
+            "a"
+          ],
+          "owner": "reviewer"
+        },
+        "cfg": {
+          "m~n": {
+            "x": 2
+          },
+          "a/b": 3
+        },
+        "status": "blocked"
+      },
+      "now": 22
+    },
+    {
+      "op": "RELEASE",
+      "agent": "coder",
+      "token": 2,
+      "now": 45
+    },
+    {
+      "op": "ACQUIRE",
+      "agent": "planner",
+      "ttl": 5,
+      "now": 45
+    }
+  ]
+}
