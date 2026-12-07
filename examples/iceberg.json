@@ -1,0 +1,30 @@
+{
+  "events": [
+    {
+      "op": "add",
+      "id": "i",
+      "owner": "north",
+      "side": "sell",
+      "price": 100,
+      "qty": 7,
+      "peak": 2
+    },
+    {
+      "op": "add",
+      "id": "p",
+      "owner": "east",
+      "side": "sell",
+      "price": 100,
+      "qty": 1
+    },
+    {
+      "op": "add",
+      "id": "t",
+      "owner": "south",
+      "side": "buy",
+      "price": 100,
+      "qty": 5,
+      "tif": "IOC"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "op": "add",
+      "id": "m",
+      "owner": "north",
+      "side": "sell",
+      "price": 100,
+      "qty": 5
+    },
+    {
+      "op": "add",
+      "id": "t",
+      "owner": "south",
+      "side": "buy",
+      "price": 101,
+      "qty": 3
+    }
+  ]
+}

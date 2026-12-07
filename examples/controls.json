@@ -1,0 +1,39 @@
+{
+  "events": [
+    {
+      "op": "add",
+      "id": "m",
+      "owner": "north",
+      "side": "sell",
+      "price": 100,
+      "qty": 4
+    },
+    {
+      "op": "add",
+      "id": "f",
+      "owner": "south",
+      "side": "buy",
+      "price": 100,
+      "qty": 6,
+      "tif": "FOK"
+    },
+    {
+      "op": "add",
+      "id": "p",
+      "owner": "east",
+      "side": "buy",
+      "price": 100,
+      "qty": 1,
+      "tif": "POST_ONLY"
+    },
+    {
+      "op": "add",
+      "id": "s",
+      "owner": "north",
+      "side": "buy",
+      "price": 100,
+      "qty": 2,
+      "stp": "decrement"
+    }
+  ]
+}
