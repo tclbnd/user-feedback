@@ -1,0 +1,10 @@
+{
+  "name": "maptrace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Build artifact source map tracer, release manifest auditor and whitelist document normalizer.",
+  "scripts": {
+    "test": "node --test tests/test_basic.mjs"
+  }
+}
