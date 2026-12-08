@@ -32,3 +32,12 @@ SVG 矢量组件抗变异 XSS 净化与前端构建 SourceMap / SRI 审计 CLI�
 ## 指标要求
 - 全部 SVG 变异对抗、Index Map / 两级级联 SourceMap 定位与 SRI 摘要审计严格准确；
 - `node svgshield.mjs bench` 总耗时 `<= 0.50s`、峰值驻留内存 `<= 180 MiB`。
+
+## 测试入口
+- `node --test tests/test_basic.mjs`：基础单元测试
+- `node --test tests/test_adversarial.mjs`：对抗样本、幂等性与深层嵌套/超长属性回归
+- `node --test tests/test_build.mjs`：递归产物、内联/外链/查询参数映射、Index Map 分段偏移、两级级联溯源与 SRI 校验
+- `node --test tests/test_fuzz.mjs`：内置变异语料库批量阻断与幂等校验
+- 一次运行全部：`node --test "tests/*.mjs"`（或显式列出四个测试文件）
+- 基准：`node svgshield.mjs bench`（同时覆盖大规模混合 SVG 净化与多段 Index Map 审计）
+

@@ -1,3 +1,4 @@
+import "./setup_env.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,7 +30,7 @@ test("keeps local fragment use href", () => {
 });
 
 test("detects external sourcemap reference", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "svgshield-t-"));
+  const dir = fs.mkdtempSync(path.join(process.env.SHIELD_TMP || os.tmpdir(), "svgshield-t-"));
   try {
     fs.writeFileSync(path.join(dir, "app.js"), "console.log(1);\n//# sourceMappingURL=app.js.map\n");
     fs.writeFileSync(path.join(dir, "app.js.map"), JSON.stringify({
@@ -41,6 +42,6 @@ test("detects external sourcemap reference", () => {
     assert.ok(r.findings.some((f) => f.kind === "external_sourcemap"));
     assert.ok(r.findings.some((f) => f.kind === "sources_content_leak"));
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { void e; }
   }
 });
