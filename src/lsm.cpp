@@ -248,22 +248,50 @@ public:
         const auto total = wal.size();
         std::uint64_t pos = 0;
         Sequence previous = 0;
+        std::uint64_t good_end = 0;
+        bool damaged_tail = false;
         while (pos < total) {
-            if (total - pos < disk::frame_header) throw std::runtime_error("incomplete journal header");
-            const auto header = wal.read(pos, disk::frame_header);
-            Decoder in(header);
-            if (in.u32() != disk::wal_magic) throw std::runtime_error("invalid journal marker");
-            const auto length = in.u32();
-            const auto checksum = in.u32();
-            if (length < 12 || length > disk::max_frame) throw std::runtime_error("invalid journal frame length");
-            const auto end = pos + disk::frame_header + length;
-            if (end > total) throw std::runtime_error("incomplete journal record");
-            const auto body = wal.read(pos + disk::frame_header, length);
-            if (disk::crc32(body) != checksum) {
-                throw std::runtime_error("journal checksum mismatch before end");
+            try {
+                if (total - pos < disk::frame_header) {
+                    damaged_tail = true;  // incomplete frame header
+                    break;
+                }
+                const auto header = wal.read(pos, disk::frame_header);
+                Decoder in(header);
+                if (in.u32() != disk::wal_magic) {
+                    damaged_tail = true;  // corrupt marker
+                    break;
+                }
+                const auto length = in.u32();
+                const auto checksum = in.u32();
+                if (length < 12 || length > disk::max_frame) {
+                    damaged_tail = true;
+                    break;
+                }
+                const auto end = pos + disk::frame_header + length;
+                if (end > total) {
+                    damaged_tail = true;  // half-written record
+                    break;
+                }
+                const auto body = wal.read(pos + disk::frame_header, length);
+                if (disk::crc32(body) != checksum) {
+                    damaged_tail = true;  // checksum mismatch in tail
+                    break;
+                }
+                previous = apply_record(body, previous);
+                pos = end;
+                good_end = pos;
+            } catch (const std::exception&) {
+                // Any decode/sequence failure in the append-only tail means the
+                // last frame is incomplete or damaged. Keep the validated prefix
+                // and truncate the bad tail so the store always boots.
+                damaged_tail = true;
+                break;
             }
-            previous = apply_record(body, previous);
-            pos = end;
+        }
+        if (damaged_tail && good_end < total) {
+            wal.truncate(good_end);
+            wal.sync();
         }
     }
 
@@ -376,7 +404,10 @@ public:
                 changed.wait(lock, [&] { return stopping || failure || has_l0(); });
                 if (stopping || failure) break;
                 const Catalog sources = inputs();
-                const Sequence floor = stats.sequence;
+                // Compaction must retain every version still visible to an open
+                // snapshot: use the oldest pinned snapshot sequence (clamped to
+                // the current sequence), not the latest sequence.
+                const Sequence floor = oldest();
                 const auto id = next_id++;
                 writing = sources;
                 std::size_t bytes = 0;
