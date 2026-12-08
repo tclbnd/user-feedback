@@ -1,16 +1,20 @@
-// 构建产物映射逆向定位与发布清单审计。
+// 构建产物映射逆向定位与发布清单审计（Source Map v3 / 索引映射 / 内联映射）。
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const DIGIT = new Int8Array(128).fill(-1);
 for (let i = 0; i < CHARS.length; i += 1) DIGIT[CHARS.charCodeAt(i)] = i;
 
 const MARKER_SOURCE = "(?:CFG_TOKEN_|INTERNAL_KEY_|PRIVATE_ENDPOINT_)[A-Za-z0-9_]+";
-const MAP_REF = /(?:\/\/|\/\*)[#@]\s*sourceMappingURL=([^\s'"]+)/g;
+const MARKER_RE = new RegExp(MARKER_SOURCE, "g");
+// 同时识别 // 与 /* 两种注释形态的 sourceMappingURL 指引，允许 # / @ 与空白差异。
+const MAP_REF_RE = /(?:\/\/|\/\*)[#@][ \t]*sourceMappingURL[ \t]*=[ \t]*/g;
 const CHUNK_EXT = /\.(?:js|mjs|cjs|css)$/;
 const PUBLIC_PREFIX = /^(?:PUBLIC_|NEXT_PUBLIC_)/;
 
+// 读取一个 VLQ 字段，返回带符号增量与下一位置。
 function readField(text, start) {
   let shift = 0;
   let value = 0;
@@ -24,9 +28,13 @@ function readField(text, start) {
     shift += 5;
     i += 1;
   } while (digit & 32);
-  return { value: Math.floor(value / 2), next: i };
+  // VLQ：最低位为符号位，其余为绝对值。
+  const signed = value & 1 ? -(value >> 1) : value >> 1;
+  return { value: signed, next: i };
 }
 
+// 解码 mappings。genCol 在每个 ';' 后归零；srcIdx/origLine/origCol/nameIdx
+// 按 Source Map 规范跨行跨段持续累积，支持负增量回退。
 export function decodeMappings(mappings) {
   const lines = [];
   let current = [];
@@ -43,10 +51,6 @@ export function decodeMappings(mappings) {
       lines.push(current);
       current = [];
       genCol = 0;
-      srcIdx = 0;
-      origLine = 0;
-      origCol = 0;
-      nameIdx = 0;
       i += 1;
       continue;
     }
@@ -81,6 +85,7 @@ export function decodeMappings(mappings) {
   return lines;
 }
 
+// 规范化路径：折叠 '.'、'..' 与重复 '/'，保留 scheme:// 前缀。
 function collapse(raw) {
   const scheme = /^([A-Za-z][A-Za-z0-9+.-]*:\/\/)(.*)$/.exec(raw);
   if (scheme) return scheme[1] + collapse(scheme[2]);
@@ -105,79 +110,141 @@ export function resolveSource(sourceRoot, source) {
   return collapse(root === "" ? source : `${root}/${source}`);
 }
 
-export function buildIndex(map) {
-  const byLine = new Map();
-  const leaks = [];
+// 把一张标准 Source Map（或索引映射的某个 section）展开到统一的生成行桶中。
+// offLine/offCol 为 section.offset；列偏移只作用于该段第一行。
+function addStandardMap(index, map, offLine, offCol) {
   const inner = map || {};
   const sources = (inner.sources || []).map((s) => resolveSource(inner.sourceRoot, s));
   const names = inner.names || [];
   const contents = inner.sourcesContent || [];
   for (let k = 0; k < sources.length; k += 1) {
-    if (typeof contents[k] === "string" && contents[k] !== "") leaks.push(sources[k]);
+    if (typeof contents[k] === "string" && contents[k] !== "") index.leaks.push(sources[k]);
   }
   const decoded = decodeMappings(typeof inner.mappings === "string" ? inner.mappings : "");
   for (let ln = 0; ln < decoded.length; ln += 1) {
-    const bucket = [];
+    const lineNo = offLine + ln;
+    let bucket = index.byLine.get(lineNo);
+    if (!bucket) {
+      bucket = [];
+      index.byLine.set(lineNo, bucket);
+    }
+    const columnShift = ln === 0 ? offCol : 0;
     for (const seg of decoded[ln]) {
-      if (seg.srcIdx < 0) continue;
+      if (seg.srcIdx < 0) continue; // 仅生成列的 1 段元组不参与溯源
       bucket.push({
-        genCol: seg.genCol,
+        genCol: seg.genCol + columnShift,
         source: sources[seg.srcIdx] === undefined ? null : sources[seg.srcIdx],
         origLine: seg.origLine,
         origCol: seg.origCol,
         name: seg.nameIdx >= 0 && names[seg.nameIdx] !== undefined ? names[seg.nameIdx] : null,
       });
     }
-    if (bucket.length > 0) byLine.set(ln, bucket);
   }
-  return { byLine, indexed: false, leaks, sections: 1 };
 }
 
+export function buildIndex(map) {
+  const index = { byLine: new Map(), leaks: [], indexed: false, sections: 1 };
+  if (map && Array.isArray(map.sections) && map.sections.length > 0) {
+    index.indexed = true;
+    index.sections = map.sections.length;
+    for (const section of map.sections) {
+      const offset = (section && section.offset) || {};
+      addStandardMap(index, section.map || {}, offset.line | 0, offset.column | 0);
+    }
+  } else {
+    addStandardMap(index, map || {}, 0, 0);
+  }
+  for (const bucket of index.byLine.values()) {
+    bucket.sort((a, b) => a.genCol - b.genCol);
+  }
+  return index;
+}
+
+// 取生成行上列号不超过 col 的最后一个带源信息段（桶内 genCol 升序，二分）。
 export function lookup(index, line, col) {
   const bucket = index.byLine.get(line);
   if (!bucket || bucket.length === 0) return null;
-  let found = null;
-  for (const seg of bucket) {
-    if (seg.genCol <= col) found = seg;
+  let lo = 0;
+  let hi = bucket.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (bucket[mid].genCol <= col) lo = mid + 1;
+    else hi = mid;
   }
-  return found;
+  return lo > 0 ? bucket[lo - 1] : null;
 }
 
-// 命中位置换算：从文件开头重新切出前缀再数行列。
-function positionOf(text, offset) {
-  const prefix = text.slice(0, offset);
-  const rows = prefix.split("\n");
-  return { line: rows.length - 1, col: rows[rows.length - 1].length };
-}
-
+// 一次线性扫描建立行首表，再把每个命中换算为 0 基行列，避免逐命中切前缀。
 export function scanMarkers(text) {
-  const re = new RegExp(MARKER_SOURCE, "g");
+  const lineStart = [0];
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) lineStart.push(i + 1);
+  }
   const out = [];
-  let m = re.exec(text);
+  MARKER_RE.lastIndex = 0;
+  let line = 0;
+  let m = MARKER_RE.exec(text);
   while (m) {
-    const at = positionOf(text, m.index);
-    out.push({ marker: m[0], line: at.line, col: at.col });
-    m = re.exec(text);
+    const at = m.index;
+    while (line + 1 < lineStart.length && lineStart[line + 1] <= at) line += 1;
+    out.push({ marker: m[0], line, col: at - lineStart[line] });
+    m = MARKER_RE.exec(text);
   }
   return out;
 }
 
-function findMapRef(text) {
-  MAP_REF.lastIndex = 0;
-  let last = null;
-  let m = MAP_REF.exec(text);
+// 找到文件中最后一处 sourceMappingURL 指引并分类为 inline / external。
+export function findMapRef(text) {
+  MAP_REF_RE.lastIndex = 0;
+  let raw = null;
+  let m = MAP_REF_RE.exec(text);
   while (m) {
-    last = m[1];
-    m = MAP_REF.exec(text);
+    let i = m.index + m[0].length;
+    let quote = "";
+    if (text[i] === '"' || text[i] === "'") {
+      quote = text[i];
+      i += 1;
+    }
+    const start = i;
+    if (quote) {
+      while (i < text.length && text[i] !== quote) i += 1;
+    } else {
+      while (i < text.length) {
+        const c = text[i];
+        if (c === " " || c === "\t" || c === "\r" || c === "\n") break;
+        if (c === "*" && text[i + 1] === "/") break;
+        i += 1;
+      }
+    }
+    raw = text.slice(start, i);
+    m = MAP_REF_RE.exec(text);
   }
-  if (last === null) return null;
-  let url = last.replace(/\*\/\s*$/, "");
+  if (raw === null) return null;
+  raw = raw.replace(/\*+\/$/, "");
+  let decoded = raw;
   try {
-    url = decodeURIComponent(url);
+    decoded = decodeURIComponent(raw);
   } catch {
-    /* 保留原样 */
+    decoded = raw;
   }
-  return { inline: false, url: url.split("?")[0].split("#")[0] };
+  if (/^data:/i.test(decoded) || /^data:/i.test(raw)) {
+    return { kind: "inline", url: decoded, data: decoded };
+  }
+  return { kind: "external", url: decoded.split("?")[0].split("#")[0] };
+}
+
+function parseDataMap(dataUrl) {
+  const comma = dataUrl.indexOf(",");
+  if (comma < 0) throw new Error("malformed data map url");
+  const meta = dataUrl.slice(0, comma);
+  const payload = dataUrl.slice(comma + 1);
+  let jsonText;
+  if (/;base64/i.test(meta)) {
+    jsonText = Buffer.from(payload, "base64").toString("utf8");
+  } else {
+    jsonText = decodeURIComponent(payload);
+  }
+  return JSON.parse(jsonText);
 }
 
 function readJson(file) {
@@ -188,6 +255,10 @@ function readJson(file) {
   }
 }
 
+function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function auditBuild(distDir) {
   const dir = path.resolve(distDir);
   const entries = fs.readdirSync(dir).filter((f) => CHUNK_EXT.test(f)).sort();
@@ -196,7 +267,7 @@ export function auditBuild(distDir) {
   const traces = [];
   const issues = [];
   const counts = { external: 0, inline: 0, indexed: 0 };
-  const digestsChecked = 0;
+  let digestsChecked = 0;
 
   for (const file of entries) {
     const full = path.join(dir, file);
@@ -204,24 +275,44 @@ export function auditBuild(distDir) {
     const ref = findMapRef(text);
     let map = null;
     if (ref) {
-      counts.external += 1;
-      if (mode === "production") issues.push({ kind: "map_pointer_published", target: file, detail: ref.url });
-      const target = path.resolve(path.dirname(full), ref.url);
-      if (fs.existsSync(target)) {
-        map = readJson(target);
-        if (map === null) issues.push({ kind: "map_unreadable", target: file, detail: ref.url });
+      if (ref.kind === "inline") {
+        counts.inline += 1;
+        try {
+          map = parseDataMap(ref.data);
+        } catch {
+          map = null;
+          issues.push({ kind: "map_unreadable", target: file, detail: "data:inline source map" });
+        }
       } else {
-        issues.push({ kind: "map_missing", target: file, detail: ref.url });
+        counts.external += 1;
+        if (mode === "production") {
+          issues.push({ kind: "map_pointer_published", target: file, detail: ref.url });
+        }
+        const target = path.resolve(path.dirname(full), ref.url);
+        if (fs.existsSync(target)) {
+          map = readJson(target);
+          if (map === null) {
+            issues.push({ kind: "map_unreadable", target: file, detail: ref.url });
+          }
+        } else {
+          issues.push({ kind: "map_missing", target: file, detail: ref.url });
+        }
       }
     }
     if (!map) continue;
-    const leaks = buildIndex(map).leaks;
-    if (leaks.length > 0) {
-      issues.push({ kind: "sources_content_published", target: file, detail: `${leaks.length} source(s)` });
+
+    // 每个产物只解码/建索引一次，所有命中复用同一张表。
+    const index = buildIndex(map);
+    if (index.indexed) counts.indexed += 1;
+    if (index.leaks.length > 0) {
+      issues.push({
+        kind: "sources_content_published",
+        target: file,
+        detail: `${index.leaks.length} source(s)`,
+      });
     }
     for (const hit of scanMarkers(text)) {
-      // 逐处命中按映射表取前驱段。
-      const seg = lookup(buildIndex(map), hit.line, hit.col);
+      const seg = lookup(index, hit.line, hit.col);
       traces.push({
         chunk: file,
         marker: hit.marker,
@@ -239,23 +330,34 @@ export function auditBuild(distDir) {
     for (const chunk of manifest.chunks || []) {
       const name = chunk && chunk.file;
       if (typeof name !== "string") continue;
-      if (!fs.existsSync(path.join(dir, name))) {
+      const chunkPath = path.join(dir, name);
+      if (!fs.existsSync(chunkPath)) {
         issues.push({ kind: "chunk_missing", target: name, detail: "declared in release manifest" });
         continue;
       }
       if (typeof chunk.integrity !== "string" || chunk.integrity === "") {
         issues.push({ kind: "integrity_absent", target: name, detail: "no digest declared" });
+        continue;
+      }
+      digestsChecked += 1;
+      const actual = `sha384-${crypto.createHash("sha384").update(fs.readFileSync(chunkPath)).digest("base64")}`;
+      if (actual !== chunk.integrity) {
+        issues.push({ kind: "integrity_mismatch", target: name, detail: actual });
       }
     }
     const allow = manifest["env-allowlist"] || manifest.envAllowlist || [];
-    for (const key of allow) {
-      if (typeof key === "string" && !PUBLIC_PREFIX.test(key)) {
-        issues.push({ kind: "env_private_key", target: key, detail: "not a public prefix" });
+    if (Array.isArray(allow)) {
+      for (const key of allow) {
+        if (typeof key === "string" && !PUBLIC_PREFIX.test(key)) {
+          issues.push({ kind: "env_private_key", target: key, detail: "not a public prefix" });
+        }
       }
     }
   }
 
-  traces.sort((a, b) => a.chunk.localeCompare(b.chunk) || a.genLine - b.genLine || a.genColumn - b.genColumn);
-  issues.sort((a, b) => a.kind.localeCompare(b.kind) || a.target.localeCompare(b.target) || a.detail.localeCompare(b.detail));
+  traces.sort((a, b) =>
+    compareText(a.chunk, b.chunk) || a.genLine - b.genLine || a.genColumn - b.genColumn);
+  issues.sort((a, b) =>
+    compareText(a.kind, b.kind) || compareText(a.target, b.target) || compareText(a.detail, b.detail));
   return { ok: true, chunks: entries.length, maps: counts, digestsChecked, traces, issues };
 }
