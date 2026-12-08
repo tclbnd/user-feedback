@@ -1,0 +1,16 @@
+PUT sku-10 reserved
+PUT sku-20 listed
+CHECKPOINT
+SNAP
+BEGIN
+PUT sku-10 paid
+DEL sku-20
+PUT sku-30 listed
+COMMIT
+CHECKPOINT
+COMPACT
+SSCAN 1 sku-10 sku-30
+SCAN sku-10 sku-30
+CLOSE 1
+COMPACT
+SCAN
