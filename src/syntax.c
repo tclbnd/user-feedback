@@ -98,6 +98,7 @@ void json_start(Json *j, bool retain)
     j->root = false;
     j->in_string = false;
     j->retain = retain;
+    j->surrogate = false;
 }
 
 void json_dispose(Json *j)
@@ -171,23 +172,42 @@ static JsonResult string_byte(Json *j, unsigned char c)
     case STRING:
         if (c < 0x20) return JSON_INVALID;
         if (c == '"') {
+            if (j->surrogate) return JSON_INVALID;
             j->lex = READY;
             j->in_string = false;
-        } else if (c == '\\') j->lex = ESCAPE;
+        } else if (c == '\\') {
+            j->lex = ESCAPE;
+        } else if (j->surrogate) {
+            return JSON_INVALID;
+        }
         return JSON_OK;
     case ESCAPE:
         if (c == 'u') {
             j->value = j->digits = 0;
             j->lex = HEX;
-        } else if (c && strchr("\"\\/bfnrt", c)) j->lex = STRING;
-        else return JSON_INVALID;
-        return JSON_OK;
+            return JSON_OK;
+        }
+        if (j->surrogate) return JSON_INVALID;
+        if (c && strchr("\"\\/bfnrt", c)) {
+            j->lex = STRING;
+            return JSON_OK;
+        }
+        return JSON_INVALID;
     default: {
         int n = hex_digit(c);
         if (n < 0) return JSON_INVALID;
         j->value = j->value * 16 + (unsigned)n;
         if (++j->digits != 4) return JSON_OK;
         j->lex = STRING;
+        if (j->value >= 0xd800 && j->value <= 0xdbff) {
+            if (j->surrogate) return JSON_INVALID;
+            j->surrogate = true;
+        } else if (j->value >= 0xdc00 && j->value <= 0xdfff) {
+            if (!j->surrogate) return JSON_INVALID;
+            j->surrogate = false;
+        } else if (j->surrogate) {
+            return JSON_INVALID;
+        }
         return JSON_OK;
     }
     }

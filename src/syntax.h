@@ -28,7 +28,7 @@ typedef struct {
     unsigned value, digits;
     unsigned char inline_stack[32];
     unsigned char lex, number, literal, offset;
-    bool in_string, retain, root;
+    bool in_string, retain, root, surrogate;
 } Json;
 
 void json_start(Json *j, bool retain);

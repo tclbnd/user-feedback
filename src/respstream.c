@@ -42,7 +42,7 @@ static size_t next_read(Reading *r)
     x ^= x >> 7;
     x ^= x << 17;
     r->random = x;
-    size_t n = (size_t)(x % r->maximum) + 1;
+    size_t n = (size_t)(x % (r->maximum + 1));
     return r->bound && n > r->bound ? r->bound : n;
 }
 
@@ -65,45 +65,10 @@ static bool parse_options(Reading *r, int argc, char **argv)
     return true;
 }
 
-typedef struct {
-    Bytes data, windows;
-    bool keep_windows;
-} Capture;
-
-static bool remember(void *context, const unsigned char *data, size_t n)
+static bool feed_parser(void *context, const unsigned char *data, size_t n)
 {
-    Capture *c = context;
-    return bytes_append(&c->data, data, n) &&
-           (!c->keep_windows || bytes_append(&c->windows, &n, sizeof n));
-}
-
-static void capture_free(Capture *c)
-{
-    free(c->data.data);
-    free(c->windows.data);
-}
-
-static int replay_capture(const Capture *c, Parser *p)
-{
-    if (!c->data.size) return parser_end(p);
-    unsigned char *joined = malloc(c->data.size);
-    if (!joined) {
-        fputs("respstream: memory allocation failed\\n", stderr);
-        return 2;
-    }
-    memcpy(joined, c->data.data, c->data.size);
-    if (!c->keep_windows) parser_feed(p, joined, c->data.size);
-    else {
-        size_t offset = 0;
-        for (size_t i = 0; i < c->windows.size; i += sizeof(size_t)) {
-            size_t n;
-            memcpy(&n, c->windows.data + i, sizeof n);
-            parser_feed(p, joined + offset, n);
-            offset += n;
-        }
-    }
-    free(joined);
-    return parser_end(p);
+    parser_feed((Parser *)context, data, n);
+    return true;
 }
 
 static int parse_input(const char *path, Reading reading)
@@ -118,32 +83,31 @@ static int parse_input(const char *path, Reading reading)
         capacity = reading.bound;
     unsigned char *data = malloc(capacity);
     Parser *parser = parser_new(stdout);
-    Capture capture = {.keep_windows = reading.bound || reading.maximum};
     int status = 2;
     if (data && parser) {
         for (;;) {
-            ssize_t n = read(fd, data, next_read(&reading));
+            size_t want = next_read(&reading);
+            ssize_t n = read(fd, data, want);
             if (n > 0) {
-                if (remember(&capture, data, (size_t)n)) continue;
-                fputs("respstream: memory allocation failed\\n", stderr);
-                break;
+                parser_feed(parser, data, (size_t)n);
+                continue;
             }
-            if (!n) {
-                status = replay_capture(&capture, parser);
+            if (n == 0) {
+                if (want == 0) continue;
+                status = parser_end(parser);
                 break;
             }
             if (errno == EINTR) continue;
             perror("read");
             break;
         }
-    } else fputs("respstream: memory allocation failed\\n", stderr);
+    } else fputs("respstream: memory allocation failed\n", stderr);
     if (fflush(stdout) == EOF || ferror(stdout)) {
         perror("stdout");
         status = 2;
     }
     if (fd != STDIN_FILENO) close(fd);
     if (parser) parser_free(parser);
-    capture_free(&capture);
     free(data);
     return status;
 }
@@ -230,22 +194,16 @@ static double elapsed(struct timespec start, struct timespec end)
 static int bench(uint64_t size)
 {
     struct timespec start, end;
-    char *events_data = NULL;
-    size_t events_size = 0;
-    FILE *log = open_memstream(&events_data, &events_size);
-    Parser *p = log ? parser_new(log) : NULL;
+    Parser *p = parser_new(NULL);
     if (!p) {
-        if (log) fclose(log);
-        free(events_data);
-        fputs("respstream: memory allocation failed\\n", stderr);
+        fputs("respstream: memory allocation failed\n", stderr);
         return 2;
     }
-    Capture capture = {0};
+    parser_set_quiet(p, true);
     int status = 2;
     if (clock_gettime(CLOCK_MONOTONIC, &start) == 0) {
-        if (corpus(size, remember, &capture)) status = replay_capture(&capture, p);
-        else fputs("respstream: memory allocation failed\\n", stderr);
-        if (fflush(log) == EOF || ferror(log)) status = 2;
+        if (corpus(size, feed_parser, p)) status = parser_end(p);
+        else fputs("respstream: memory allocation failed\n", stderr);
         if (clock_gettime(CLOCK_MONOTONIC, &end) != 0) {
             perror("clock_gettime");
             status = 2;
@@ -253,9 +211,6 @@ static int bench(uint64_t size)
     } else perror("clock_gettime");
     uint64_t events = parser_events(p);
     parser_free(p);
-    capture_free(&capture);
-    if (fclose(log) == EOF) status = 2;
-    free(events_data);
     if (status == 2) return status;
     double seconds = elapsed(start, end);
     if (seconds <= 0) seconds = 1e-9;
