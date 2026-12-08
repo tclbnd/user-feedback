@@ -25,6 +25,7 @@ asan: btreelog_asan
 	ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 BTREELOG_BIN=./btreelog_asan $(PYTHON) -B -m unittest discover -s tests
 	ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 $(PYTHON) -B -c 'import subprocess,tempfile; d=tempfile.TemporaryDirectory(); subprocess.run(["./btreelog_asan","lifetime",d.name],check=True)'
 	ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 $(PYTHON) -B -c 'import subprocess,tempfile; d=tempfile.TemporaryDirectory(); subprocess.run(["./btreelog_asan","stress",d.name],check=True)'
+	ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 $(PYTHON) -B -c 'import subprocess,tempfile; d=tempfile.TemporaryDirectory(); subprocess.run(["./btreelog_asan","overlap",d.name],check=True)'
 
 clean:
 	$(RM) btreelog btreelog_asan

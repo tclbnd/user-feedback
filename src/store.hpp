@@ -4,14 +4,34 @@
 #include "wal.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <functional>
 #include <iomanip>
 #include <map>
 #include <mutex>
 #include <shared_mutex>
 #include <sstream>
+#include <string_view>
 
 namespace ledger {
+
+struct ByteCompare {
+    using is_transparent = void;
+
+    static int compare(std::string_view left, std::string_view right) noexcept {
+        const size_t common = std::min(left.size(), right.size());
+        if (common != 0) {
+            const int rc = std::memcmp(left.data(), right.data(), common);
+            if (rc != 0) return rc < 0 ? -1 : 1;
+        }
+        if (left.size() == right.size()) return 0;
+        return left.size() < right.size() ? -1 : 1;
+    }
+
+    bool operator()(std::string_view left, std::string_view right) const noexcept {
+        return compare(left, right) < 0;
+    }
+};
 
 struct Version {
     uint64_t sequence;
@@ -27,7 +47,7 @@ class Store {
     File active_;
     mutable std::shared_mutex state_;
     std::mutex maintenance_;
-    std::map<std::string, History, std::less<>> index_;
+    std::map<std::string, History, ByteCompare> index_;
     std::map<uint64_t, uint64_t> snapshots_;
     std::vector<uint64_t> segments_;
     uint64_t next_snapshot_ = 1;
@@ -84,40 +104,17 @@ class Store {
         }
     }
 
-    void replay(uint64_t first, bool active) {
-        const auto path = segment(first);
-        std::ifstream input(path, std::ios::binary);
-        if (!input) throw std::runtime_error("open log segment");
-        uint64_t expected = first;
-        for (;;) {
-            Frame f;
-            Read status = read_frame(input, f);
-            if (status == Read::end) {
-                if (!active && expected == first) throw std::runtime_error("empty sealed segment");
-                break;
-            }
-            if (status == Read::incomplete && active) {
-                if (f.sequence == expected && !f.changes.empty()) {
-                    apply(f.sequence, std::move(f.changes));
-                    sequence_ = f.sequence;
-                }
-                break;
-            }
-            if (status != Read::complete || f.sequence != expected || f.changes.empty())
-                throw std::runtime_error("invalid log segment");
-            if (f.sequence > sequence_) {
-                if (f.sequence - sequence_ != 1) throw std::runtime_error("log sequence gap");
-                apply(f.sequence, std::move(f.changes));
-                sequence_ = f.sequence;
-            }
-            if (expected == UINT64_MAX) throw std::overflow_error("commit sequence exhausted");
-            expected++;
-        }
+    void truncate_file(const fs::path &path, uint64_t size) {
+        File tail(path, O_WRONLY);
+        tail.truncate(size);
+        tail.sync();
     }
 
     void recover() {
         load_base();
-        const uint64_t covered = sequence_;
+        fs::remove(dir_ / "base.stage");
+        directory_.sync();
+
         for (const auto &entry : fs::directory_iterator(dir_)) {
             std::string name = entry.path().filename().string();
             if (name.size() != 28 || name.compare(0, 4, "wal-") || name.compare(24, 4, ".log"))
@@ -129,16 +126,59 @@ class Store {
             segments_.push_back(first);
         }
         std::sort(segments_.begin(), segments_.end());
-        for (size_t i = 0; i < segments_.size(); i++) {
-            bool last = i + 1 == segments_.size();
-            if (!last && segments_[i + 1] - 1 <= covered) continue;
-            if (segments_[i] - 1 > sequence_) throw std::runtime_error("missing log segment");
-            replay(segments_[i], last);
+
+        if (!segments_.empty()) {
+            uint64_t expected = segments_.front();
+            for (size_t i = 0; i < segments_.size(); ++i) {
+                const uint64_t segment_first = segments_[i];
+                const bool last_segment = i + 1 == segments_.size();
+                if (segment_first != expected) throw std::runtime_error("log segment sequence gap");
+
+                const fs::path path = segment(segment_first);
+                std::ifstream input(path, std::ios::binary);
+                if (!input) throw std::runtime_error("open log segment");
+
+                for (;;) {
+                    const std::streamoff position = input.tellg();
+                    if (position < 0) throw std::runtime_error("log segment position");
+                    const uint64_t record_start = static_cast<uint64_t>(position);
+
+                    Frame frame;
+                    const Read status = read_frame(input, frame);
+                    if (status == Read::complete) {
+                        if (frame.sequence != expected || frame.changes.empty())
+                            throw std::runtime_error("invalid log record sequence");
+                        if (frame.sequence > sequence_) {
+                            if (frame.sequence != sequence_ + 1)
+                                throw std::runtime_error("log sequence gap");
+                            apply(frame.sequence, std::move(frame.changes));
+                            sequence_ = frame.sequence;
+                        }
+                        if (expected == UINT64_MAX)
+                            throw std::overflow_error("commit sequence exhausted");
+                        ++expected;
+                        continue;
+                    }
+
+                    if (status == Read::end) break;
+
+                    // A torn or checksum-invalid final record is not a committed
+                    // transaction. Discard only that unfinished tail and keep the
+                    // complete prefix. Sealed segments must not contain corruption.
+                    if (last_segment) {
+                        input.close();
+                        truncate_file(path, record_start);
+                        break;
+                    }
+                    throw std::runtime_error("invalid sealed log segment");
+                }
+            }
         }
-        fs::remove(dir_ / "base.stage");
+
+        prune();
+        const uint64_t covered = sequence_;
         if (segments_.empty() || segments_.back() <= covered) rotate();
         else active_ = File(segment(segments_.back()), O_WRONLY | O_APPEND);
-        prune();
     }
 
     uint64_t view(uint64_t snapshot) const {
@@ -153,28 +193,43 @@ class Store {
                                [](uint64_t s, const Version &v) { return s < v.sequence; });
     }
 
+    uint64_t snapshot_floor() const {
+        uint64_t floor = sequence_;
+        for (const auto &[token, seq] : snapshots_) floor = std::min(floor, seq);
+        return floor;
+    }
+
     void prune() {
+        // A snapshot at sequence S must still resolve the newest version with
+        // sequence <= S, including a tombstone. Keep that boundary version and
+        // every later version; discard only older history. With no snapshot the
+        // newest version (possibly a deletion marker) is the complete state.
+        const uint64_t floor = snapshot_floor();
         for (auto it = index_.begin(); it != index_.end();) {
-            auto &history = it->second;
-            auto retained = std::find_if(history.rbegin(), history.rend(),
-                                         [](const Version &v) { return v.value.has_value(); });
-            if (retained == history.rend()) {
+            History &history = it->second;
+            if (history.empty()) {
                 it = index_.erase(it);
-            } else {
-                history.erase(retained.base(), history.end());
-                history.erase(history.begin(), std::prev(history.end()));
-                ++it;
+                continue;
             }
+            auto first_newer = std::upper_bound(
+                history.begin(), history.end(), floor,
+                [](uint64_t seq, const Version &version) { return seq < version.sequence; });
+            if (first_newer != history.begin()) {
+                auto boundary = std::prev(first_newer);
+                history.erase(history.begin(), boundary);
+            }
+            ++it;
         }
     }
 
-    Batch compacted_rows() const {
+    Batch compacted_rows(uint64_t cut) const {
         Batch rows;
         rows.reserve(index_.size());
         for (const auto &[key, history] : index_) {
-            auto value = std::find_if(history.rbegin(), history.rend(),
-                                      [](const Version &v) { return v.value.has_value(); });
-            if (value != history.rend()) rows.emplace_back(key, value->value);
+            auto pos = visible(history, cut);
+            if (pos == history.begin()) continue;
+            --pos;
+            if (pos->value.has_value()) rows.emplace_back(key, *pos->value);
         }
         return rows;
     }
@@ -218,7 +273,9 @@ public:
 
     void close(uint64_t snapshot) {
         std::unique_lock guard(state_);
+        usable();
         if (snapshots_.erase(snapshot) == 0) throw std::invalid_argument("unknown snapshot");
+        prune();
     }
 
     Value get(std::string_view key, uint64_t snapshot = 0) const {
@@ -234,32 +291,34 @@ public:
 
     Rows scan(std::optional<std::string_view> lo = {}, std::optional<std::string_view> hi = {},
               uint64_t snapshot = 0, const std::function<void()> &selected = {}) const {
-        using Selection = std::pair<const std::string *, const std::string *>;
-        std::vector<Selection> selected_rows;
+        Rows rows;
+        ByteCompare compare;
         {
             std::shared_lock guard(state_);
             usable();
             const uint64_t seq = view(snapshot);
-            selected_rows.reserve(index_.size());
-            for (const auto &[key, history] : index_) {
+
+            // The lower bound is inclusive; the upper bound is exclusive.
+            // Seeking directly keeps a page query independent of the whole index.
+            auto it = lo ? index_.lower_bound(*lo) : index_.begin();
+            for (; it != index_.end(); ++it) {
+                const std::string &key = it->first;
+                if (hi && !compare(key, *hi)) break;
+
+                const History &history = it->second;
                 auto pos = visible(history, seq);
-                while (pos != history.begin()) {
-                    --pos;
-                    if (!pos->value) continue;
-                    selected_rows.emplace_back(&key, &*pos->value);
-                    break;
-                }
+                if (pos == history.begin()) continue;
+                --pos;
+                if (!pos->value) continue;
+                rows.emplace_back(key, *pos->value);
             }
         }
+
+        // The complete result is owned before this delivery callback runs. A
+        // later commit or compaction can therefore never invalidate a page that
+        // is being handed to the caller.
         if (selected) selected();
-        Rows materialized;
-        materialized.reserve(selected_rows.size());
-        for (const auto &[key, value] : selected_rows) materialized.emplace_back(*key, *value);
-        materialized.erase(std::remove_if(materialized.begin(), materialized.end(),
-                                          [&](const auto &row) {
-                                              return (lo && row.first < *lo) || (hi && row.first > *hi);
-                                          }), materialized.end());
-        return materialized;
+        return rows;
     }
 
     void checkpoint() {
@@ -282,7 +341,7 @@ public:
             std::unique_lock guard(state_);
             usable();
             cut = sequence_;
-            live = compacted_rows();
+            live = compacted_rows(cut);
             try {
                 rotate();
             } catch (...) {
