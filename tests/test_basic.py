@@ -1,0 +1,66 @@
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from cosidx import generate, search
+
+HEAD = struct.Struct("<8sQQ")
+ROW = struct.Struct("<IIqQII")
+QUERY = struct.Struct("<IIqqQII")
+ENTRY = struct.Struct("<IId")
+ANY = 2**32 - 1
+
+
+def binary(magic, layout, records):
+    return HEAD.pack(magic, len(records), 10) + b"".join(
+        layout.pack(*meta) + b"".join(ENTRY.pack(term, 0, value) for term, value in vector)
+        for meta, vector in records
+    )
+
+
+class Search(unittest.TestCase):
+    def test_simple_and_ties(self):
+        with tempfile.TemporaryDirectory(dir=".") as path:
+            root = Path(path)
+            base, batch = root / "base", root / "query"
+            base.write_bytes(binary(b"COSDOC1", ROW, [
+                ((1, 0, 20, 1, 1, 0), [(2, 1.0)]),
+                ((2, 0, 20, 1, 1, 0), [(2, 2.0)]),
+                ((3, 1, 20, 1, 1, 0), [(2, 3.0)]),
+            ]))
+            batch.write_bytes(binary(b"COSQRY1", QUERY, [
+                ((2, 0, 20, 20, 1, 1, 0), [(2, 1.0)]),
+                ((2, ANY, 20, 20, 0, 0, 0), []),
+            ]))
+            self.assertEqual(search(base, None, batch)["results"], [[(1, 1.0), (2, 1.0)], []])
+
+    def test_delete_and_insert(self):
+        with tempfile.TemporaryDirectory(dir=".") as path:
+            root = Path(path)
+            base, log, batch = root / "base", root / "log", root / "query"
+            base.write_bytes(binary(b"COSDOC1", ROW, [((1, 0, 10, 0, 1, 0), [(2, 1.0)])]))
+            log.write_bytes(binary(b"COSUPD1", ROW, [
+                ((1, 0, 0, 0, 0, 1), []), ((5, 1, 11, 0, 1, 0), [(2, 1.0)]),
+            ]))
+            batch.write_bytes(binary(b"COSQRY1", QUERY, [
+                ((2, ANY, 0, 30, 0, 1, 0), [(2, 1.0)]),
+            ]))
+            result = search(base, log, batch)
+            self.assertEqual(result["results"], [[(5, 1.0)]])
+            self.assertEqual(result["active"], 1)
+
+    def test_generation_and_validation(self):
+        with tempfile.TemporaryDirectory(dir=".") as path:
+            base, log, batch = generate(path, 38, 30, 7, 9, 3, 9)
+            result = search(base, log, batch)
+            self.assertEqual(result["queries"], 9)
+            self.assertGreater(result["returned"], 0)
+            with batch.open("ab") as file:
+                file.write(b"x")
+            with self.assertRaises(ValueError):
+                search(base, log, batch)
+
+
+if __name__ == "__main__":
+    unittest.main()
