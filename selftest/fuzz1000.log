@@ -1,0 +1,4 @@
+python3: error: couldn't create cache file '/var/folders/7z/lnf6kwxx5r1bl5llc6xx4szm0000gn/T/xcrun_db-JUKtffii' (errno=Operation not permitted)
+python3: error: couldn't create cache file '/var/folders/7z/lnf6kwxx5r1bl5llc6xx4szm0000gn/T/xcrun_db-qIvULeSZ' (errno=Operation not permitted)
+fuzz done rounds=1000 crashes=0
+code distribution: {"BAD_CODEC": 16, "BAD_CRC": 762, "BAD_ENTRY_MAGIC": 76, "BAD_FLAGS": 52, "BAD_HEADER": 230, "BAD_KIND": 8, "BAD_LENGTH": 46, "BAD_LINK": 14, "BAD_LZ": 234, "BAD_MAGIC": 86, "BAD_MODE": 18, "BAD_MTIME": 34, "BAD_PATH": 22, "BAD_UTF8": 52, "BAD_VERSION": 30, "OK": 8, "PATH_TRAVERSAL": 2, "SYMLINK_ESCAPE": 88, "TRUNCATED": 222}

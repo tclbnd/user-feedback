@@ -1,0 +1,119 @@
+python3: error: couldn't create cache file '/var/folders/7z/lnf6kwxx5r1bl5llc6xx4szm0000gn/T/xcrun_db-gApCYJeh' (errno=Operation not permitted)
+python3: error: couldn't create cache file '/var/folders/7z/lnf6kwxx5r1bl5llc6xx4szm0000gn/T/xcrun_db-ogPDbYir' (errno=Operation not permitted)
+Registered 114 cases
+[PASS] valid_multitype_lz_links               OK d9198cbaf3b13d93
+[PASS] valid_basic_smoke                      OK 371a3fb46a46b306
+[PASS] valid_24_members_raw                   OK 05004c341ae45c93
+[PASS] valid_flags1_raw_only                  OK 276d4b6cf666eacb
+[PASS] valid_mode_777                         OK f7679698c77f85d6
+[PASS] valid_path_len_256                     OK ec7cb0f14ae356d2
+[PASS] valid_dirs_after_children              OK 189868523b28e0f5
+[PASS] valid_relative_symlink                 OK bc130a293392c22c
+[PASS] valid_chain_at_depth_limit             OK 43c08f68b2105f21
+[PASS] valid_4096_entries                     OK 278cd5527236c261
+[PASS] hdr_file_0_bytes                       TRUNCATED
+[PASS] hdr_file_10_bytes                      TRUNCATED
+[PASS] hdr_file_31_bytes                      TRUNCATED
+[PASS] hdr_exact32_no_entries                 TRUNCATED
+[PASS] bad_magic                              BAD_MAGIC
+[PASS] bad_magic_zarp                         BAD_MAGIC
+[PASS] bad_version_4                          BAD_VERSION
+[PASS] bad_version_6                          BAD_VERSION
+[PASS] bad_flags_bit1                         BAD_FLAGS
+[PASS] bad_flags_high                         BAD_FLAGS
+[PASS] bad_count_zero                         BAD_HEADER
+[PASS] bad_count_4097                         BAD_HEADER
+[PASS] bad_maxtotal_zero                      BAD_HEADER
+[PASS] bad_maxtotal_over                      BAD_HEADER
+[PASS] bad_maxdepth_zero                      BAD_HEADER
+[PASS] bad_maxdepth_17                        BAD_HEADER
+[PASS] bad_reserved                           BAD_HEADER
+[PASS] bad_header_crc_field                   BAD_CRC
+[PASS] bad_header_crc_data_byte               BAD_CRC
+[PASS] trailing_garbage_byte                  TRAILING_DATA
+[PASS] trailing_garbage_block                 TRAILING_DATA
+[PASS] trunc_entry_header_10                  TRUNCATED
+[PASS] trunc_entry_header_31                  TRUNCATED
+[PASS] trunc_path_bytes                       TRUNCATED
+[PASS] trunc_target_bytes                     TRUNCATED
+[PASS] trunc_payload_raw                      TRUNCATED
+[PASS] bad_entry_magic                        BAD_ENTRY_MAGIC
+[PASS] bad_kind_0                             BAD_KIND
+[PASS] bad_kind_5                             BAD_KIND
+[PASS] bad_codec_2                            BAD_CODEC
+[PASS] codec1_with_flags0                     BAD_CODEC
+[PASS] codec1_kind_dir                        BAD_CODEC
+[PASS] mode_setuid                            BAD_MODE
+[PASS] mode_setgid                            BAD_MODE
+[PASS] mode_sticky                            BAD_MODE
+[PASS] mode_highbits                          BAD_MODE
+[PASS] mode_0o1000_dec512                     BAD_MODE
+[PASS] path_len_0                             BAD_PATH
+[PASS] path_len_257                           BAD_PATH
+[PASS] tlen_nonzero_file                      BAD_LINK
+[PASS] tlen_nonzero_dir                       BAD_LINK
+[PASS] tlen_zero_symlink                      BAD_LINK
+[PASS] tlen_zero_hardlink                     BAD_LINK
+[PASS] tlen_257_symlink                       BAD_LINK
+[PASS] dir_clen_nonzero                       BAD_LENGTH
+[PASS] symlink_ulen_nonzero                   BAD_LENGTH
+[PASS] hardlink_clen_ulen_nonzero             BAD_LENGTH
+[PASS] member_clen_over_1m                    BAD_LENGTH
+[PASS] member_ulen_over_1m                    BAD_LENGTH
+[PASS] raw_clen_ulen_mismatch                 BAD_LENGTH
+[PASS] lz_zero_lengths                        BAD_LENGTH
+[PASS] bomb_ratio_4000_100                    BOMB_LIMIT
+[PASS] bomb_ratio_extreme                     BOMB_LIMIT
+[PASS] bomb_cumulative_total                  BOMB_LIMIT
+[PASS] bad_mtime                              BAD_MTIME
+[PASS] nonfile_pcrc_nonzero                   BAD_CRC
+[PASS] payload_crc_wrong_field                BAD_CRC
+[PASS] payload_crc_corrupt_byte               BAD_CRC
+[PASS] header_crc_vs_payload_independent      BAD_CRC
+[PASS] path_invalid_utf8                      BAD_UTF8
+[PASS] path_embedded_nul                      BAD_UTF8
+[PASS] target_invalid_utf8                    BAD_UTF8
+[PASS] target_embedded_nul                    BAD_UTF8
+[PASS] path_leading_slash                     PATH_TRAVERSAL
+[PASS] path_backslash                         PATH_TRAVERSAL
+[PASS] path_double_slash                      PATH_TRAVERSAL
+[PASS] path_trailing_slash                    PATH_TRAVERSAL
+[PASS] path_dot_segment                       PATH_TRAVERSAL
+[PASS] path_dotdot_segment                    PATH_TRAVERSAL
+[PASS] path_drive_C                           PATH_TRAVERSAL
+[PASS] path_drive_c_lower                     PATH_TRAVERSAL
+[PASS] dup_same_path                          PATH_CONFLICT
+[PASS] ancestor_file_blocks_child             PATH_CONFLICT
+[PASS] child_then_file_ancestor               PATH_CONFLICT
+[PASS] dir_and_file_same_name                 PATH_CONFLICT
+[PASS] symlink_prefix_blocks_child            SYMLINK_ESCAPE
+[PASS] symlink_prefix_blocks_deep_child       SYMLINK_ESCAPE
+[PASS] child_then_symlink_ancestor            PATH_CONFLICT
+[PASS] hardlink_missing_target                BAD_LINK
+[PASS] hardlink_to_dir                        BAD_LINK
+[PASS] hardlink_to_symlink                    BAD_LINK
+[PASS] hardlink_to_hardlink                   BAD_LINK
+[PASS] hardlink_self                          BAD_LINK
+[PASS] hardlink_forward_ref                   BAD_LINK
+[PASS] hardlink_target_traversal              PATH_TRAVERSAL
+[PASS] hardlink_target_bad_utf8               BAD_UTF8
+[PASS] symlink_abs_target                     PATH_TRAVERSAL
+[PASS] symlink_backslash_target               PATH_TRAVERSAL
+[PASS] symlink_drive_target                   PATH_TRAVERSAL
+[PASS] symlink_root_dotdot_escape             SYMLINK_ESCAPE
+[PASS] symlink_parent_one_dotdot_escape       SYMLINK_ESCAPE
+[PASS] symlink_deep_dotdot_escape             SYMLINK_ESCAPE
+[PASS] symlink_self_loop                      SYMLINK_LOOP
+[PASS] symlink_two_cycle                      SYMLINK_LOOP
+[PASS] symlink_chain_over_depth               SYMLINK_LOOP
+[PASS] symlink_cycle_beyond_depth             SYMLINK_LOOP
+[PASS] lz_dist_oob                            BAD_LZ
+[PASS] lz_len_overflow                        BAD_LZ
+[PASS] lz_truncated_literal                   BAD_LZ
+[PASS] lz_truncated_token                     BAD_LZ
+[PASS] lz_leftover_input                      BAD_LZ
+[PASS] lz_output_short                        BAD_LZ
+[PASS] lz_payload_missing_byte                TRUNCATED
+[PASS] lz_dist_oob_after_literal              BAD_LZ
+
+==== case summary: 114 total, release-matched 114, asan-matched 114, failures 0 ====
