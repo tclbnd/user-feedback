@@ -1,19 +1,19 @@
 """Command line and record generation for survstat."""
 import json
 import math
+import os
 import struct
 import sys
-from pathlib import Path
 
 RECORD = struct.Struct("<diid")
-LOCAL = Path(__file__).resolve().parent
+LOCAL = os.path.dirname(os.path.abspath(__file__))
 
 
 def generate(path, rows, seed, groups):
     import random
 
     rng = random.Random(seed)
-    with path.open("wb") as stream:
+    with open(path, "wb") as stream:
         for _ in range(rows):
             group = rng.randrange(groups)
             tick = rng.randrange(16384)
@@ -45,7 +45,8 @@ def calculation(config, base):
         shards = config.get("shards", 1)
         if type(shards) is not int or shards < 1 or origin > tau:
             raise ValueError
-        return analyze(base / config["path"], times, origin, tau, min(shards, sys.maxsize))
+        data_path = os.path.join(os.fspath(base), config["path"])
+        return analyze(data_path, times, origin, tau, min(shards, sys.maxsize))
     except (KeyError, ValueError, OverflowError):
         return {"ok": False, "error_code": "ERR_SPEC"}
     except OSError:
@@ -59,49 +60,59 @@ def reject_constant(value):
 
 
 def audit(path):
+    path_text = os.fspath(path)
     try:
-        config = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+        with open(path_text, "r", encoding="utf-8") as stream:
+            config = json.load(stream, parse_constant=reject_constant)
     except (OSError, ValueError):
         return 2
+    base = os.path.dirname(os.path.abspath(path_text))
     if isinstance(config, dict) and "tasks" in config:
         if not isinstance(config["tasks"], list) or not isinstance(config.get("name"), (str, type(None))):
             return 2
-        results = [calculation(task, path.parent) for task in config["tasks"]]
+        results = [calculation(task, base) for task in config["tasks"]]
         result = {"name": config.get("name"), "tasks": results}
     else:
-        results = [calculation(config, path.parent)]
+        results = [calculation(config, base)]
         result = results[0]
     print(json.dumps(result, allow_nan=False, separators=(",", ":")))
     return int(any(not task["ok"] for task in results))
 
 
 def timed_audit(spec):
-    import re
+    import resource
     import subprocess
     import time
 
-    darwin = sys.platform == "darwin"
-    command = ["/usr/bin/time", "-l" if darwin else "-v", sys.executable,
-               "-B", str(LOCAL / "survstat.py"), "audit", str(spec)]
+    command = [sys.executable, "-B", os.path.join(LOCAL, "survstat.py"),
+               "audit", str(spec)]
     start = time.perf_counter()
-    process = subprocess.run(command, text=True, capture_output=True, check=True)
+    process = subprocess.run(command, text=True, capture_output=True)
     seconds = time.perf_counter() - start
-    label = (r"(\d+)\s+maximum resident set size" if darwin else
-             r"Maximum resident set size \(kbytes\):\s+(\d+)")
-    rss = int(re.search(label, process.stderr)[1]) * (1 if darwin else 1024)
-    return json.loads(process.stdout), seconds, rss / (1024 * 1024)
+    if process.returncode != 0:
+        raise subprocess.CalledProcessError(
+            process.returncode, command, process.stdout, process.stderr
+        )
+
+    max_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    if sys.platform == "darwin":
+        rss_bytes = max_rss
+    else:
+        rss_bytes = max_rss * 1024
+    return json.loads(process.stdout), seconds, rss_bytes / (1024 * 1024)
 
 
 def bench(rows):
     import tempfile
 
     with tempfile.TemporaryDirectory(dir=LOCAL) as folder:
-        root = Path(folder)
-        generate(root / "stream.bin", rows, 73, 4)
+        data_path = os.path.join(folder, "stream.bin")
+        spec_path = os.path.join(folder, "work.json")
+        generate(data_path, rows, 73, 4)
         config = {"path": "stream.bin", "times": list(range(128, 4097, 256)), "tau": 4096}
-        spec = root / "work.json"
-        spec.write_text(json.dumps(config), encoding="utf-8")
-        result, seconds, rss = timed_audit(spec)
+        with open(spec_path, "w", encoding="utf-8") as stream:
+            json.dump(config, stream)
+        result, seconds, rss = timed_audit(spec_path)
     print(json.dumps({"rows": result["rows"], "groups": len(result["groups"]),
                       "queries": len(result["times"]), "chi2": result["logrank"]["chi2"],
                       "seconds": round(seconds, 4), "rss_mib": round(rss, 2)}))
@@ -109,19 +120,19 @@ def bench(rows):
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "audit" and not sys.argv[2].startswith("-"):
-        return audit(Path(sys.argv[2]))
+        return audit(sys.argv[2])
 
     import argparse
 
     cli = argparse.ArgumentParser()
     commands = cli.add_subparsers(dest="command", required=True)
     gen = commands.add_parser("gen")
-    gen.add_argument("path", type=Path)
+    gen.add_argument("path")
     gen.add_argument("--rows", type=int, required=True)
     gen.add_argument("--seed", type=int, default=73)
     gen.add_argument("--groups", type=int, default=4)
     audit_cli = commands.add_parser("audit")
-    audit_cli.add_argument("path", type=Path)
+    audit_cli.add_argument("path")
     bench_cli = commands.add_parser("bench")
     bench_cli.add_argument("--rows", type=int, default=400000)
     args = cli.parse_args()
