@@ -21,100 +21,54 @@ class EvaluationError(Exception):
 def evaluate(path, bins, shards, eps):
     import ctypes as c
 
-    class Point(c.Structure):
+    class CalResult(c.Structure):
         _fields_ = [
-            ("probability", c.c_double),
-            ("squared_error", c.c_double),
-            ("loss", c.c_double),
+            ("rows", c.c_uint64),
+            ("brier", c.c_double),
+            ("log_loss", c.c_double),
+            ("ece_width", c.c_double),
+            ("ece_frequency", c.c_double),
+            ("roc_auc", c.c_double),
+            ("pr_auc", c.c_double),
         ]
 
-    lib = c.CDLL(os.path.join(os.path.dirname(os.path.realpath(__file__)), "libcalcore.dylib"))
+    library_path = os.path.join(
+        os.path.dirname(os.path.realpath(__file__)), "libcalcore.dylib"
+    )
+    lib = c.CDLL(library_path)
     lib.cal_bins.argtypes = [c.c_size_t]
-    lib.cal_point.argtypes = [c.c_double, c.c_int32, c.c_double, c.POINTER(Point)]
-    lib.cal_point.restype = None
+    lib.cal_bins.restype = c.c_int
+    lib.cal_evaluate_file.argtypes = [
+        c.c_char_p,
+        c.c_size_t,
+        c.c_size_t,
+        c.c_double,
+        c.POINTER(CalResult),
+    ]
+    lib.cal_evaluate_file.restype = c.c_int
+
     status = lib.cal_bins(bins)
     if status:
         raise EvaluationError(ERRORS[status])
-    try:
-        with open(path, "rb") as stream:
-            payload = stream.read()
-    except OSError as exc:
-        raise EvaluationError("ERR_IO") from exc
-    if len(payload) % RECORD.size:
-        raise EvaluationError("ERR_FORMAT")
-    rows = len(payload) // RECORD.size
-    point = Point()
-    samples = []
-    for index, (score, label, weight) in enumerate(RECORD.iter_unpack(payload)):
-        if (not math.isfinite(score) or label not in (0, 1)
-                or not math.isfinite(weight) or weight < 0):
-            raise EvaluationError("ERR_FORMAT")
-        if weight == 0:
-            continue
-        lib.cal_point(score, label, eps, c.byref(point))
-        probability = point.probability
-        samples.append({
-            "line": index,
-            "score": score,
-            "label": label,
-            "weight": weight,
-            "probability": probability,
-            "bucket": min(int(probability * bins), bins - 1),
-            "square": weight * point.squared_error,
-            "loss": weight * point.loss,
-            "forecast": weight * probability,
-            "observed": weight * label,
-        })
-    if not samples:
-        raise EvaluationError("ERR_WEIGHT")
-    del payload
 
-    width_error = squared = loss = total = 0.0
-    parts = min(shards, rows)
-    for part in range(parts):
-        start, end = part * rows // parts, (part + 1) * rows // parts
-        mass = sum(s["weight"] for s in samples if start <= s["line"] < end)
-        squared += sum(s["square"] for s in samples if start <= s["line"] < end)
-        loss += sum(s["loss"] for s in samples if start <= s["line"] < end)
-        members = [s for s in samples if start <= s["line"] < end]
-        for bucket in range(bins):
-            entries = [s for s in members if s["bucket"] == bucket]
-            observed = sum(s["observed"] for s in entries)
-            forecast = sum(s["forecast"] for s in entries)
-            width_error += abs(forecast - observed) / max(mass, 1.0)
-        total += mass
-    width_error /= shards
+    result = CalResult()
+    status = lib.cal_evaluate_file(
+        os.fsencode(path), bins, shards, float(eps), c.byref(result)
+    )
+    if status:
+        raise EvaluationError(ERRORS[status])
 
-    scores = sorted(samples, key=lambda s: s["probability"])
-    frequency_error = 0.0
-    for bucket in range(bins):
-        entries = scores[bucket * len(scores) // bins:(bucket + 1) * len(scores) // bins]
-        frequency_error += abs(sum(s["forecast"] - s["observed"] for s in entries))
-    frequency_error /= max(total, 1.0)
+    def optional_float(value):
+        return value if math.isfinite(value) else None
 
-    positive = sum(s["weight"] for s in scores if s["label"])
-    negative = sum(s["weight"] for s in scores if not s["label"])
-    roc = pr = tp = fp = 0.0
-    previous_precision = 1.0
-    for sample in reversed(scores):
-        weight = sample["weight"]
-        dt = weight if sample["label"] else 0.0
-        df = weight if not sample["label"] else 0.0
-        roc += df * tp
-        tp += dt
-        fp += df
-        precision = tp / (tp + fp)
-        pr += dt * (previous_precision + precision) / 2
-        previous_precision = precision
-    product = positive * negative
     return {
-        "rows": rows,
-        "brier": squared / max(total, 1.0),
-        "log_loss": loss / max(total, 1.0),
-        "ece_width": width_error,
-        "ece_frequency": frequency_error,
-        "roc_auc": roc / product if product else None,
-        "pr_auc": pr / positive if positive else None,
+        "rows": int(result.rows),
+        "brier": result.brier,
+        "log_loss": result.log_loss,
+        "ece_width": result.ece_width,
+        "ece_frequency": result.ece_frequency,
+        "roc_auc": optional_float(result.roc_auc),
+        "pr_auc": optional_float(result.pr_auc),
     }
 
 
@@ -135,7 +89,7 @@ def generate(path, rows, seed):
 
 def benchmark(rows):
     import json
-    import re
+    import resource
     import subprocess
     import tempfile
     import time
@@ -143,20 +97,24 @@ def benchmark(rows):
     with tempfile.TemporaryDirectory(dir=".") as directory:
         path = os.path.join(directory, "samples.bin")
         generate(path, rows, 2026)
-        mac = sys.platform == "darwin"
-        timer = ["-l"] if mac else ["-f", "%M"]
+
         started = time.perf_counter()
         run = subprocess.run(
-            ["/usr/bin/time", *timer, sys.executable, "-B", __file__, "eval",
+            [sys.executable, "-B", __file__, "eval",
              os.fspath(path), "--bins", "32", "--shards", "64"],
             capture_output=True, text=True,
         )
         elapsed = time.perf_counter() - started
         if run.returncode:
             raise EvaluationError(run.stdout.strip() or run.stderr.strip())
-        rss = (int(re.search(r"(\d+)\s+maximum resident set size", run.stderr)[1])
-               if mac else 1024 * int(run.stderr.strip()))
-    return {"seconds": elapsed, "max_rss": rss, "evaluation": json.loads(run.stdout)}
+
+        # ru_maxrss is reported in bytes on macOS and kilobytes on Linux.
+        max_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        if sys.platform.startswith("linux"):
+            max_rss *= 1024
+        evaluation = json.loads(run.stdout)
+
+    return {"seconds": elapsed, "max_rss": max_rss, "evaluation": evaluation}
 
 
 USAGE = {
