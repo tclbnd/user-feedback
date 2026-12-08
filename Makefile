@@ -15,9 +15,11 @@ cborz_asan: src/cborz.c
 
 test: cborz
 	python3 -B -m unittest discover -s tests -p "test_basic.py"
+	python3 -B -m unittest discover -s tests -p "test_strict.py"
 
 asan: cborz_asan
 	ASAN_OPTIONS=detect_leaks=0 python3 -B -m unittest discover -s tests -p "test_asan.py"
+	ASAN_OPTIONS=detect_leaks=0 python3 -B -m unittest discover -s tests -p "test_strict.py"
 
 bench: cborz
 	./cborz bench

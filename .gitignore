@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+/cborz
+/cborz_asan
+/cborz_asan.dSYM/
+/bench_tmp.cbz
+/.tmp/

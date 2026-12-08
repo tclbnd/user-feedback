@@ -5,12 +5,17 @@
 ## 命令入口
 
 ```bash
-make all
-make test
-make asan
+make all          # 发布版 cborz
+make test         # test_basic.py + test_strict.py（发布版）
+make asan         # ASAN/UBSAN 构建 + test_asan.py + test_strict.py（原生诊断）
+make bench        # 32 MiB 多帧基准（吞吐 + 峰值驻留内存预算）
 ./cborz decode <file.cbz>
 ./cborz bench
 ```
+
+`tests/test_strict.py` 收录 108 类畸形/非规范载荷与帧/头/位流用例，逐条断言规范错误码；
+在发布版与原生诊断构建下均要求零崩溃、零 sanitizer 诊断。深嵌套、合法深嵌套多帧项数与
+摘要、吞吐与峰值内存预算也在其中校验。
 
 ## 格式规范（容器头字段全小端序，载荷内对象编码按 RFC 8949 大端序）
 
