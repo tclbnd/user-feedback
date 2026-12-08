@@ -1,0 +1,5 @@
+int:plain	int:rle	int:delta	str:dict
+10	100	1000	alpha
+\N	100	1005	beta
+-42	102	998	alpha
+77	102	1010	\N
