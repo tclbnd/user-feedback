@@ -51,14 +51,13 @@ def generate(path, rows, cols, seed, offset_x=0.0, offset_y=0.0,
 def load_core():
     core = ctypes.CDLL(str(LIB))
     ptr = ctypes.POINTER(ctypes.c_double)
-    core.rb_acc_new.argtypes = [ctypes.c_size_t]
-    core.rb_acc_new.restype = ctypes.c_void_p
-    core.rb_acc_free.argtypes = [ctypes.c_void_p]
-    core.rb_acc_free.restype = None
-    core.rb_acc_add.argtypes = [ctypes.c_void_p, ptr]
-    core.rb_acc_add.restype = ctypes.c_int
-    core.rb_acc_fit.argtypes = [ctypes.c_void_p, ptr, ptr]
-    core.rb_acc_fit.restype = ctypes.c_int
+    ints = ctypes.POINTER(ctypes.c_int)
+    core.rb_fit.argtypes = [ptr, ctypes.c_size_t, ctypes.c_size_t,
+                            ctypes.c_double, ctypes.c_int, ptr, ints, ints]
+    core.rb_fit.restype = ctypes.c_int
+    core.rb_scores.argtypes = [ptr, ctypes.c_size_t, ctypes.c_size_t,
+                               ptr, ptr, ptr, ptr]
+    core.rb_scores.restype = ctypes.c_int
     return core
 
 
@@ -71,93 +70,50 @@ def read_matrix(path):
         if magic != MAGIC or rows < 1 or cols < 1:
             raise ValueError("BAD_MATRIX")
         stride = cols + 2
-        if os.fstat(stream.fileno()).st_size != HEADER.size + rows * stride * 8:
+        size = rows * stride * 8
+        if os.fstat(stream.fileno()).st_size != HEADER.size + size:
             raise ValueError("BAD_MATRIX")
-        payload = stream.read()
-    values = struct.unpack(f"<{rows * stride}d", payload)
-    matrix = [values[i:i + stride] for i in range(0, len(values), stride)]
-    return matrix, cols
+        payload = bytearray(size)
+        view = memoryview(payload)
+        read = 0
+        while read < size:
+            count = stream.readinto(view[read:])
+            if not count:
+                raise ValueError("BAD_MATRIX")
+            read += count
+    return payload, rows, cols
 
 
-def raw_fit(core, rows, cols, model=None, delta=0.0):
-    acc = core.rb_acc_new(cols)
-    if not acc:
+def check(code):
+    if code == 1:
+        raise ValueError("BAD_DATA")
+    if code == 2:
+        raise ValueError("SINGULAR")
+    if code:
         raise MemoryError("ALLOCATION_FAILED")
-    record = ctypes.c_double * (cols + 2)
-    result = (ctypes.c_double * (cols + 1))()
-    weight = ctypes.c_double()
-    try:
-        for row in rows:
-            record_weight = row[0]
-            if model is not None:
-                error = abs(row[1] - predict(model, row))
-                if error > delta:
-                    record_weight *= math.sqrt(delta / error)
-            if core.rb_acc_add(acc, record(record_weight, *row[1:])):
-                raise ValueError("BAD_DATA")
-        if core.rb_acc_fit(acc, result, ctypes.byref(weight)):
-            raise ValueError("SINGULAR")
-        return list(result), weight.value
-    finally:
-        core.rb_acc_free(acc)
-
-
-def predict(model, row):
-    return model[0] + sum(a * b for a, b in zip(model[1:], row[2:]))
-
-
-def reduce_shards(core, matrix, shards):
-    rows = len(matrix)
-    size, extra = divmod(rows, shards)
-    total_weight = 0.0
-    params = [0.0] * (len(matrix[0]) - 1)
-    start = 0
-    for shard in range(shards):
-        end = start + size + (shard < extra)
-        partition = matrix[start:end]
-        estimate, weight = raw_fit(core, partition, len(partition[0]) - 2)
-        for j, value in enumerate(estimate):
-            params[j] += weight * value
-        total_weight += weight
-        start = end
-    return [value / total_weight for value in params]
-
-
-def scores(model, matrix):
-    anchor = matrix[0][1]
-    weight = first = second = sse = error_sum = 0.0
-    for row in matrix:
-        w, y = row[:2]
-        rel = y - anchor
-        error = y - predict(model, row)
-        weight += w
-        first += w * rel
-        second += w * rel * rel
-        sse += w * error * error
-        error_sum += w * error
-    tss = second - first * first / weight
-    r2 = 1.0 - sse / tss if tss > 0.0 else float(sse == 0.0)
-    return r2, math.sqrt(sse / (weight - 1.0)), error_sum / weight
 
 
 def fit(core, path, shards, delta, max_iter):
-    matrix, cols = read_matrix(path)
-    if len(matrix) <= cols:
+    payload, rows, cols = read_matrix(path)
+    if rows <= cols:
         raise ValueError("BAD_DATA")
-    model = reduce_shards(core, matrix, shards)
-    iterations, converged = 0, delta == 0.0
-    if delta > 0.0:
-        for iterations in range(1, max_iter + 1):
-            updated, _ = raw_fit(core, matrix, cols, model, delta)
-            converged = max(abs(a - b) for a, b in zip(updated, model)) <= 1e-10
-            model = updated
-            if converged:
-                break
-    r2, rmse, residual_mean = scores(model, matrix)
-    if not all(math.isfinite(value) for value in [*model, r2, rmse, residual_mean]):
+    # 分片数超过行数时按行数处理；拟合在中心化坐标下整体进行，
+    # 结果与分片粒度无关。
+    shards = min(shards, rows)
+    data = (ctypes.c_double * (rows * (cols + 2))).from_buffer(payload)
+    params = (ctypes.c_double * (cols + 1))()
+    iterations, converged = ctypes.c_int(), ctypes.c_int()
+    check(core.rb_fit(data, rows, cols, delta, max_iter, params,
+                      ctypes.byref(iterations), ctypes.byref(converged)))
+    r2, rmse, residual_mean = (ctypes.c_double() for _ in range(3))
+    check(core.rb_scores(data, rows, cols, params, ctypes.byref(r2),
+                         ctypes.byref(rmse), ctypes.byref(residual_mean)))
+    model = list(params)
+    values = [*model, r2.value, rmse.value, residual_mean.value]
+    if not all(map(math.isfinite, values)):
         raise ValueError("BAD_DATA")
-    return (len(matrix), cols, model[0], model[1:], r2, rmse, residual_mean,
-            iterations, converged)
+    return (rows, cols, model[0], model[1:], r2.value, rmse.value,
+            residual_mean.value, iterations.value, bool(converged.value))
 
 
 def positive_int(value, maximum=None):
