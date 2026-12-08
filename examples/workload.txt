@@ -1,0 +1,19 @@
+begin
+put city Beijing
+put carry confirmed
+commit
+flush
+wait
+snap before
+put city Shanghai
+del carry
+put marker renewed
+flush
+wait
+get city before
+get carry before
+get city
+get carry
+put carry retained
+release before
+stats
