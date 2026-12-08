@@ -58,4 +58,4 @@ A rejected stream emits one error and skips packets on that ID through the next 
 
 `bench` replays exactly 33554432 wire bytes using the normal parser and serializer, with events written to the null device. Reports contain bytes, events, seconds (monotonic wall time) and mb_s (MiB/s). The minimum replay throughput is 180 MiB/s and the maximum process peak RSS is 16 MiB. The operating system measures peak RSS.
 
-The current executable may emit ERR_PART_LIMIT when a leaf exceeds its supported body capacity.
+Streaming leaves have no fixed body capacity: text is emitted in bounded runs, tool parameters are validated as they arrive, and attachments are decoded incrementally, so arbitrarily large parts stay within the memory bound.

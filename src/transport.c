@@ -3,216 +3,216 @@
 #include "multipart.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { HEADER_SIZE = 10, ID_COUNT = 65536, FIN = 1 };
+enum {
+    HEADER_SIZE = 10,
+    ID_COUNT = 65536,
+    FIN = 1
+};
 
-typedef struct ReadBlock {
-    struct ReadBlock *next;
-    size_t size;
-    unsigned char bytes[];
-} ReadBlock;
+typedef struct {
+    ReadBytes reader;
+    void *context;
+    Output *out;
+    unsigned char *buffer;
+    size_t capacity, size, pos;
+    Multipart *parser[ID_COUNT];  /* lazy per-stream message parser */
+    unsigned char rejected[ID_COUNT];
+    bool io_failed;
+    bool magic_fault;
+    const char *frame_error;      /* truncated frame pending EOF reporting */
+    uint16_t frame_id;
+    bool frame_id_known;
+} Wire;
 
-typedef struct Packet {
-    struct Packet *next;
-    unsigned char head[HEADER_SIZE];
-    char *body;
-    size_t size;
-} Packet;
-
-static void drop_blocks(ReadBlock *block)
+static bool refill(Wire *wire)
 {
-    while (block) {
-        ReadBlock *next = block->next;
-        free(block);
-        block = next;
-    }
-}
-
-static void drop_packets(Packet *packet)
-{
-    while (packet) {
-        Packet *next = packet->next;
-        free(packet->body);
-        free(packet);
-        packet = next;
-    }
-}
-
-static bool capture(ReadBytes reader, void *context, size_t capacity,
-                    ReadBlock **blocks, size_t *length)
-{
-    unsigned char *buffer = malloc(capacity);
-    if (!buffer) return false;
-    ReadBlock **tail = blocks;
-    size_t count;
-    while ((count = reader(context, buffer, capacity))) {
-        if (count > SIZE_MAX - *length || count > SIZE_MAX - sizeof(ReadBlock)) {
-            free(buffer);
-            return false;
-        }
-        ReadBlock *block = malloc(sizeof *block + count);
-        if (!block) {
-            free(buffer);
-            return false;
-        }
-        block->next = NULL;
-        block->size = count;
-        memcpy(block->bytes, buffer, count);
-        *length += count;
-        *tail = block;
-        tail = &block->next;
-    }
-    free(buffer);
+    size_t count = wire->reader(wire->context, wire->buffer, wire->capacity);
+    if (count == 0) return false;
+    wire->pos = 0;
+    wire->size = count;
     return true;
 }
 
-static bool collect_body(FILE *wire, Packet *packet, uint32_t length)
+static void feed_body(Wire *wire, uint16_t id, const unsigned char *data, size_t size)
 {
-    if (!length) return true;
-    FILE *body = open_memstream(&packet->body, &packet->size);
-    if (!body) return false;
-    bool ok = true;
-    for (uint32_t i = 0; i < length; ++i) {
-        int byte = fgetc(wire);
-        if (byte == EOF || fputc(byte, body) == EOF) {
-            ok = false;
-            break;
+    if (wire->rejected[id] || !size) return;
+    if (!wire->parser[id]) {
+        wire->parser[id] = multipart_open();
+        if (!wire->parser[id]) {
+            wire->io_failed = true;
+            return;
         }
     }
-    if (fclose(body) == EOF) ok = false;
-    return ok;
+    const char *error = multipart_feed(wire->parser[id], wire->out, id, data, size);
+    if (error) {
+        report_error(wire->out, id, error);
+        wire->rejected[id] = 1;
+    }
 }
 
-static bool queue_packets(ReadBlock *blocks, unsigned char *bytes, size_t length,
-                          Packet **packets, const char **fault, uint16_t *fault_id)
+static void packet_end(Wire *wire, uint16_t id, bool fin)
 {
-    if (!length) return true;
-    FILE *wire = fmemopen(bytes, length, "rb");
-    if (!wire) return false;
-    Packet **tail = packets;
-    size_t offset = 0, limit = blocks->size;
-    bool ok = true;
-    while (offset < length) {
-        while (limit <= offset) {
-            blocks = blocks->next;
-            limit += blocks->size;
+    if (wire->rejected[id]) {
+        if (fin) {
+            /* Rejection scope ends at this FIN; the ID may be reused. */
+            multipart_drop(wire->parser[id]);
+            wire->parser[id] = NULL;
+            wire->rejected[id] = 0;
         }
-        unsigned char head[HEADER_SIZE];
-        size_t available = limit - offset;
-        size_t take = available < HEADER_SIZE ? available : HEADER_SIZE;
-        if (fread(head, 1, take, wire) != take) {
-            ok = false;
-            break;
-        }
-        if (take < HEADER_SIZE) {
-            *fault = "ERR_TRUNCATED_FRAME";
-            if (take >= 6) *fault_id = packet_id(head);
-            break;
-        }
-        if (head[0] != 'M' || head[1] != 'P') {
-            *fault = "ERR_MAGIC";
-            break;
-        }
-        offset += HEADER_SIZE;
-        uint32_t size = packet_size(head);
-        if (size > length - offset) {
-            *fault = "ERR_TRUNCATED_FRAME";
-            *fault_id = packet_id(head);
-            break;
-        }
-        Packet *packet = calloc(1, sizeof *packet);
-        if (!packet) {
-            ok = false;
-            break;
-        }
-        memcpy(packet->head, head, HEADER_SIZE);
-        *tail = packet;
-        tail = &packet->next;
-        if (!collect_body(wire, packet, size)) {
-            ok = false;
-            break;
-        }
-        offset += size;
+        return;
     }
-    fclose(wire);
-    return ok;
+    if (!fin) return;
+    if (!wire->parser[id]) {
+        /* A FIN carrying no content cannot be a complete message. */
+        wire->parser[id] = multipart_open();
+        if (!wire->parser[id]) {
+            wire->io_failed = true;
+            return;
+        }
+    }
+    const char *error = multipart_finish(wire->parser[id]);
+    if (error)
+        report_error(wire->out, id, error);
+    else
+        report_fin(wire->out, id);
+    multipart_drop(wire->parser[id]);
+    wire->parser[id] = NULL;
 }
 
-static int dispatch(Packet *packets, Output *out)
+static int eof_reports(Wire *wire)
 {
-    bool *rejected = calloc(ID_COUNT, sizeof *rejected);
-    Multipart *message = NULL;
-    uint16_t last = 0;
-    if (!rejected) return 2;
-    for (Packet *p = packets; p; p = p->next) {
-        uint16_t id = packet_id(p->head);
-        last = id;
-        const char *error = NULL;
-        if (!rejected[id]) {
-            if (p->head[2] & ~FIN) error = "ERR_FLAGS";
-            if (!error && !message) {
-                message = multipart_open();
-                if (!message) {
-                    free(rejected);
-                    return 2;
-                }
-            }
-            if (!error && p->size)
-                error = multipart_feed(message, out, id, (const unsigned char *)p->body, p->size);
-            if (!error && (p->head[2] & FIN)) {
-                error = multipart_finish(message);
-                if (!error) report_fin(out, id);
-            }
-        }
-        if (error) {
-            report_error(out, id, error);
-            rejected[id] = true;
-        }
-        if (error || (p->head[2] & FIN)) {
-            multipart_drop(message);
-            message = NULL;
-        }
-        if (p->head[2] & FIN) rejected[id] = false;
+    if (wire->magic_fault)
+        report_error(wire->out, 0, "ERR_MAGIC");
+    if (wire->frame_error)
+        report_error(wire->out, wire->frame_id_known ? wire->frame_id : 0,
+                     wire->frame_error);
+    /* Unfinished IDs report in ascending order at physical EOF. */
+    for (unsigned i = 0; i < ID_COUNT; ++i) {
+        if (!wire->parser[i]) continue;
+        bool truncated_here = wire->frame_error && wire->frame_id_known &&
+                              wire->frame_id == (uint16_t)i;
+        if (!wire->rejected[i] && !truncated_here)
+            report_error(wire->out, (uint16_t)i, "ERR_MISSING_FIN");
+        multipart_drop(wire->parser[i]);
+        wire->parser[i] = NULL;
     }
-    if (message) {
-        const char *error = multipart_finish(message);
-        report_error(out, last, error ? error : "ERR_MISSING_FIN");
-        multipart_drop(message);
+    if (wire->io_failed) return 2;
+    return wire->out->rejected ? 1 : 0;
+}
+
+/*
+ * The whole frame parser shares one cursor over the read buffer. take_bytes
+ * returns a contiguous span of up to want bytes and advances the cursor,
+ * refilling only when the buffer is exhausted. Header and payload reads use
+ * the same primitive, so a header that ends mid-buffer leaves the following
+ * payload bytes correctly positioned.
+ */
+static size_t take_bytes(Wire *wire, unsigned char const **span, size_t want)
+{
+    if (wire->pos >= wire->size && !refill(wire)) return 0;
+    size_t avail = wire->size - wire->pos;
+    size_t take = avail < want ? avail : want;
+    *span = wire->buffer + wire->pos;
+    wire->pos += take;
+    return take;
+}
+
+/* Copies exactly want bytes across read boundaries; EOF yields fewer. */
+static size_t read_exact(Wire *wire, unsigned char *dest, size_t want)
+{
+    size_t got = 0;
+    while (got < want) {
+        const unsigned char *span = NULL;
+        size_t take = take_bytes(wire, &span, want - got);
+        if (!take) break;
+        memcpy(dest + got, span, take);
+        got += take;
     }
-    free(rejected);
-    return out->rejected;
+    return got;
 }
 
 int parse_input(ReadBytes reader, void *context, size_t capacity, Output *out)
 {
-    ReadBlock *blocks = NULL;
-    Packet *packets = NULL;
-    unsigned char *bytes = NULL;
-    size_t length = 0;
-    int status = 2;
-    if (capture(reader, context, capacity, &blocks, &length)) {
-        bytes = malloc(length ? length : 1);
-        if (bytes) {
-            size_t offset = 0;
-            for (ReadBlock *b = blocks; b; b = b->next) {
-                memcpy(bytes + offset, b->bytes, b->size);
-                offset += b->size;
+    if (!capacity) capacity = 1;
+    unsigned char *buffer = malloc(capacity);
+    Wire *wire = calloc(1, sizeof *wire);
+    if (!buffer || !wire) {
+        free(buffer);
+        free(wire);
+        return 2;
+    }
+    wire->reader = reader;
+    wire->context = context;
+    wire->out = out;
+    wire->buffer = buffer;
+    wire->capacity = capacity;
+
+    int status = 0;
+    unsigned char head[HEADER_SIZE];
+    for (;;) {
+        size_t used = read_exact(wire, head, HEADER_SIZE);
+        if (used == 0) {
+            status = eof_reports(wire);
+            break;
+        }
+        if (used < HEADER_SIZE) {
+            wire->frame_error = "ERR_TRUNCATED_FRAME";
+            if (used >= 6) {
+                wire->frame_id = packet_id(head);
+                wire->frame_id_known = true;
+            } else {
+                wire->frame_id_known = false;
             }
-            const char *fault = NULL;
-            uint16_t fault_id = 0;
-            if (queue_packets(blocks, bytes, length, &packets, &fault, &fault_id)) {
-                status = dispatch(packets, out);
-                if (status != 2 && fault) {
-                    report_error(out, fault_id, fault);
-                    status = 1;
-                }
+            status = eof_reports(wire);
+            break;
+        }
+        if (head[0] != 'M' || head[1] != 'P') {
+            wire->magic_fault = true;
+            status = eof_reports(wire);
+            break;
+        }
+
+        uint16_t id = packet_id(head);
+        uint32_t length = packet_size(head);
+        const char *meta_error = NULL;
+        if (head[3] != 0) meta_error = "ERR_RESERVED";      /* reserved first */
+        else if (head[2] & ~FIN) meta_error = "ERR_FLAGS";
+        if (meta_error) {
+            report_error(out, id, meta_error);
+            wire->rejected[id] = 1;
+        }
+
+        /* Stream the declared payload through the shared cursor. */
+        uint32_t remaining = length;
+        while (remaining) {
+            const unsigned char *span = NULL;
+            size_t take = take_bytes(wire, &span, remaining);
+            if (!take) {
+                wire->frame_error = "ERR_TRUNCATED_FRAME";
+                wire->frame_id = id;
+                wire->frame_id_known = true;
+                break;
             }
+            feed_body(wire, id, span, take);
+            if (wire->io_failed) break;
+            remaining -= (uint32_t)take;
+        }
+        if (wire->frame_error || wire->io_failed) {
+            status = eof_reports(wire);
+            break;
+        }
+        packet_end(wire, id, (head[2] & FIN) != 0);
+        if (wire->io_failed) {
+            status = 2;
+            break;
         }
     }
-    drop_packets(packets);
-    free(bytes);
-    drop_blocks(blocks);
+
+    free(buffer);
+    free(wire);
     return status;
 }

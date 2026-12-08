@@ -21,6 +21,11 @@ typedef struct {
 
 bool utf8_byte(Utf8 *u, unsigned char c);
 
+static inline void utf8_reset(Utf8 *u)
+{
+    u->left = u->low = u->high = 0;
+}
+
 typedef enum { JSON_OK, JSON_INVALID, JSON_DEPTH } JsonResult;
 typedef struct {
     uint64_t hash;
