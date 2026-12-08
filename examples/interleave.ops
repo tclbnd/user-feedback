@@ -1,0 +1,22 @@
+PUT account initial
+ROTATE
+SNAP_OPEN
+PUT account interim
+PUT deleted present
+ROTATE
+COMPACT_BEGIN
+BATCH
+PUT account newest
+DEL deleted
+PUT added during
+COMMIT
+COMPACT_END
+SNAP_GET 1 account
+GET account
+GET deleted
+GET added
+SNAP_CLOSE 1
+REOPEN
+GET account
+GET deleted
+STATS

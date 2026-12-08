@@ -1,0 +1,12 @@
+PUT balance stable
+BATCH
+PUT balance changed
+PUT ledger pending
+COMMIT
+CRASH_TRUNCATE ACTIVE 33
+REOPEN
+GET balance
+GET ledger
+PUT recovered yes
+REOPEN
+GET recovered
