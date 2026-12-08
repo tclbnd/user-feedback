@@ -16,7 +16,7 @@ static inline void add(Sum *s, double x) {
 }
 
 typedef struct {
-    double max_weight, origin[D];
+    double origin[D];
     Sum mass, mean[D], scatter[D][D];
     size_t count, p;
 } Moments;
@@ -32,24 +32,39 @@ static int collect(void *context, size_t first, size_t n, const double *rows) {
         double w = row[d];
         if (w < 0.0) return LREG_INPUT;
         if (w == 0.0) continue;
-        m->mass.sum += w;
+
+        /* Anchor every coordinate at the first billed observation.  The
+           shift is algebraically removed by centering, but keeps large sensor
+           zero offsets from turning the raw second moments into a
+           catastrophic-cancellation subtraction. */
+        if (m->count == 0) {
+            for (size_t j = 0; j < d; ++j) m->origin[j] = row[j];
+        }
+        double shifted[D];
+        for (size_t j = 0; j < d; ++j) shifted[j] = row[j] - m->origin[j];
+
+        add(&m->mass, w);
         ++m->count;
         for (size_t j = 0; j < d; ++j) {
-            double wx = w * row[j];
-            m->mean[j].sum += wx;
+            double weighted = w * shifted[j];
+            add(&m->mean[j], weighted);
             for (size_t k = 0; k <= j; ++k)
-                m->scatter[j][k].sum += wx * row[k];
+                add(&m->scatter[j][k], weighted * shifted[k]);
         }
     }
     return LREG_OK;
 }
 
 static void finish_moments(Moments *m) {
-    m->max_weight = 1.0;
-    for (size_t j = 0; j <= m->p; ++j) m->mean[j].sum /= m->mass.sum;
-    for (size_t j = 0; j <= m->p; ++j)
-        for (size_t k = 0; k <= j; ++k)
-            m->scatter[j][k].sum -= m->mass.sum * m->mean[j].sum * m->mean[k].sum;
+    const double mass = m->mass.sum;
+    for (size_t j = 0; j <= m->p; ++j) m->mean[j].sum /= mass;
+    for (size_t j = 0; j <= m->p; ++j) {
+        for (size_t k = 0; k <= j; ++k) {
+            m->scatter[j][k].sum -=
+                mass * m->mean[j].sum * m->mean[k].sum;
+            m->scatter[j][k].error = 0.0;
+        }
+    }
 }
 
 typedef struct {
@@ -65,7 +80,9 @@ static int solve(Model *model, double alpha, int isotropic, LregResult *result) 
     const Moments *m = model->m;
     const size_t p = m->p;
     const double mass = m->mass.sum;
-    alpha *= m->count / mass;
+    /* Moments below are divided by the raw positive-weight sum, so the
+       fitted objective already uses w_i / sum(w).  Alpha is therefore
+       independent of a common rescaling of all credibility weights. */
     double l[LREG_MAX][LREG_MAX] = {{0}};
     double li[LREG_MAX][LREG_MAX] = {{0}};
     double rhs[LREG_MAX], tmp[LREG_MAX];
@@ -122,8 +139,9 @@ static int residuals(void *context, size_t first, size_t n, const double *rows) 
             z[j] = ((row[j] - m->origin[j]) - m->mean[j].sum) * model->inverse_scale[j];
             err -= z[j] * model->coefficient[j];
         }
+        if (!isfinite(err)) return LREG_RANGE;
         double h = 0.0;
-        double w = (row[p + 1] / m->max_weight) / m->mass.sum;
+        double w = row[p + 1] / m->mass.sum;
         if (w > 0.0) {
             double norm = 1.0;
             for (size_t j = 0; j < p; ++j) {
@@ -141,7 +159,6 @@ static int residuals(void *context, size_t first, size_t n, const double *rows) 
                 add(&model->loo, (w * loo) * loo);
             }
         }
-        if (!isfinite(err)) return LREG_RANGE;
         if (model->residuals) model->residuals[first + i] = err;
         if (model->leverage) model->leverage[first + i] = h;
     }

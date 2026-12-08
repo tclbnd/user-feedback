@@ -102,6 +102,8 @@ def audit(flat_rows, features, alpha=0.2, *, shard_rows=4096, units="standardize
 
 
 def audit_file(path, alpha=0.2, *, shard_rows=4096, units="standardized", rows=False):
+    alpha = penalty(alpha)
+    path = os.fspath(path)
     with open(path, "rb") as source:
         header = source.read(24)
         if len(header) != 24:
@@ -112,10 +114,24 @@ def audit_file(path, alpha=0.2, *, shard_rows=4096, units="standardized", rows=F
         width = p + 2
         if os.fstat(source.fileno()).st_size != 24 + n * width * 8:
             raise ValueError("invalid row file size")
-        unpack = struct.Struct("<" + "d" * width)
-        records = list(unpack.iter_unpack(source.read()))
-        flat = array.array("d", (x for row in records for x in row))
-    return audit(flat, p, alpha, shard_rows=shard_rows, units=units, rows=rows)
+    isotropic = settings(p, shard_rows, units)
+
+    result = Result()
+    reported_n = C.c_size_t()
+    reported_p = C.c_size_t()
+    residuals = (DOUBLE * n)() if rows else None
+    leverage = (DOUBLE * n)() if rows else None
+    status = LIB.lreg_file(
+        os.fsencode(path), alpha, shard_rows, isotropic, C.byref(result),
+        C.byref(reported_n), C.byref(reported_p), n, residuals, leverage,
+    )
+    check(status)
+    n = reported_n.value
+    p = reported_p.value
+    output = payload(result, n, p)
+    if rows:
+        output.update(residuals=list(residuals), leverage=list(leverage))
+    return output
 
 
 def generate(path, n, p, seed, offset):
