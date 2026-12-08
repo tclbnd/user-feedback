@@ -1,6 +1,7 @@
 #include "core.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,53 +11,80 @@ static double correlation(double xx, double yy, double xy) {
 }
 
 typedef struct {
-    uint32_t group;
-    double x, y, w;
-} Observation;
+    double sum;
+    double comp;
+} Kahan;
 
-static int group_order(const void *left, const void *right) {
-    uint32_t a = ((const Observation *)left)->group;
-    uint32_t b = ((const Observation *)right)->group;
-    return (a > b) - (a < b);
+static void kadd(Kahan *k, double value) {
+    double adjusted = value - k->comp;
+    double total = k->sum + adjusted;
+    k->comp = (total - k->sum) - adjusted;
+    k->sum = total;
 }
 
-static int partial(const Span *spans, size_t count, double max_w,
-                   double sx, double sy, double *answer) {
-    (void)max_w;
-    (void)sx;
-    (void)sy;
-    double xx = 0.0, yy = 0.0, xy = 0.0;
-    for (size_t s = 0; s < count; s++) {
-        Span a = spans[s];
-        if (!a.n) continue;
-        Observation *sorted = malloc(a.n * sizeof(*sorted));
-        if (!sorted) return CORR_MEMORY;
-        for (size_t i = 0; i < a.n; i++)
-            sorted[i] = (Observation){a.group[i], a.x[i], a.y[i], a.w[i]};
-        qsort(sorted, a.n, sizeof(*sorted), group_order);
-        for (size_t i = 0; i < a.n;) {
-            uint32_t group = sorted[i].group;
-            double mass = 0.0, x = 0.0, y = 0.0, x2 = 0.0, y2 = 0.0, cross = 0.0;
-            do {
-                Observation row = sorted[i++];
-                if (row.w == 0.0) continue;
-                mass += row.w;
-                x += row.w * row.x;
-                y += row.w * row.y;
-                x2 += row.w * row.x * row.x;
-                y2 += row.w * row.y * row.y;
-                cross += row.w * row.x * row.y;
-            } while (i < a.n && sorted[i].group == group);
-            if (mass > 0.0) {
-                xx += x2 - x * x / mass;
-                yy += y2 - y * y / mass;
-                xy += cross - x * y / mass;
-            }
+static void *zalloc(size_t elements, size_t width) {
+    if (elements != 0 && width > SIZE_MAX / elements) return NULL;
+    return calloc(elements, width);
+}
+
+static void identity_order(uint32_t *idx, size_t n) {
+    for (size_t i = 0; i < n; i++) idx[i] = (uint32_t)i;
+}
+
+/* Indirect stable LSD radix sorts. The keys array stays in original-row order
+   and is never moved; idx (an array of row indices) is permuted so that
+   keys[idx[i]] is ascending. scratch is a second index array of length n. An
+   even number of passes leaves the result in idx. Stability keeps equal keys
+   in incoming (original row) order, making the result independent of shard
+   layout and of permutations inside equal-value blocks. */
+static void radix_sort32_idx(const uint32_t *keys, uint32_t *idx,
+                             uint32_t *scratch, size_t n) {
+    enum { RADIX_BITS = 11, RADIX = 1 << RADIX_BITS, MASK = RADIX - 1 };
+    size_t count[RADIX];
+    uint32_t *src = idx, *dst = scratch;
+    for (unsigned shift = 0; shift < 32; shift += RADIX_BITS) {
+        memset(count, 0, sizeof(count));
+        for (size_t i = 0; i < n; i++) count[(keys[src[i]] >> shift) & MASK]++;
+        size_t running = 0;
+        for (unsigned b = 0; b < RADIX; b++) {
+            size_t c = count[b];
+            count[b] = running;
+            running += c;
         }
-        free(sorted);
+        for (size_t i = 0; i < n; i++) {
+            uint32_t item = src[i];
+            dst[count[(keys[item] >> shift) & MASK]++] = item;
+        }
+        uint32_t *swap = src;
+        src = dst;
+        dst = swap;
     }
-    *answer = correlation(xx, yy, xy);
-    return CORR_OK;
+}
+
+static void radix_sort64_idx(const uint64_t *keys, uint32_t *idx,
+                             uint32_t *scratch, size_t n) {
+    enum { RADIX_BITS = 11, RADIX = 1 << RADIX_BITS, MASK = RADIX - 1 };
+    size_t count[RADIX];
+    uint32_t *src = idx, *dst = scratch;
+    for (unsigned shift = 0; shift < 64; shift += RADIX_BITS) {
+        memset(count, 0, sizeof(count));
+        for (size_t i = 0; i < n; i++)
+            count[(unsigned)((keys[src[i]] >> shift) & MASK)]++;
+        size_t running = 0;
+        for (unsigned b = 0; b < RADIX; b++) {
+            size_t c = count[b];
+            count[b] = running;
+            running += c;
+        }
+        for (size_t i = 0; i < n; i++) {
+            uint32_t item = src[i];
+            unsigned digit = (unsigned)((keys[item] >> shift) & MASK);
+            dst[count[digit]++] = item;
+        }
+        uint32_t *swap = src;
+        src = dst;
+        dst = swap;
+    }
 }
 
 static uint64_t sort_key(double value) {
@@ -66,178 +94,262 @@ static uint64_t sort_key(double value) {
     return bits ^ (bits & sign ? UINT64_MAX : sign);
 }
 
-typedef struct {
-    uint64_t key;
-    uint32_t row;
-} RankKey;
+/* ---------- Fenwick tree over compressed y bins (1-based positions) ---------- */
 
-static int rank_order(const void *left, const void *right) {
-    const RankKey *a = left, *b = right;
-    if (a->key != b->key) return (a->key > b->key) - (a->key < b->key);
-    return (a->row > b->row) - (a->row < b->row);
-}
-
-static int order(const uint64_t *keys, uint32_t *out, size_t n) {
-    RankKey *ordered = malloc(n * sizeof(*ordered));
-    if (!ordered) return 0;
-    for (size_t i = 0; i < n; i++) ordered[i] = (RankKey){keys[i], (uint32_t)i};
-    qsort(ordered, n, sizeof(*ordered), rank_order);
-    for (size_t i = 0; i < n; i++) out[i] = ordered[i].row;
-    free(ordered);
-    return 1;
-}
-
-static size_t tie_end(const uint64_t *keys, const uint32_t *rows, size_t from, size_t n) {
-    size_t to = from + 1;
-    while (to < n && keys[rows[from]] == keys[rows[to]]) to++;
-    return to;
-}
-
-static double prefix(const double *tree, size_t p) {
+static double bit_prefix(const double *tree, size_t positions) {
     double total = 0.0;
-    for (; p; p &= p - 1) total += tree[p];
+    for (size_t p = positions; p != 0; p &= p - 1) total += tree[p];
     return total;
 }
 
-static void insert(double *tree, size_t bins, size_t p, double weight) {
-    for (; p <= bins; p += p & (0 - p)) tree[p] += weight;
+static void bit_add(double *tree, size_t bins, size_t position, double weight) {
+    for (size_t p = position; p <= bins; p += p & (0u - p)) tree[p] += weight;
 }
 
-static double sum_pairs(const uint64_t *keys, const uint32_t *rows, const uint32_t *bins,
-                        const double *w, double *tree, size_t n, size_t levels, int reverse) {
-    (void)keys;
-    double total = 0.0;
-    for (size_t from = 0; from < n;) {
-        size_t to = from + 1;
-        for (size_t i = from; i < to; i++) {
-            size_t row = rows[i], b = bins[row];
-            size_t position = reverse ? levels - b : b + 1;
-            total += w[row] * prefix(tree, position - 1);
+int corr_report(const Span *spans, size_t shard_count, Report *out) {
+    *out = (Report){0};
+
+    /* First pass: validate and count the positive-weight population. */
+    size_t n = 0;
+    for (size_t s = 0; s < shard_count; s++) {
+        Span a = spans[s];
+        for (size_t i = 0; i < a.n; i++) {
+            double ww = a.w[i], xx = a.x[i], yy = a.y[i];
+            if (!isfinite(ww) || ww < 0.0 || !isfinite(xx) || !isfinite(yy))
+                return CORR_INPUT;
+            if (ww == 0.0) continue;
+            if (n >= UINT32_MAX - 1 || n > SIZE_MAX / sizeof(double))
+                return CORR_MEMORY;
+            n++;
         }
-        for (size_t i = from; i < to; i++) {
-            size_t row = rows[i], b = bins[row];
-            insert(tree, levels, reverse ? levels - b : b + 1, w[row]);
-        }
-        from = to;
     }
-    return total;
-}
+    if (n == 0) return CORR_INPUT;
+    out->count = n;
+    if (n == 1) return CORR_OK;
 
-static int ranks(const Span *spans, size_t count, double max_w, size_t n, Report *out) {
-    uint64_t *keys = malloc(n * sizeof(*keys));
-    double *w = malloc(n * sizeof(*w)), *yrank = NULL, *tree = NULL;
-    uint32_t *rows = malloc(n * sizeof(*rows));
-    uint32_t *bins = malloc(n * sizeof(*bins));
     int status = CORR_MEMORY;
-    if (!keys || !w || !rows || !bins) goto done;
-    size_t r = 0;
-    double total = 0.0;
-    for (size_t s = 0; s < count; s++) {
+    /* Data columns stay in compacted original-row order; every ordering is
+       expressed through one index array, so values are never moved. Storage is
+       repurposed in place to keep the working set small:
+         vx: x values -> x sort keys -> weighted average x ranks
+         vy: y values -> y sort keys -> weighted average y ranks
+         vg: group ids (partial only) -> compressed y bins
+         vw: weights (never overwritten)
+       The 64-bit sort keys live in the vy/vx storage itself (never moved; the
+       radix sort only permutes an index and reads keys through it). A single
+       dedicated index scratch array backs every sort. Per-row working set at
+       500k rows is ~20 MiB. */
+    double *vx = zalloc(n, sizeof(*vx));
+    double *vy = zalloc(n, sizeof(*vy));
+    double *vw = zalloc(n, sizeof(*vw));
+    uint32_t *vg = zalloc(n, sizeof(*vg));
+    uint32_t *idx = zalloc(n, sizeof(*idx));
+    uint32_t *scratch = zalloc(n, sizeof(*scratch));
+    double *tree = NULL;
+    if (!vx || !vy || !vw || !vg || !idx || !scratch)
+        goto done;
+    uint64_t *ykeys = (uint64_t *)(void *)vy; /* alias of vy, holds y sort keys */
+
+    size_t row = 0;
+    for (size_t s = 0; s < shard_count; s++) {
         Span a = spans[s];
         for (size_t i = 0; i < a.n; i++) {
             if (a.w[i] == 0.0) continue;
-            keys[r] = sort_key(a.y[i]);
-            w[r] = a.w[i] / max_w;
-            total += w[r++];
+            vx[row] = a.x[i];
+            vy[row] = a.y[i];
+            vw[row] = a.w[i];
+            vg[row] = a.group[i];
+            row++;
         }
     }
-    if (!order(keys, rows, n)) goto done;
-    size_t levels = 0;
+
+    /* ===== 1. partial correlation, groups merged across every shard ===== */
+    identity_order(idx, n);
+    radix_sort32_idx(vg, idx, scratch, n);
+
+    double pooled_xx = 0.0, pooled_yy = 0.0, pooled_xy = 0.0;
     for (size_t from = 0; from < n;) {
-        size_t to = tie_end(keys, rows, from, n);
-        for (size_t i = from; i < to; i++) bins[rows[i]] = (uint32_t)levels;
-        levels++;
+        size_t to = from + 1;
+        uint32_t g = vg[idx[from]];
+        while (to < n && vg[idx[to]] == g) to++;
+
+        Kahan mass = {0}, sx = {0}, sy = {0};
+        int const_x = 1, const_y = 1;
+        double first_x = vx[idx[from]], first_y = vy[idx[from]];
+        for (size_t k = from; k < to; k++) {
+            size_t r = idx[k];
+            kadd(&mass, vw[r]);
+            kadd(&sx, vw[r] * vx[r]);
+            kadd(&sy, vw[r] * vy[r]);
+            if (k != from) {
+                if (vx[r] != first_x) const_x = 0;
+                if (vy[r] != first_y) const_y = 0;
+            }
+        }
+        double mean_x = sx.sum / mass.sum;
+        double mean_y = sy.sum / mass.sum;
+
+        Kahan gxx = {0}, gyy = {0}, gxy = {0};
+        for (size_t k = from; k < to; k++) {
+            size_t r = idx[k];
+            /* A column constant inside a group contributes exactly zero, even
+               when groups use very different constant levels. */
+            double dx = const_x ? 0.0 : vx[r] - mean_x;
+            double dy = const_y ? 0.0 : vy[r] - mean_y;
+            kadd(&gxx, vw[r] * dx * dx);
+            kadd(&gyy, vw[r] * dy * dy);
+            kadd(&gxy, vw[r] * dx * dy);
+        }
+        pooled_xx += gxx.sum;
+        pooled_yy += gyy.sum;
+        pooled_xy += gxy.sum;
         from = to;
     }
-    if (levels == 1) {
-        status = CORR_OK;
-        goto done;
-    }
-    yrank = malloc(levels * sizeof(*yrank));
-    tree = calloc(levels + 1, sizeof(*tree));
-    if (!yrank || !tree) goto done;
+    out->partial = correlation(pooled_xx, pooled_yy, pooled_xy);
+
+    /* ===== 2. weighted average ranks of y (keys indexed, ranks by original row) */
+    for (size_t i = 0; i < n; i++) ykeys[i] = sort_key(vy[i]);
+    identity_order(idx, n);
+    radix_sort64_idx(ykeys, idx, scratch, n);
+
+    size_t y_levels = 0;
+    double weight_below = 0.0;
     for (size_t from = 0; from < n;) {
-        size_t to = tie_end(keys, rows, from, n);
-        yrank[bins[rows[from]]] = ((double)from + (double)to - 1.0) * 0.5;
+        size_t to = from + 1;
+        uint64_t tied = ykeys[idx[from]];
+        while (to < n && ykeys[idx[to]] == tied) to++;
+
+        Kahan block_mass = {0};
+        for (size_t k = from; k < to; k++) kadd(&block_mass, vw[idx[k]]);
+        double rank = weight_below + block_mass.sum * 0.5;
+        for (size_t k = from; k < to; k++) vy[idx[k]] = rank; /* vy now holds y ranks */
+        for (size_t k = from; k < to; k++) vg[idx[k]] = (uint32_t)y_levels; /* y bin */
+        weight_below += block_mass.sum;
+        y_levels++;
         from = to;
     }
 
-    r = 0;
-    for (size_t s = 0; s < count; s++) {
-        Span a = spans[s];
-        for (size_t i = 0; i < a.n; i++)
-            if (a.w[i] != 0.0) keys[r++] = sort_key(a.x[i]);
+    /* ===== 3. weighted average ranks of x =====
+       Reuse vy (which held y ranks) as the x order-preserving key array. The y
+       ranks are reconstructed afterwards from the compressed y bins in vg and
+       the weights, so no additional per-row key buffer is required. */
+    uint64_t *xkeys = (uint64_t *)(void *)vy;
+    for (size_t i = 0; i < n; i++) xkeys[i] = sort_key(vx[i]);
+    identity_order(idx, n);
+    radix_sort64_idx(xkeys, idx, scratch, n);
+
+    size_t x_levels = 0;
+    weight_below = 0.0;
+    for (size_t from = 0; from < n;) {
+        size_t to = from + 1;
+        uint64_t tied = xkeys[idx[from]];
+        while (to < n && xkeys[idx[to]] == tied) to++;
+
+        Kahan block_mass = {0};
+        for (size_t k = from; k < to; k++) kadd(&block_mass, vw[idx[k]]);
+        double rank = weight_below + block_mass.sum * 0.5;
+        for (size_t k = from; k < to; k++)
+            vx[idx[k]] = rank; /* vx now holds the x rank for the block */
+        weight_below += block_mass.sum;
+        x_levels++;
+        from = to;
     }
-    if (!order(keys, rows, n)) goto done;
-    if (keys[rows[0]] == keys[rows[n - 1]]) {
-        status = CORR_OK;
-        goto done;
+
+    /* Reconstruct weighted average y ranks in vy from the y bins (vg) and the
+       weights: rank of a bin equals total weight in lower bins plus half its
+       own weight. This exactly matches the ranks assigned during phase 2. */
+    {
+        double *bin_mass = zalloc(y_levels, sizeof(*bin_mass));
+        double *bin_rank = zalloc(y_levels, sizeof(*bin_rank));
+        if (!bin_mass || !bin_rank) {
+            free(bin_mass);
+            free(bin_rank);
+            goto done;
+        }
+        for (size_t i = 0; i < n; i++) bin_mass[vg[i]] += vw[i];
+        double accum = 0.0;
+        for (size_t b = 0; b < y_levels; b++) {
+            bin_rank[b] = accum + bin_mass[b] * 0.5;
+            accum += bin_mass[b];
+        }
+        for (size_t i = 0; i < n; i++) vy[i] = bin_rank[vg[i]];
+        free(bin_rank);
+        free(bin_mass);
     }
-    double average_x = 0.0, average_y = 0.0;
-    for (size_t i = 0; i < n; i++) {
-        size_t row = rows[i];
-        average_x += w[row] * (double)i;
-        average_y += w[row] * yrank[bins[row]];
+
+    /* ===== Spearman: weighted Pearson correlation of the two rank columns ===== */
+    if (x_levels == 1 || y_levels == 1) {
+        out->spearman = 0.0;
+    } else {
+        Kahan mass = {0}, srx = {0}, sry = {0};
+        for (size_t k = 0; k < n; k++) {
+            kadd(&mass, vw[k]);
+            kadd(&srx, vw[k] * vx[k]);
+            kadd(&sry, vw[k] * vy[k]);
+        }
+        double mean_rx = srx.sum / mass.sum;
+        double mean_ry = sry.sum / mass.sum;
+        Kahan rxx = {0}, ryy = {0}, rxy = {0};
+        for (size_t k = 0; k < n; k++) {
+            double dx = vx[k] - mean_rx;
+            double dy = vy[k] - mean_ry;
+            kadd(&rxx, vw[k] * dx * dx);
+            kadd(&ryy, vw[k] * dy * dy);
+            kadd(&rxy, vw[k] * dx * dy);
+        }
+        out->spearman = correlation(rxx.sum, ryy.sum, rxy.sum);
     }
-    average_x /= total;
-    average_y /= total;
-    double xx = 0.0, yy = 0.0, xy = 0.0;
-    for (size_t i = 0; i < n; i++) {
-        size_t row = rows[i];
-        double x = (double)i - average_x;
-        double y = yrank[bins[row]] - average_y;
-        xx += w[row] * x * x;
-        yy += w[row] * y * y;
-        xy += w[row] * x * y;
+
+    /* Spearman is done. idx still enumerates rows in x-ascending order, and
+       equal x values share one weighted average rank in vx, so x-tie blocks are
+       detectable directly from vx. The radix index scratch is no longer needed.
+       (xkeys aliases vy and must not be freed separately.) */
+    free(scratch);
+    scratch = NULL;
+
+    tree = zalloc(y_levels + 1, sizeof(*tree));
+    if (!tree) goto done;
+
+    double concordant = 0.0, discordant = 0.0, seen_mass = 0.0;
+    for (size_t from = 0; from < n;) {
+        size_t to = from + 1;
+        double tied_rank = vx[idx[from]];
+        while (to < n && vx[idx[to]] == tied_rank) to++;
+
+        /* Query the whole x-tie block before inserting any member, so pairs
+           sharing an x value never contribute in either direction. */
+        for (size_t k = from; k < to; k++) {
+            size_t r = idx[k];
+            size_t bin = (size_t)vg[r];
+            double lower = bit_prefix(tree, bin);        /* strictly smaller y */
+            double at_or_below = bit_prefix(tree, bin + 1);
+            double higher = seen_mass - at_or_below;     /* strictly larger y */
+            concordant += vw[r] * lower;
+            discordant += vw[r] * higher;
+        }
+        for (size_t k = from; k < to; k++) {
+            size_t r = idx[k];
+            bit_add(tree, y_levels, (size_t)vg[r] + 1, vw[r]);
+            seen_mass += vw[r];
+        }
+        from = to;
     }
-    out->spearman = correlation(xx, yy, xy);
-    double concordant = sum_pairs(keys, rows, bins, w, tree, n, levels, 0);
-    memset(tree, 0, (levels + 1) * sizeof(*tree));
-    double discordant = sum_pairs(keys, rows, bins, w, tree, n, levels, 1);
-    if (concordant + discordant > 0.0)
-        out->concordance = concordant / (concordant + discordant);
+    free(tree);
+    tree = NULL;
+    double comparable = concordant + discordant;
+    out->concordance = comparable > 0.0 ? concordant / comparable : 0.0;
+
     status = CORR_OK;
 
 done:
     free(tree);
-    free(yrank);
-    free(bins);
-    free(rows);
-    free(w);
-    free(keys);
+    free(scratch);
+    free(idx);
+    free(vg);
+    free(vw);
+    free(vy);
+    free(vx);
     return status;
-}
-
-static double column_scale(double maximum) {
-    if (maximum == 0.0) return 1.0;
-    int exponent;
-    frexp(maximum, &exponent);
-    if (exponent > 450) return scalbn(1.0, -exponent);
-    if (exponent < -450) return scalbn(1.0, exponent < -1022 ? 1022 : -exponent);
-    return 1.0;
-}
-
-int corr_report(const Span *spans, size_t count, Report *out) {
-    *out = (Report){0};
-    double max_w = 0.0, max_x = 0.0, max_y = 0.0;
-    size_t n = 0;
-    for (size_t s = 0; s < count; s++) {
-        Span a = spans[s];
-        for (size_t i = 0; i < a.n; i++) {
-            double w = a.w[i], x = a.x[i], y = a.y[i];
-            if (!isfinite(w) || w < 0.0 || !isfinite(x) || !isfinite(y)) return CORR_INPUT;
-            if (w == 0.0) continue;
-            if (++n >= UINT32_MAX || n > SIZE_MAX / sizeof(uint64_t)) return CORR_MEMORY;
-            if (w > max_w) max_w = w;
-            if (fabs(x) > max_x) max_x = fabs(x);
-            if (fabs(y) > max_y) max_y = fabs(y);
-        }
-    }
-    if (!n) return CORR_INPUT;
-    out->count = n;
-    if (n == 1) return CORR_OK;
-    int status = partial(spans, count, max_w, column_scale(max_x), column_scale(max_y), &out->partial);
-    return status == CORR_OK ? ranks(spans, count, max_w, n, out) : status;
 }
 
 static uint64_t random_word(uint64_t *state) {

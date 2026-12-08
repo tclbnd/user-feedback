@@ -20,6 +20,13 @@ corr_asan: src/core.c src/core.h src/asan_driver.c Makefile
 	@mkdir -p "$(TMPDIR)"
 	$(CC) $(COMMON) $(SAN) -o $@ src/core.c src/asan_driver.c -lm
 
+corr_bench: src/core.c src/core.h src/bench_driver.c Makefile
+	@mkdir -p "$(TMPDIR)"
+	$(CC) $(COMMON) -O3 -o $@ src/core.c src/bench_driver.c -lm
+
+bench-native: corr_bench
+	./corr_bench
+
 test: all
 	$(PYTHON) -B -m unittest discover -s tests
 
@@ -30,7 +37,7 @@ asan: corr_asan
 	ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./corr_asan
 
 clean:
-	$(RM) libcorrcore.dylib corr_asan
-	$(RM) -r corr_asan.dSYM .tmp
+	$(RM) libcorrcore.dylib corr_asan corr_bench
+	$(RM) -r corr_asan.dSYM corr_bench.dSYM .tmp
 
-.PHONY: all test bench asan clean
+.PHONY: all test bench bench-native asan clean
