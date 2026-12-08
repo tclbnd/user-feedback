@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp/
+binmod
+binmod_asan
+bench_tmp.bmd

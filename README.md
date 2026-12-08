@@ -6,8 +6,16 @@
 - `make`：构建 `./binmod`
 - `make test`：运行基础单元测试
 - `make asan`：构建 `./binmod_asan` 并运行 ASan/UBSan 诊断测试
-- `make bench`：运行 32 MiB 规模压缩节镜像检查基准
+- `make bench`：构建真实的 32 MiB 压缩多节镜像并执行流式检查基准（输出吞吐与峰值 RSS）
+- `python3 -B tests/test_malformed.py`：76 项畸形/合法用例，同时在发布版与 ASan/UBSan 构建上验证错误码与零诊断（需设置 `TEST_TMP` 为可写临时目录）
 - `./binmod inspect <in.bmd>`：成功退出 0 并输出 JSON `{"ok":true,"sections":S,"symbols":Y,"relocs":R,"total_uncomp":U,"digest":"<16hex>"}`；失败退出 1 并输出 `{"ok":false,"error":"<CODE>"}`。
+
+## 实现要点（流式、有界、零整文件驻留）
+- 镜像从不整体载入内存：文件头与节头表（至多 1024×40 B）驻留，节数据经 64 KiB I/O 缓冲分块读取；压缩节通过固定 64 KiB 环形输出窗口解码，回溯拷贝（含重叠）无需保留完整展开节。工作内存与镜像规模无关，峰值 RSS 约 2 MiB。
+- 所有多字节整数经字节序小端助手读取，输入缓冲区无对齐要求；偏移加法使用 64 位运算并显式溢出/回绕检查。
+- 压缩节两遍处理：第一遍流式校验压缩字节 CRC32，第二遍有界解码并直接喂入摘要，确保 `BAD_CRC` 与 `BAD_COMPRESS`/`TRUNCATED` 判定互不掩盖。
+- 摘要严格按 节名 → 符号名 → RELA 原始字节 → PROGBITS/NOTE 展开字节 的顺序做 64 位 FNV-1a；同一展开内容的压缩与未压缩镜像摘要一致。
+
 
 ## 二进制布局与严格校验规范（全部小端序）
 1. **文件头（40 字节）**：`[magic:8B="BMD2\x7f\x01\r\n"][version:u16=1][hdr_flags:u16=0][sec_count:u32][shstr_idx:u32][reserved:u32=0][sh_off:u64][entry_sec:u32][entry_off:u32]`
