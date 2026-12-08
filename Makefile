@@ -2,7 +2,7 @@ CC ?= clang
 PYTHON ?= python3
 CSTD := -std=c11
 WARN := -Wall -Wextra -Wpedantic
-SOURCES := src/bmcore.c src/bmgen.c
+SOURCES := src/bmcore.c src/bmengine.c src/bmgen.c
 HEADERS := src/bmcore.h
 LIB := libbm25core.dylib
 
@@ -18,7 +18,6 @@ bm25core_asan: $(SOURCES) $(HEADERS) tools/asan_main.c
 	@mkdir -p $(TMPDIR)
 	$(CC) $(CSTD) -O1 -g $(WARN) -Isrc -fsanitize=address,undefined -fno-omit-frame-pointer \
 		-o $@ $(SOURCES) tools/asan_main.c -lm
-
 asan: bm25core_asan
 	@mkdir -p $(TMPDIR)
 	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./bm25core_asan

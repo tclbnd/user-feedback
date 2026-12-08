@@ -68,7 +68,9 @@ def idf(active, df):
 class Harness(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.store = tempfile.TemporaryDirectory(prefix="bm25idx-tests-")
+        tmp_root = ROOT / ".tmp" / "py-basic"
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        cls.store = tempfile.TemporaryDirectory(prefix="run-", dir=tmp_root)
         cls.folder = Path(cls.store.name)
 
     @classmethod

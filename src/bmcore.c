@@ -35,7 +35,8 @@ double bm_doc_score(const int32_t *doc_terms, const int32_t *doc_tfs, int32_t do
 static int ranks_above(double score, int32_t id, double other, int32_t other_id) {
   if (score > other + BM_TIE_EPS) return 1;
   if (other > score + BM_TIE_EPS) return 0;
-  return id > other_id;
+  /* 并列（得分差不超过 1e-12）时 doc_id 小者排前。 */
+  return id < other_id;
 }
 
 int bm_select_topk(const int32_t *ids, const double *scores, int64_t count, int32_t top_k,
