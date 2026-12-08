@@ -1,0 +1,17 @@
+{
+  "name": "cspshield",
+  "version": "1.0.0",
+  "description": "CSS lexical mutation sanitizer, multi-header CSP intersection audit and SourceMap v3 credential locator (zero dependencies)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/test_basic.mjs tests/test_security.mjs",
+    "test:basic": "node --test tests/test_basic.mjs",
+    "bench": "node cspshield.mjs bench",
+    "sanitize-css": "node cspshield.mjs sanitize-css",
+    "audit": "node cspshield.mjs audit"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

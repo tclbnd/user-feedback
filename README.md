@@ -4,9 +4,10 @@ CSS 样式表词法抗变异净化、W3C CSP 多头交集审计与 SourceMap v3 
 
 ## 命令
 - `node --test tests/test_basic.mjs`：运行基础单元测试
+- `node --test tests/test_basic.mjs tests/test_security.mjs`（或 `npm test`）：运行基础测试与全部对抗样本 / CSP 交集 / SourceMap 定位测试
 - `node cspshield.mjs sanitize-css <in.css>`：输出 JSON `{"ok":true,"css":S,"dropped_rules":R,"dropped_decls":D,"idempotent":true}`
 - `node cspshield.mjs audit <site_dir>`：扫描 `<site_dir>/csp-headers.json` 及递归子目录全部 `.js`/`.mjs`/`.css` 与外链/内联 SourceMap v3，输出 JSON `{"ok":true,"files_scanned":F,"csp_issues":[...],"secret_findings":[...]}`
-- `node cspshield.mjs bench`：运行大规模 CSS 对抗净化与多头 CSP 审计基准，输出 `seconds` 与 `max_rss`。
+- `node cspshield.mjs bench`（或 `npm run bench`）：运行大规模 CSS 对抗净化、严格幂等复验与多头 CSP + SourceMap 审计基准，输出 `seconds` 与 `max_rss`（并附带 `csp_issues`、`secret_findings` 等自检字段）。
 
 ## CSS 净化安全规范
 1. 先词法剥离注释 `/*...*/` 并解码全部反斜杠十六进制/字符转义，再校验规则与声明，确保绝不输出 `<`、`>`、`</style`、`<!--`、`-->`。
