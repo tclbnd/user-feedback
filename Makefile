@@ -5,11 +5,11 @@ ASAN_FLAGS := -std=c11 -O1 -g -Wall -Wextra -fPIC -fsanitize=address,undefined -
 
 all: libewmastat.so
 
-libewmastat.so: src/ekernel.c
+libewmastat.so: src/ekernel.c src/ekernel.h
 	@mkdir -p $(TMPDIR)
 	$(CC) $(CFLAGS) -shared -o $@ src/ekernel.c -lm
 
-asan_bin: src/ekernel.c src/asan_driver.c
+asan_bin: src/ekernel.c src/ekernel.h src/asan_driver.c
 	@mkdir -p $(TMPDIR)
 	$(CC) $(ASAN_FLAGS) -o $@ src/ekernel.c src/asan_driver.c -lm
 

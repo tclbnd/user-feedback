@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+*.so
+*.dylib
+asan_bin
+asan_bin.dSYM/
+.tmp/
