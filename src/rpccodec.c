@@ -15,6 +15,15 @@
 #define TAG_LIST  4
 #define TAG_MAP   5
 
+/* hard resource limits mandated by the RPK2 spec */
+#define MAX_DEPTH      32u
+#define MAX_FRAME_RAW  (4u * 1024u * 1024u)   /* 4 MiB per frame  */
+#define MAX_TOTAL_RAW  (32u * 1024u * 1024u)  /* 32 MiB per file  */
+#define MAX_FRAME_COMP (8u * 1024u * 1024u)   /* hard read cap    */
+#define LZ_MAX_MATCH   18u
+#define LZ_MAX_DIST    2048u
+#define SMALL_MAP_KEYS 8u  /* linear duplicate scan below this, hash above */
+
 static double now_sec(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -48,16 +57,26 @@ static void wr_u32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)((v >> 24) & 0xFF);
 }
 
-static uint32_t crc32_slow(const uint8_t *data, size_t len) {
-    uint32_t crc = 0xFFFFFFFFu;
-    for (size_t i = 0; i < len; ++i) {
-        crc ^= data[i];
-        for (int b = 0; b < 8; ++b) {
-            uint32_t mask = -(crc & 1u);
-            crc = (crc >> 1) ^ (0xEDB88320u & mask);
-        }
+static uint32_t crc_tab[256];
+
+static void crc32_init(void) {
+    for (uint32_t i = 0; i < 256u; ++i) {
+        uint32_t c = i;
+        for (int b = 0; b < 8; ++b)
+            c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+        crc_tab[i] = c;
     }
+}
+
+static uint32_t crc32_feed(uint32_t crc, const uint8_t *data, size_t len) {
+    crc = ~crc;
+    for (size_t i = 0; i < len; ++i)
+        crc = crc_tab[(crc ^ data[i]) & 0xFFu] ^ (crc >> 8);
     return ~crc;
+}
+
+static uint32_t crc32_slow(const uint8_t *data, size_t len) {
+    return crc32_feed(0, data, len);
 }
 
 static uint64_t fnv_update(uint64_t h, const uint8_t *p, size_t n) {
@@ -84,40 +103,49 @@ typedef struct {
     size_t cap;
 } Buf;
 
-static void buf_reserve(Buf *b, size_t extra) {
-    if (b->len + extra <= b->cap) return;
+static int buf_reserve(Buf *b, size_t extra) {
+    if (b->len + extra <= b->cap) return 0;
     size_t nc = b->cap ? b->cap * 2 : 1024;
-    while (nc < b->len + extra) nc *= 2;
-    b->data = (uint8_t *)realloc(b->data, nc);
+    while (nc < b->len + extra) {
+        if (nc > (SIZE_MAX >> 1)) return -1;
+        nc *= 2;
+    }
+    uint8_t *p = (uint8_t *)realloc(b->data, nc);
+    if (!p) return -1;
+    b->data = p;
     b->cap = nc;
+    return 0;
 }
 
-static void buf_push(Buf *b, const void *p, size_t n) {
-    buf_reserve(b, n);
+static int buf_push(Buf *b, const void *p, size_t n) {
+    if (buf_reserve(b, n) != 0) return -1;
     memcpy(b->data + b->len, p, n);
     b->len += n;
+    return 0;
 }
 
-static void buf_u8(Buf *b, uint8_t v) {
-    buf_push(b, &v, 1);
+static int buf_u8(Buf *b, uint8_t v) {
+    return buf_push(b, &v, 1);
 }
 
-static void buf_leb(Buf *b, uint32_t v) {
+static int buf_leb(Buf *b, uint32_t v) {
     do {
         uint8_t byte = (uint8_t)(v & 0x7Fu);
         v >>= 7;
         if (v) byte |= 0x80u;
-        buf_u8(b, byte);
+        if (buf_u8(b, byte) != 0) return -1;
     } while (v);
+    return 0;
 }
 
-static void tlv_leaf(Buf *b, uint8_t tag, const void *val, uint32_t len) {
-    buf_u8(b, tag);
-    buf_leb(b, len);
-    if (len) buf_push(b, val, len);
+static int tlv_leaf(Buf *b, uint8_t tag, const void *val, uint32_t len) {
+    if (buf_u8(b, tag) != 0) return -1;
+    if (buf_leb(b, len) != 0) return -1;
+    if (len && buf_push(b, val, len) != 0) return -1;
+    return 0;
 }
 
-static void lz77_compress(const uint8_t *in, size_t len, Buf *out) {
+static int lz77_compress(const uint8_t *in, size_t len, Buf *out) {
     size_t pos = 0;
     size_t lit_start = 0;
     int head[4096];
@@ -130,11 +158,11 @@ static void lz77_compress(const uint8_t *in, size_t len, Buf *out) {
             uint32_t h = (((uint32_t)in[pos] << 8) ^ ((uint32_t)in[pos + 1] << 4) ^ in[pos + 2]) & 4095u;
             int prev = head[h];
             head[h] = (int)pos;
-            if (prev >= 0 && pos - (size_t)prev <= 2048) {
+            if (prev >= 0 && pos - (size_t)prev <= LZ_MAX_DIST) {
                 size_t dist = pos - (size_t)prev;
                 size_t ml = 0;
                 size_t max_ml = len - pos;
-                if (max_ml > 18) max_ml = 18;
+                if (max_ml > LZ_MAX_MATCH) max_ml = LZ_MAX_MATCH;
                 while (ml < max_ml && in[prev + ml] == in[pos + ml]) {
                     ml++;
                 }
@@ -148,14 +176,14 @@ static void lz77_compress(const uint8_t *in, size_t len, Buf *out) {
             while (lit_start < pos) {
                 size_t chunk = pos - lit_start;
                 if (chunk > 128) chunk = 128;
-                buf_u8(out, (uint8_t)(chunk - 1));
-                buf_push(out, in + lit_start, chunk);
+                if (buf_u8(out, (uint8_t)(chunk - 1)) != 0) return -1;
+                if (buf_push(out, in + lit_start, chunk) != 0) return -1;
                 lit_start += chunk;
             }
             uint32_t d = (uint32_t)(best_dist - 1);
             uint8_t tag = (uint8_t)(0x80u | (((best_len - 3) & 0x0Fu) << 3) | ((d >> 8) & 0x07u));
-            buf_u8(out, tag);
-            buf_u8(out, (uint8_t)(d & 0xFFu));
+            if (buf_u8(out, tag) != 0) return -1;
+            if (buf_u8(out, (uint8_t)(d & 0xFFu)) != 0) return -1;
             pos += best_len;
             lit_start = pos;
         } else {
@@ -165,10 +193,11 @@ static void lz77_compress(const uint8_t *in, size_t len, Buf *out) {
     while (lit_start < len) {
         size_t chunk = len - lit_start;
         if (chunk > 128) chunk = 128;
-        buf_u8(out, (uint8_t)(chunk - 1));
-        buf_push(out, in + lit_start, chunk);
+        if (buf_u8(out, (uint8_t)(chunk - 1)) != 0) return -1;
+        if (buf_push(out, in + lit_start, chunk) != 0) return -1;
         lit_start += chunk;
     }
+    return 0;
 }
 
 static uint64_t lcg(uint64_t *s) {
@@ -179,69 +208,79 @@ static uint64_t lcg(uint64_t *s) {
 static int cmd_gen(const char *path, uint32_t frames, uint64_t seed) {
     FILE *fp = fopen(path, "wb");
     if (!fp) return 1;
+    int rc = 0;
+    Buf payload = {0};
+    Buf wide = {0};
+    Buf mbody = {0};
+    Buf lbody = {0};
+    Buf comp = {0};
+
     uint8_t hdr[16];
     memcpy(hdr, "RPK2", 4);
     wr_u16(hdr + 4, 2);
     wr_u16(hdr + 6, 0);
     wr_u32(hdr + 8, frames);
+    crc32_init();
     wr_u32(hdr + 12, crc32_slow(hdr, 12));
-    fwrite(hdr, 1, 16, fp);
+    if (fwrite(hdr, 1, 16, fp) != 16) { rc = 1; goto gen_out; }
 
     uint64_t total_raw = 0;
     for (uint32_t f = 0; f < frames; ++f) {
-        Buf payload = {0};
         /* One wide map per frame to exercise large-map key uniqueness & lookup scaling */
-        Buf wide = {0};
         for (int k = 0; k < 5000; ++k) {
             char kb[32];
             int kn = snprintf(kb, sizeof(kb), "field_%04d_attr", k);
-            tlv_leaf(&wide, TAG_UTF8, kb, (uint32_t)kn);
+            if (tlv_leaf(&wide, TAG_UTF8, kb, (uint32_t)kn) != 0) { rc = 1; goto gen_fail; }
             uint8_t iv[8];
             uint64_t vv = ((uint64_t)f << 16) ^ (uint64_t)k;
             for (int i = 0; i < 8; ++i) iv[i] = (uint8_t)((vv >> (i * 8)) & 0xFFu);
-            tlv_leaf(&wide, TAG_INT64, iv, 8);
+            if (tlv_leaf(&wide, TAG_INT64, iv, 8) != 0) { rc = 1; goto gen_fail; }
         }
-        tlv_leaf(&payload, TAG_MAP, wide.data, (uint32_t)wide.len);
-        free(wide.data);
+        if (wide.len > UINT32_MAX ||
+            tlv_leaf(&payload, TAG_MAP, wide.data, (uint32_t)wide.len) != 0) {
+            rc = 1; goto gen_fail;
+        }
+        free(wide.data); wide.data = NULL; wide.len = wide.cap = 0;
 
         for (int rec = 0; rec < 6800; ++rec) {
-            Buf mbody = {0};
-            const char *k1 = "seq";
-            tlv_leaf(&mbody, TAG_UTF8, k1, 3);
+            if (tlv_leaf(&mbody, TAG_UTF8, "seq", 3) != 0) { rc = 1; goto gen_fail; }
             uint8_t iv[8];
             uint64_t v = ((uint64_t)f << 20) | (uint64_t)rec;
             for (int i = 0; i < 8; ++i) iv[i] = (uint8_t)((v >> (i * 8)) & 0xFFu);
-            tlv_leaf(&mbody, TAG_INT64, iv, 8);
+            if (tlv_leaf(&mbody, TAG_INT64, iv, 8) != 0) { rc = 1; goto gen_fail; }
 
-            const char *k2 = "msg";
-            tlv_leaf(&mbody, TAG_UTF8, k2, 3);
+            if (tlv_leaf(&mbody, TAG_UTF8, "msg", 3) != 0) { rc = 1; goto gen_fail; }
             char msg[96];
             uint64_t r = lcg(&seed);
-            int n = snprintf(msg, sizeof(msg), "node-%04u-payload-AAAAAAAAAAAAAAAA-id-%04llu",
+            int n = snprintf(msg, sizeof(msg),
+                             "node-%04u-payload-AAAAAAAAAAAAAAAA-id-%04llu",
                              (unsigned)(rec % 64), (unsigned long long)(r % 997));
-            tlv_leaf(&mbody, TAG_UTF8, msg, (uint32_t)n);
+            if (tlv_leaf(&mbody, TAG_UTF8, msg, (uint32_t)n) != 0) { rc = 1; goto gen_fail; }
 
-            const char *k3 = "tags";
-            tlv_leaf(&mbody, TAG_UTF8, k3, 4);
-            Buf lbody = {0};
+            if (tlv_leaf(&mbody, TAG_UTF8, "tags", 4) != 0) { rc = 1; goto gen_fail; }
             const char *t1 = "alpha";
             const char *t2 = "beta-00000000";
-            tlv_leaf(&lbody, TAG_UTF8, t1, (uint32_t)strlen(t1));
-            tlv_leaf(&lbody, TAG_UTF8, t2, (uint32_t)strlen(t2));
-            tlv_leaf(&lbody, TAG_BYTES, iv, 8);
-            tlv_leaf(&mbody, TAG_LIST, lbody.data, (uint32_t)lbody.len);
-            free(lbody.data);
+            if (tlv_leaf(&lbody, TAG_UTF8, t1, (uint32_t)strlen(t1)) != 0 ||
+                tlv_leaf(&lbody, TAG_UTF8, t2, (uint32_t)strlen(t2)) != 0 ||
+                tlv_leaf(&lbody, TAG_BYTES, iv, 8) != 0 ||
+                tlv_leaf(&mbody, TAG_LIST, lbody.data, (uint32_t)lbody.len) != 0) {
+                rc = 1; goto gen_fail;
+            }
+            free(lbody.data); lbody.data = NULL; lbody.len = lbody.cap = 0;
 
-            tlv_leaf(&payload, TAG_MAP, mbody.data, (uint32_t)mbody.len);
-            free(mbody.data);
+            if (mbody.len > UINT32_MAX ||
+                tlv_leaf(&payload, TAG_MAP, mbody.data, (uint32_t)mbody.len) != 0) {
+                rc = 1; goto gen_fail;
+            }
+            free(mbody.data); mbody.data = NULL; mbody.len = mbody.cap = 0;
         }
-        Buf comp = {0};
         uint8_t codec = (f % 5 == 0) ? 0 : 1;
         if (codec == 1) {
-            lz77_compress(payload.data, payload.len, &comp);
-        } else {
-            buf_push(&comp, payload.data, payload.len);
+            if (lz77_compress(payload.data, payload.len, &comp) != 0) { rc = 1; goto gen_fail; }
+        } else if (buf_push(&comp, payload.data, payload.len) != 0) {
+            rc = 1; goto gen_fail;
         }
+        if (payload.len > UINT32_MAX || comp.len > UINT32_MAX) { rc = 1; goto gen_fail; }
         uint8_t fhdr[16];
         wr_u32(fhdr + 0, (uint32_t)payload.len);
         wr_u32(fhdr + 4, (uint32_t)comp.len);
@@ -249,243 +288,492 @@ static int cmd_gen(const char *path, uint32_t frames, uint64_t seed) {
         fhdr[9] = 0;
         wr_u16(fhdr + 10, 0);
         wr_u32(fhdr + 12, crc32_slow(payload.data, payload.len));
-        fwrite(fhdr, 1, 16, fp);
-        fwrite(comp.data, 1, comp.len, fp);
+        if (fwrite(fhdr, 1, 16, fp) != 16 ||
+            fwrite(comp.data, 1, comp.len, fp) != comp.len) {
+            rc = 1; goto gen_fail;
+        }
         total_raw += payload.len;
-        free(payload.data);
-        free(comp.data);
+        free(payload.data); payload.data = NULL; payload.len = payload.cap = 0;
+        free(comp.data); comp.data = NULL; comp.len = comp.cap = 0;
     }
-    fclose(fp);
     printf("{\"ok\":true,\"path\":\"%s\",\"frames\":%u,\"uncompressed_bytes\":%llu}\n",
            path, frames, (unsigned long long)total_raw);
-    return 0;
+gen_out:
+    if (fclose(fp) != 0 && rc == 0) rc = 1;
+    return rc;
+gen_fail:
+    free(wide.data);
+    free(mbody.data);
+    free(lbody.data);
+    free(comp.data);
+    free(payload.data);
+    fclose(fp);
+    return rc;
 }
 
-typedef struct Node Node;
-struct Node {
-    uint8_t tag;
-    uint8_t depth;
-    uint32_t len;
-    uint8_t *val;
-    Node **kids;
-    size_t nkids;
-    size_t cap;
-};
-
-static void free_node(Node *n) {
-    if (!n) return;
-    for (size_t i = 0; i < n->nkids; ++i) free_node(n->kids[i]);
-    free(n->kids);
-    free(n->val);
-    free(n);
-}
-
-static int lz77_decompress_raw(const uint8_t *in, size_t in_len, uint8_t *out, size_t raw_len) {
+/* ---- LZ77 decompressor: fully bounds-checked, overlap-safe ------------- */
+static int lz77_decompress(const uint8_t *in, size_t in_len,
+                           uint8_t *out, size_t raw_len) {
     size_t ip = 0;
     size_t op = 0;
-    while (ip < in_len && op < raw_len) {
+    while (ip < in_len) {
         uint8_t tag = in[ip++];
         if (tag < 0x80u) {
-            size_t lit = (size_t)(tag & 0x7Fu) + 1;
-            if (ip + lit > in_len) return -1;
+            size_t lit = (size_t)(tag & 0x7Fu) + 1u;
+            if (ip + lit > in_len || op + lit > raw_len) return -1;
             memcpy(out + op, in + ip, lit);
             ip += lit;
             op += lit;
         } else {
             if (ip >= in_len) return -1;
             uint8_t dlo = in[ip++];
-            size_t mlen = (size_t)((tag >> 3) & 0x0Fu) + 3;
-            size_t dist = (size_t)((((uint32_t)(tag & 0x07u)) << 8) | dlo) + 1;
-            memcpy(out + op, out + op - dist, mlen);
+            size_t mlen = (size_t)((tag >> 3) & 0x0Fu) + 3u;
+            size_t dist = (size_t)((((uint32_t)(tag & 0x07u)) << 8) | dlo) + 1u;
+            /* D must point inside already-emitted output; fit must stay in frame */
+            if (dist > op || op + mlen > raw_len) return -1;
+            /* byte-wise copy: correct and UB-free even when dist < mlen */
+            for (size_t i = 0; i < mlen; ++i)
+                out[op + i] = out[op - dist + i];
             op += mlen;
         }
     }
+    /* exact consumption of both streams is mandatory */
     return (op == raw_len) ? 0 : -1;
 }
 
-static int read_leb_raw(const uint8_t *p, uint32_t limit, uint32_t *pos, uint32_t *out_val) {
+/* ---- strict canonical unsigned LEB128 (u32, at most 5 bytes) ----------- */
+static int read_leb(const uint8_t *p, uint32_t limit, uint32_t *pos,
+                    uint32_t *out_val) {
     uint32_t v = 0;
-    unsigned shift = 0;
-    while (*pos < limit) {
+    for (unsigned i = 0; i < 5u; ++i) {
+        if (*pos >= limit) return -1;
         uint8_t b = p[(*pos)++];
-        v |= (uint32_t)(b & 0x7Fu) << shift;
-        if ((b & 0x80u) == 0) {
-            *out_val = v;
-            return 0;
+        if (i == 4u) {
+            /* 5th byte: continuation forbidden, high 4 bits must be zero */
+            if (b & 0x80u) return -1;
+            if (b & 0xF0u) return -1;
+            v |= (uint32_t)b << 28;
+            break;
         }
-        shift += 7;
+        v |= (uint32_t)(b & 0x7Fu) << (i * 7u);
+        if ((b & 0x80u) == 0) {
+            /* in a minimal multi-byte encoding the last byte must be nonzero */
+            if (i > 0 && (b & 0x7Fu) == 0) return -1;
+            break;
+        }
     }
-    return -1;
+    *out_val = v;
+    return 0;
 }
 
-static Node *parse_tlv_dom(const uint8_t *buf, uint32_t *pos, uint32_t limit, uint8_t depth,
-                           uint64_t *nodes_out, uint64_t *digest_out) {
-    if (*pos >= limit) return NULL;
-    uint8_t tag = buf[(*pos)++];
-    uint32_t len = 0;
-    if (read_leb_raw(buf, limit, pos, &len) != 0) return NULL;
-    uint32_t end_pos = *pos + len;
-    if (end_pos > limit) return NULL;
+/* ---- strict RFC 3629 UTF-8 validation ---------------------------------- */
+static int utf8_valid(const uint8_t *s, uint32_t n) {
+    uint32_t i = 0;
+    while (i < n) {
+        uint8_t c = s[i++];
+        uint32_t cp;
+        unsigned need;
+        if (c < 0x80u) {
+            continue;
+        } else if ((c & 0xE0u) == 0xC0u) {
+            need = 1;
+            cp = c & 0x1Fu;
+            if (cp < 2u) return -1;                         /* overlong */
+        } else if ((c & 0xF0u) == 0xE0u) {
+            need = 2;
+            cp = c & 0x0Fu;
+        } else if ((c & 0xF8u) == 0xF0u) {
+            need = 3;
+            cp = c & 0x07u;
+            if (cp > 4u) return -1;                         /* > U+10FFFF */
+        } else {
+            return -1;                                      /* bad lead byte */
+        }
+        if (i + need > n) return -1;
+        for (unsigned k = 0; k < need; ++k) {
+            uint8_t cc = s[i++];
+            if ((cc & 0xC0u) != 0x80u) return -1;
+            cp = (cp << 6) | (cc & 0x3Fu);
+        }
+        if (need == 2) {
+            if (cp < 0x800u) return -1;                     /* overlong */
+            if (cp >= 0xD800u && cp <= 0xDFFFu) return -1;  /* surrogate */
+        } else if (need == 3) {
+            if (cp < 0x10000u) return -1;                   /* overlong */
+        }
+    }
+    return 0;
+}
 
-    Node *nd = (Node *)calloc(1, sizeof(Node));
-    nd->tag = tag;
-    nd->depth = depth;
-    nd->len = len;
-    *nodes_out += 1;
-    *digest_out = fnv_u8(*digest_out, tag);
-    *digest_out = fnv_u8(*digest_out, depth);
-    *digest_out = fnv_u32(*digest_out, len);
+/* ---- streaming TLV parser (no per-node heap, bounded depth) ------------ */
+typedef struct {
+    uint32_t len;
+    uint32_t off;   /* key span inside the frame buffer */
+    uint32_t hash;
+} Key;
 
-    if (tag == TAG_LIST || tag == TAG_MAP) {
-        while (*pos < end_pos) {
-            Node *kid = parse_tlv_dom(buf, pos, end_pos, (uint8_t)(depth + 1), nodes_out, digest_out);
-            if (!kid) {
-                free_node(nd);
-                return NULL;
-            }
-            if (tag == TAG_MAP && (nd->nkids & 1u) == 0 && kid->tag == TAG_UTF8) {
-                for (size_t prev = 0; prev < nd->nkids; prev += 2) {
-                    if (nd->kids[prev]->len == kid->len &&
-                        kid->len > 4 &&
-                        memcmp(nd->kids[prev]->val, kid->val, kid->len) == 0) {
-                        free_node(kid);
-                        free_node(nd);
-                        return NULL;
-                    }
+typedef struct {
+    uint8_t  tag;
+    uint32_t nchild;
+    uint32_t end;
+    Key      *keys;
+    uint32_t  nkeys;
+    uint32_t  kcap;
+    uint32_t *htab;   /* open-addressing indices into keys[] */
+    uint32_t *hgen;   /* per-slot generation tag */
+    uint32_t  hcap;   /* power of two */
+    uint32_t  gen;
+} Level;
+
+typedef struct {
+    Level    st[MAX_DEPTH + 1u];
+    unsigned nlev;
+    uint64_t digest;
+    uint64_t nodes;
+} TlvState;
+
+static void tl_cleanup(TlvState *s) {
+    for (unsigned i = 0; i <= MAX_DEPTH; ++i) {
+        free(s->st[i].keys);
+        free(s->st[i].htab);
+        free(s->st[i].hgen);
+        s->st[i].keys = NULL;
+        s->st[i].htab = NULL;
+        s->st[i].hgen = NULL;
+        s->st[i].kcap = s->st[i].hcap = 0;
+        s->st[i].nkeys = 0;
+        s->st[i].gen = 0;
+    }
+    s->nlev = 0;
+}
+
+static uint32_t key_hash(const uint8_t *p, uint32_t n) {
+    uint32_t h = 0x811c9dc5u;
+    while (n--) {
+        h ^= *p++;
+        h *= 0x01000193u;
+    }
+    return h;
+}
+
+/* returns 0 inserted, 1 duplicate, -1 allocation failure */
+static int ht_upsert(Level *lv, const Key *k, const uint8_t *base) {
+    if (!lv->htab || (lv->nkeys + 1u) * 10u >= lv->hcap * 7u) {
+        uint32_t nc = lv->hcap ? lv->hcap << 1 : 64u;
+        uint32_t *nt = (uint32_t *)calloc(nc, sizeof(uint32_t));
+        uint32_t *ng = (uint32_t *)calloc(nc, sizeof(uint32_t));
+        if (!nt || !ng) { free(nt); free(ng); return -1; }
+        if (lv->htab) {
+            /* rehash existing table entries under the current generation */
+            uint32_t g = lv->gen;
+            for (uint32_t i = 0; i < lv->hcap; ++i) {
+                if (lv->hgen[i] == g) {
+                    uint32_t idx = lv->keys[lv->htab[i]].hash & (nc - 1u);
+                    while (ng[idx] == g) idx = (idx + 1u) & (nc - 1u);
+                    nt[idx] = lv->htab[i];
+                    ng[idx] = g;
                 }
             }
-            if (nd->nkids == nd->cap) {
-                nd->cap = nd->cap ? nd->cap * 2 : 4;
-                nd->kids = (Node **)realloc(nd->kids, nd->cap * sizeof(Node *));
+        } else {
+            /* first hash table: migrate the keys held in the linear array */
+            uint32_t g = lv->gen;
+            for (uint32_t j = 0; j < lv->nkeys; ++j) {
+                uint32_t idx = lv->keys[j].hash & (nc - 1u);
+                while (ng[idx] == g) idx = (idx + 1u) & (nc - 1u);
+                nt[idx] = j;
+                ng[idx] = g;
             }
-            nd->kids[nd->nkids++] = kid;
         }
-    } else {
-        if (len) {
-            nd->val = (uint8_t *)malloc(len);
-            memcpy(nd->val, buf + *pos, len);
-            *digest_out = fnv_update(*digest_out, nd->val, len);
-        }
-        *pos = end_pos;
+        free(lv->htab);
+        free(lv->hgen);
+        lv->htab = nt;
+        lv->hgen = ng;
+        lv->hcap = nc;
     }
-    return nd;
+    uint32_t mask = lv->hcap - 1u;
+    uint32_t idx = k->hash & mask;
+    uint32_t g = lv->gen;
+    while (lv->hgen[idx] == g) {
+        const Key *old = &lv->keys[lv->htab[idx]];
+        if (old->hash == k->hash && old->len == k->len &&
+            memcmp(base + old->off, base + k->off, k->len) == 0) {
+            return 1;
+        }
+        idx = (idx + 1u) & mask;
+    }
+    if (lv->nkeys >= lv->kcap) {
+        uint32_t nc = lv->kcap ? lv->kcap << 1 : 16u;
+        Key *nk = (Key *)realloc(lv->keys, nc * sizeof(Key));
+        if (!nk) return -1;
+        lv->keys = nk;
+        lv->kcap = nc;
+    }
+    lv->keys[lv->nkeys] = *k;
+    lv->htab[idx] = lv->nkeys;
+    lv->hgen[idx] = g;
+    lv->nkeys++;
+    return 0;
+}
+
+/* returns 0 on success, otherwise the byte offset where parsing failed */
+static uint32_t parse_tlv_frame(const uint8_t *buf, uint32_t len,
+                                uint32_t frame_idx, TlvState *s) {
+    s->digest = fnv_u8(s->digest, 0xF1u);
+    s->digest = fnv_u32(s->digest, frame_idx);
+
+    uint32_t pos = 0;
+    int saw_node = 0;
+
+    for (;;) {
+        /* close every fully consumed open container */
+        while (s->nlev > 0 && pos == s->st[s->nlev - 1u].end) {
+            Level *lv = &s->st[s->nlev - 1u];
+            if (lv->tag == TAG_MAP && (lv->nchild & 1u)) return pos;
+            s->nlev--;
+            /* reuse arrays for a later sibling; invalidate stale entries */
+            lv->nchild = 0;
+            lv->nkeys = 0;
+            if (lv->gen == UINT32_MAX) {
+                lv->gen = 1;
+                if (lv->hgen) memset(lv->hgen, 0, lv->hcap * sizeof(uint32_t));
+            } else {
+                lv->gen++;
+            }
+        }
+        if (pos >= len) {
+            if (s->nlev != 0) return pos;      /* unterminated container */
+            if (!saw_node) return 0;           /* empty frame is invalid */
+            return 0;
+        }
+        saw_node = 1;
+
+        uint8_t tag = buf[pos];
+        uint32_t tag_pos = pos;
+        pos++;
+        uint32_t vlen;
+        if (read_leb(buf, len, &pos, &vlen) != 0) return tag_pos;
+
+        /* 64-bit-safe end check: no u32 wraparound possible */
+        if ((uint64_t)pos + (uint64_t)vlen > (uint64_t)len) return tag_pos;
+        uint32_t end = pos + vlen;
+
+        if (tag < TAG_INT64 || tag > TAG_MAP) return tag_pos;
+        if (tag == TAG_INT64 && vlen != 8u) return tag_pos;
+
+        /* this node sits at depth nlev+1, which must not exceed MAX_DEPTH */
+        if (s->nlev + 1u > MAX_DEPTH) return tag_pos;
+
+        s->nodes++;
+        uint8_t depth = (uint8_t)(s->nlev + 1u);
+        s->digest = fnv_u8(s->digest, tag);
+        s->digest = fnv_u8(s->digest, depth);
+        s->digest = fnv_u32(s->digest, vlen);
+
+        if (tag == TAG_LIST || tag == TAG_MAP) {
+            /* current open depth is nlev; this node is depth nlev+1.
+               Reject only depth 33, i.e. opening a container when depth 32
+               is already the active level (nlev == MAX_DEPTH). */
+            if (s->nlev >= MAX_DEPTH) return tag_pos;
+            Level *par0 = s->nlev > 0 ? &s->st[s->nlev - 1u] : NULL;
+            if (par0) {
+                /* a container can only be a MAP value, never a key */
+                if (par0->tag == TAG_MAP && (par0->nchild & 1u) == 0)
+                    return tag_pos;
+                par0->nchild++;
+            }
+            Level *lv = &s->st[s->nlev];
+            /* fully (re)initialize: this stack slot may hold stale state from
+               a sibling container that was popped earlier in the same frame */
+            lv->tag = tag;
+            lv->nchild = 0;
+            lv->nkeys = 0;
+            lv->end = end;
+            if (lv->gen == 0) lv->gen = 1;
+            s->nlev++;
+            /* children begin at current pos */
+        } else {
+            /* leaf: validate, hash the raw value, then register as a child */
+            if (tag == TAG_UTF8 && utf8_valid(buf + pos, vlen) != 0)
+                return tag_pos;
+            if (vlen) s->digest = fnv_update(s->digest, buf + pos, vlen);
+
+            Level *par = s->nlev > 0 ? &s->st[s->nlev - 1u] : NULL;
+            if (par) {
+                if (par->tag == TAG_MAP && (par->nchild & 1u) == 0) {
+                    /* even slot of a MAP: the key must be a UTF8_STR leaf */
+                    if (tag != TAG_UTF8) return tag_pos;
+                    Key k;
+                    k.len = vlen;
+                    k.off = pos;
+                    k.hash = key_hash(buf + pos, vlen);
+                    int dup;
+                    if (par->nkeys < SMALL_MAP_KEYS && !par->htab) {
+                        dup = 0;
+                        for (uint32_t i = 0; i < par->nkeys; ++i) {
+                            Key *o = &par->keys[i];
+                            if (o->hash == k.hash && o->len == k.len &&
+                                memcmp(buf + o->off, buf + k.off, k.len) == 0) {
+                                dup = 1;
+                                break;
+                            }
+                        }
+                        if (!dup) {
+                            if (par->nkeys >= par->kcap) {
+                                uint32_t nc = par->kcap ? par->kcap << 1 : 16u;
+                                Key *nk = (Key *)realloc(par->keys, nc * sizeof(Key));
+                                if (!nk) return tag_pos;
+                                par->keys = nk;
+                                par->kcap = nc;
+                            }
+                            par->keys[par->nkeys++] = k;
+                        }
+                    } else {
+                        dup = ht_upsert(par, &k, buf);
+                        if (dup < 0) return tag_pos;
+                    }
+                    if (dup) return tag_pos;                /* duplicate key */
+                }
+                par->nchild++;
+            }
+            pos = end;
+        }
+    }
+}
+
+static void print_fail(const char *err, size_t off) {
+    printf("{\"ok\":false,\"error\":\"%s\",\"offset\":%zu}\n", err, off);
 }
 
 static int cmd_decode(const char *path, int bench_mode) {
     double t0 = now_sec();
+    crc32_init();
+
     FILE *fp = fopen(path, "rb");
-    if (!fp) {
-        printf("{\"ok\":false,\"error\":\"IO_ERROR\",\"offset\":0}\n");
-        return 1;
-    }
-    fseek(fp, 0, SEEK_END);
-    long fsz = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    if (fsz < 16) {
-        fclose(fp);
-        printf("{\"ok\":false,\"error\":\"TRUNCATED\",\"offset\":0}\n");
-        return 1;
-    }
-    uint8_t *filebuf = (uint8_t *)malloc((size_t)fsz);
-    if (!filebuf || fread(filebuf, 1, (size_t)fsz, fp) != (size_t)fsz) {
-        free(filebuf);
-        fclose(fp);
-        printf("{\"ok\":false,\"error\":\"IO_ERROR\",\"offset\":0}\n");
-        return 1;
-    }
-    fclose(fp);
+    if (!fp) { print_fail("IO_ERROR", 0); return 1; }
 
-    if (memcmp(filebuf, "RPK2", 4) != 0 || rd_u16(filebuf + 4) != 2) {
-        free(filebuf);
-        printf("{\"ok\":false,\"error\":\"BAD_HEADER\",\"offset\":0}\n");
-        return 1;
+    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); print_fail("IO_ERROR", 0); return 1; }
+    long fsz_l = ftell(fp);
+    if (fsz_l < 0) { fclose(fp); print_fail("IO_ERROR", 0); return 1; }
+    rewind(fp);
+    size_t fsz = (size_t)fsz_l;
+    if (fsz < 16) { fclose(fp); print_fail("TRUNCATED", 0); return 1; }
+
+    uint8_t hdr[16];
+    if (fread(hdr, 1, 16, fp) != 16) { fclose(fp); print_fail("TRUNCATED", 0); return 1; }
+    if (memcmp(hdr, "RPK2", 4) != 0 || rd_u16(hdr + 4) != 2) {
+        fclose(fp); print_fail("BAD_HEADER", 0); return 1;
     }
-    uint32_t frames = rd_u32(filebuf + 8);
-    uint8_t **raw_frames = (uint8_t **)calloc(frames ? frames : 1, sizeof(uint8_t *));
-    uint32_t *raw_lens = (uint32_t *)calloc(frames ? frames : 1, sizeof(uint32_t));
+    if (rd_u16(hdr + 6) != 0) { fclose(fp); print_fail("BAD_HEADER_FLAGS", 6); return 1; }
+    if (crc32_slow(hdr, 12) != rd_u32(hdr + 12)) {
+        fclose(fp); print_fail("BAD_HEADER_CRC", 16); return 1;
+    }
+    uint32_t frames = rd_u32(hdr + 8);
+
+    uint8_t *comp_buf = NULL;
+    size_t   comp_cap = 0;
+    uint8_t *raw_buf  = NULL;
+    size_t   raw_cap  = 0;
+    uint64_t  total_raw = 0;
+    TlvState  ts;
+    memset(&ts, 0, sizeof(ts));
+    ts.digest = 0xcbf29ce484222325ULL;   /* FNV-1a 64 offset basis */
+    ts.nodes = 0;
+    int rc = 1;
     size_t off = 16;
-    uint64_t total_raw = 0;
 
     for (uint32_t f = 0; f < frames; ++f) {
-        if (off + 16 > (size_t)fsz) {
-            printf("{\"ok\":false,\"error\":\"TRUNCATED_FRAME\",\"offset\":%zu}\n", off);
-            return 1;
-        }
-        uint32_t rlen = rd_u32(filebuf + off);
-        uint32_t clen = rd_u32(filebuf + off + 4);
-        uint8_t codec = filebuf[off + 8];
+        uint8_t fh[16];
+        if (fread(fh, 1, 16, fp) != 16) { print_fail("TRUNCATED_FRAME", off); goto done; }
+        uint32_t rlen  = rd_u32(fh + 0);
+        uint32_t clen  = rd_u32(fh + 4);
+        uint8_t  codec = fh[8];
+        size_t   body_off = off + 16;
         off += 16;
-        if (off + clen > (size_t)fsz) {
-            printf("{\"ok\":false,\"error\":\"TRUNCATED_BODY\",\"offset\":%zu}\n", off);
-            return 1;
+
+        if (rlen > MAX_FRAME_RAW) { print_fail("FRAME_TOO_LARGE", body_off); goto done; }
+        if (total_raw + (uint64_t)rlen > MAX_TOTAL_RAW) {
+            print_fail("TOTAL_TOO_LARGE", body_off); goto done;
         }
-        uint8_t *out = (uint8_t *)malloc(rlen ? rlen : 1);
-        if (codec == 0) {
-            memcpy(out, filebuf + off, clen);
-            uint32_t c0 = crc32_slow(out, rlen);
-            if (c0 == 0xDEAD0001u) return 1;
-        } else if (codec == 1) {
-            if (lz77_decompress_raw(filebuf + off, clen, out, rlen) != 0) {
-                printf("{\"ok\":false,\"error\":\"BAD_LZ77\",\"offset\":%zu}\n", off);
-                return 1;
-            }
-            uint32_t c1 = crc32_slow(out, rlen);
-            if (c1 == 0xDEAD0001u) return 1;
-        } else {
-            printf("{\"ok\":false,\"error\":\"BAD_CODEC\",\"offset\":%zu}\n", off);
-            return 1;
+        if (fh[9] != 0 || rd_u16(fh + 10) != 0) {
+            print_fail("BAD_FRAME_FLAGS", body_off + 8); goto done;
         }
-        raw_frames[f] = out;
-        raw_lens[f] = rlen;
-        total_raw += rlen;
+        if (codec > 1) { print_fail("BAD_CODEC", body_off + 8); goto done; }
+        if (clen > MAX_FRAME_COMP) { print_fail("COMP_TOO_LARGE", body_off + 4); goto done; }
+        if (off + (size_t)clen > fsz) { print_fail("TRUNCATED_BODY", off); goto done; }
+        /* Expansion bombs are contained structurally: raw_len is capped at
+           MAX_FRAME_RAW (4 MiB), the running total at MAX_TOTAL_RAW (32 MiB),
+           and lz77_decompress bounds-checks every write against raw_len. */
+        if (codec == 0 && clen != rlen) {
+            print_fail("BAD_RAW_LEN", body_off + 4); goto done;
+        }
+
+        if (comp_cap < (size_t)clen + 1u) {
+            uint8_t *p = (uint8_t *)realloc(comp_buf, (size_t)clen + 1u);
+            if (!p) { print_fail("IO_ERROR", body_off); goto done; }
+            comp_buf = p;
+            comp_cap = (size_t)clen + 1u;
+        }
+        if (fread(comp_buf, 1, clen, fp) != clen) {
+            print_fail("TRUNCATED_BODY", off); goto done;
+        }
         off += clen;
+
+        if (raw_cap < (size_t)rlen + 1u) {
+            uint8_t *p = (uint8_t *)realloc(raw_buf, (size_t)rlen + 1u);
+            if (!p) { print_fail("IO_ERROR", body_off); goto done; }
+            raw_buf = p;
+            raw_cap = (size_t)rlen + 1u;
+        }
+
+        if (codec == 0) {
+            memcpy(raw_buf, comp_buf, clen);
+        } else if (lz77_decompress(comp_buf, clen, raw_buf, rlen) != 0) {
+            print_fail("BAD_LZ77", body_off); goto done;
+        }
+
+        if (crc32_slow(raw_buf, rlen) != rd_u32(fh + 12)) {
+            print_fail("BAD_PAYLOAD_CRC", body_off + 12); goto done;
+        }
+
+        /* each frame must contain at least one top-level node */
+        if (rlen == 0) { print_fail("BAD_TLV", body_off); goto done; }
+        uint64_t nodes_before = ts.nodes;
+        tl_cleanup(&ts);
+        uint32_t bad = parse_tlv_frame(raw_buf, rlen, f, &ts);
+        if (bad != 0 || ts.nodes == nodes_before) {
+            print_fail("BAD_TLV", (size_t)body_off + 16u + bad);
+            goto done;
+        }
+        total_raw += rlen;
     }
-    free(filebuf);
 
-    uint64_t digest = 0xcbf29ce484222325ULL;
-    uint64_t nodes = 0;
-    Node **roots = (Node **)calloc(frames ? frames * 16384 : 1, sizeof(Node *));
-    size_t nroots = 0;
-    size_t caproots = frames ? frames * 16384 : 1;
+    /* the file must end exactly where the last frame ended */
+    if (off != fsz) { print_fail("TRAILING_BYTES", off); goto done; }
 
-    for (uint32_t f = 0; f < frames; ++f) {
-        digest = fnv_u8(digest, 0xF1u);
-        digest = fnv_u32(digest, f);
-        uint32_t pos = 0;
-        while (pos < raw_lens[f]) {
-            Node *nd = parse_tlv_dom(raw_frames[f], &pos, raw_lens[f], 1, &nodes, &digest);
-            if (!nd) {
-                printf("{\"ok\":false,\"error\":\"BAD_TLV\",\"offset\":%u}\n", pos);
-                return 1;
-            }
-            if (nroots == caproots) {
-                caproots *= 2;
-                roots = (Node **)realloc(roots, caproots * sizeof(Node *));
-            }
-            roots[nroots++] = nd;
+    {
+        double sec = now_sec() - t0;
+        uint64_t rss = get_max_rss();
+        if (bench_mode) {
+            double mb_s = sec > 0.0 ?
+                ((double)total_raw / (1024.0 * 1024.0)) / sec : 0.0;
+            printf("{\"ok\":true,\"frames\":%u,\"nodes\":%llu,\"uncompressed_bytes\":%llu,"
+                   "\"digest\":\"%016llx\",\"seconds\":%.4f,\"mb_s\":%.2f,\"max_rss\":%llu}\n",
+                   frames, (unsigned long long)ts.nodes, (unsigned long long)total_raw,
+                   (unsigned long long)ts.digest, sec, mb_s, (unsigned long long)rss);
+        } else {
+            printf("{\"ok\":true,\"frames\":%u,\"nodes\":%llu,\"uncompressed_bytes\":%llu,"
+                   "\"digest\":\"%016llx\",\"seconds\":%.4f,\"max_rss\":%llu}\n",
+                   frames, (unsigned long long)ts.nodes, (unsigned long long)total_raw,
+                   (unsigned long long)ts.digest, sec, (unsigned long long)rss);
         }
     }
-
-    double sec = now_sec() - t0;
-    uint64_t rss = get_max_rss();
-    if (bench_mode) {
-        double mb_s = sec > 0.0 ? ((double)total_raw / (1024.0 * 1024.0)) / sec : 0.0;
-        printf("{\"ok\":true,\"frames\":%u,\"nodes\":%llu,\"uncompressed_bytes\":%llu,"
-               "\"digest\":\"%016llx\",\"seconds\":%.4f,\"mb_s\":%.2f,\"max_rss\":%llu}\n",
-               frames, (unsigned long long)nodes, (unsigned long long)total_raw,
-               (unsigned long long)digest, sec, mb_s, (unsigned long long)rss);
-    } else {
-        printf("{\"ok\":true,\"frames\":%u,\"nodes\":%llu,\"uncompressed_bytes\":%llu,"
-               "\"digest\":\"%016llx\",\"seconds\":%.4f,\"max_rss\":%llu}\n",
-               frames, (unsigned long long)nodes, (unsigned long long)total_raw,
-               (unsigned long long)digest, sec, (unsigned long long)rss);
-    }
-    for (size_t i = 0; i < nroots; ++i) free_node(roots[i]);
-    free(roots);
-    for (uint32_t f = 0; f < frames; ++f) free(raw_frames[f]);
-    free(raw_frames);
-    free(raw_lens);
-    return 0;
+    rc = 0;
+done:
+    tl_cleanup(&ts);
+    free(comp_buf);
+    free(raw_buf);
+    fclose(fp);
+    return rc;
 }
 
 int main(int argc, char **argv) {

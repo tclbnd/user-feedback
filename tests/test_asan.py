@@ -40,9 +40,9 @@ def main():
         if r2.returncode != 1 or "AddressSanitizer" in r2.stderr or "runtime error" in r2.stderr:
             sys.exit(f"oob_dist failed: rc={r2.returncode} {r2.stderr[:300]}")
 
-        # 3. Malformed LEB128 over-shift (7 continuation bytes)
+        # 3. Malformed LEB128 over-shift (7 continuation bytes + terminator)
         p_leb = d / "bad_leb.rpk"
-        bad_tlv = bytes([2, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01])
+        bad_tlv = bytes([2, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01])
         p_leb.write_bytes(pack_single(bad_tlv, bad_tlv, 0))
         r3 = subprocess.run([str(BIN), "decode", str(p_leb)], capture_output=True, text=True)
         if r3.returncode != 1 or "runtime error" in r3.stderr or "AddressSanitizer" in r3.stderr:
