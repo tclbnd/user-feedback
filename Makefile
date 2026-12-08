@@ -16,6 +16,9 @@ colframe_asan: colframe.c
 
 test: colframe
 	python3 -B tests/test_basic.py
+	python3 -B tests/test_errcodes.py
+	python3 -B tests/test_fuzz.py
+	python3 -B tests/test_roundtrip.py
 
 bench: colframe
 	./colframe bench 16

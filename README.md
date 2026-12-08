@@ -5,7 +5,7 @@
 ## 构建与本地命令
 - `make`：编译发布二进制 `colframe`
 - `make asan`：以 AddressSanitizer 与 UndefinedBehaviorSanitizer 编译 `colframe_asan`
-- `make test`：运行随附基础测试
+- `make test`：运行随附测试（基础往返、错误码覆盖、畸形帧模糊、编解码往返一致性）
 - `make bench`：对 16 MiB 合法混合列存帧执行解包，报告吞吐与峰值内存
 
 ## CLI
