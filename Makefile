@@ -15,9 +15,12 @@ diffpack_asan: src/diffpack.c
 
 test: diffpack
 	python3 -B -m unittest discover -s tests -p "test_basic.py"
+	python3 -B -m unittest discover -s tests -p "test_malformed.py"
 
 asan: diffpack_asan
-	ASAN_OPTIONS=detect_leaks=0 python3 -B -m unittest discover -s tests -p "test_asan.py"
+	ASAN_OPTIONS=halt_on_error=1 python3 -B -m unittest discover -s tests -p "test_asan.py"
+	DIFFPACK_BIN=$(CURDIR)/diffpack_asan ASAN_OPTIONS=halt_on_error=1 \
+		python3 -B -m unittest discover -s tests -p "test_malformed.py"
 
 bench: diffpack
 	./diffpack bench
