@@ -65,6 +65,13 @@ class AuditTest(unittest.TestCase):
             mean = sum(values) / len(values)
             var = sum((v - mean) ** 2 for v in values) / (len(values) - 1)
             self.assertTrue(task["ok"])
+            self.assertEqual(
+                set(task),
+                {
+                    "op", "ok", "error_code", "shards", "count",
+                    "weight_sum", "mean", "variance", "neff",
+                },
+            )
             self.assertEqual(task["count"], 5)
             self.assertAlmostEqual(task["weight_sum"], 5.0, places=12)
             self.assertAlmostEqual(task["mean"], mean, places=10)
@@ -88,6 +95,116 @@ class AuditTest(unittest.TestCase):
             self.assertAlmostEqual(task["log_likelihood"], total, places=10)
             self.assertAlmostEqual(task["cross_entropy"], -total / 2, places=10)
             self.assertAlmostEqual(task["kl_uniform"], kl / 2, places=10)
+
+    def test_summary_is_consistent_across_shards_shift_and_weight_scale(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base_pairs = [
+                (i * 0.25 - 12.0, 1.0 + (i % 5) * 0.25)
+                for i in range(160)
+            ]
+            write_stream(Path(folder) / "base.bin", base_pairs)
+            write_stream(
+                Path(folder) / "shift.bin",
+                [(1.0e9 + value, weight) for value, weight in base_pairs],
+            )
+            write_stream(
+                Path(folder) / "weights.bin",
+                [(value, weight * 1000.0) for value, weight in base_pairs],
+            )
+
+            tasks = []
+            for name in ("base", "shift", "weights"):
+                for shards in (1, 3, 17):
+                    tasks.append({
+                        "op": "summary",
+                        "path": f"{name}.bin",
+                        "shards": shards,
+                    })
+            results = self.audit(folder, tasks)
+            self.assertEqual(len(results), 9)
+            self.assertTrue(all(task["ok"] for task in results), results)
+
+            groups = {
+                name: results[index * 3:(index + 1) * 3]
+                for index, name in enumerate(("base", "shift", "weights"))
+            }
+            base = groups["base"][0]
+
+            for task in groups["base"]:
+                self.assertAlmostEqual(task["mean"], base["mean"], places=12)
+                self.assertAlmostEqual(task["variance"], base["variance"], places=10)
+                self.assertAlmostEqual(task["neff"], base["neff"], places=9)
+
+            for task in groups["shift"]:
+                self.assertAlmostEqual(
+                    task["mean"], base["mean"] + 1.0e9, delta=1.0e-5
+                )
+                self.assertAlmostEqual(
+                    task["variance"], base["variance"], delta=1.0e-6
+                )
+
+            shift_means = [task["mean"] for task in groups["shift"]]
+            shift_vars = [task["variance"] for task in groups["shift"]]
+            self.assertLess(max(shift_means) - min(shift_means), 1.0e-6)
+            self.assertLess(max(shift_vars) - min(shift_vars), 1.0e-7)
+
+            for task in groups["weights"]:
+                self.assertTrue(
+                    math.isclose(task["variance"], base["variance"],
+                                 rel_tol=1.0e-10, abs_tol=1.0e-12)
+                )
+                self.assertTrue(
+                    math.isclose(task["neff"], base["neff"],
+                                 rel_tol=1.0e-10, abs_tol=1.0e-10)
+                )
+
+    def test_extreme_and_wide_dist_metrics_are_finite(self):
+        wide_logits = []
+        for row in range(4):
+            values = []
+            for i in range(1024):
+                value = float((i + row) % 89) * 0.25
+                if (i + row) % 311 == 0:
+                    value += 1000.0
+                if (i + row) % 197 == 0:
+                    value -= 1000.0
+                values.append(value)
+            wide_logits.append(values)
+
+        with tempfile.TemporaryDirectory() as folder:
+            tasks = [
+                {
+                    "op": "dist",
+                    "logits": [[1000.0, -1000.0, 0.25, -0.5]],
+                    "labels": [0],
+                },
+                {
+                    "op": "dist",
+                    "logits": [[1000.0, -1000.0]],
+                    "labels": [1],
+                },
+                {
+                    "op": "dist",
+                    "logits": wide_logits,
+                    "labels": [0, 1, 2, 3],
+                },
+            ]
+            first, second, wide = self.audit(folder, tasks)
+
+        for task in (first, second, wide):
+            self.assertTrue(task["ok"], task)
+            for key in ("log_likelihood", "cross_entropy", "kl_uniform"):
+                self.assertTrue(math.isfinite(task[key]), (key, task))
+
+        self.assertAlmostEqual(first["log_likelihood"], 0.0, places=12)
+        self.assertAlmostEqual(first["cross_entropy"], 0.0, places=12)
+        self.assertAlmostEqual(first["kl_uniform"], math.log(4.0), places=10)
+
+        self.assertAlmostEqual(second["log_likelihood"], -2000.0, places=9)
+        self.assertAlmostEqual(second["cross_entropy"], 2000.0, places=9)
+        self.assertAlmostEqual(second["kl_uniform"], math.log(2.0), places=10)
+
+        self.assertEqual((wide["rows"], wide["classes"]), (4, 1024))
 
     def test_drift_is_finite_and_signed(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -5,7 +5,6 @@ import json
 import math
 import os
 import resource
-import struct
 import sys
 import time
 from pathlib import Path
@@ -30,6 +29,22 @@ class Acc(ctypes.Structure):
         ("w2", ctypes.c_double),
         ("sum_wx", ctypes.c_double),
         ("sum_wxx", ctypes.c_double),
+        ("mean", ctypes.c_double),
+        ("m2", ctypes.c_double),
+        ("origin", ctypes.c_double),
+        ("shift_mean", ctypes.c_double),
+    ]
+
+
+class Summary(ctypes.Structure):
+    _fields_ = [
+        ("count", ctypes.c_longlong),
+        ("weight_sum", ctypes.c_double),
+        ("weight_sq_sum", ctypes.c_double),
+        ("mean", ctypes.c_double),
+        ("variance", ctypes.c_double),
+        ("neff", ctypes.c_double),
+        ("shards", ctypes.c_size_t),
     ]
 
 
@@ -52,6 +67,14 @@ def load_core():
     lib.sc_log_softmax.restype = ctypes.c_int
     lib.sc_robust_scale.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t]
     lib.sc_robust_scale.restype = ctypes.c_double
+    lib.sc_summarize_stream.argtypes = [
+        ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(Summary),
+    ]
+    lib.sc_summarize_stream.restype = ctypes.c_int
+    lib.sc_robust_scale_files.argtypes = [
+        ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_double),
+    ]
+    lib.sc_robust_scale_files.restype = ctypes.c_int
     lib.sc_gen_stream.argtypes = [
         ctypes.c_char_p, ctypes.c_longlong, ctypes.c_ulonglong,
         ctypes.c_double, ctypes.c_double, ctypes.c_double,
@@ -87,79 +110,22 @@ def resolve(base, name, label):
     return (base / name).resolve()
 
 
-def read_records(path):
-    """Materialise the whole stream as record objects for the audit stage."""
-    try:
-        raw = Path(path).read_bytes()
-    except OSError:
-        return None
-    if len(raw) < HEADER_BYTES or raw[:8] != MAGIC:
-        return None
-    rows = struct.unpack("<q", raw[8:16])[0]
-    if rows <= 0 or len(raw) != HEADER_BYTES + rows * 16:
-        return None
-    records = []
-    for i in range(rows):
-        value, weight = struct.unpack_from("<dd", raw, HEADER_BYTES + i * 16)
-        if not math.isfinite(value) or not math.isfinite(weight) or weight <= 0.0:
-            return None
-        records.append({"index": i, "value": value, "weight": weight,
-                        "shard": None, "running_mean": None})
-    return records
-
-
-def shard_parts(lib, records, shards):
-    parts = []
-    for record in records:
-        record["shard"] = record["index"] % shards
-    for s in range(shards):
-        chunk = [record for record in records if record["shard"] == s]
-        if not chunk:
-            continue
-        chunk.sort(key=lambda record: record["value"])
-        acc = Acc()
-        lib.sc_acc_init(ctypes.byref(acc))
-        for record in chunk:
-            rc = lib.sc_acc_push(
-                ctypes.byref(acc),
-                ctypes.c_double(record["value"]),
-                ctypes.c_double(record["weight"]),
-            )
-            if rc != 0:
-                return None
-            record["running_mean"] = lib.sc_acc_mean(ctypes.byref(acc))
-        parts.append({
-            "n": acc.n, "w": acc.w, "w2": acc.w2,
-            "mean": lib.sc_acc_mean(ctypes.byref(acc)),
-            "variance": lib.sc_acc_variance(ctypes.byref(acc)),
-            "neff": lib.sc_acc_neff(ctypes.byref(acc)),
-        })
-    return parts
-
-
-def reduce_parts(parts):
-    """Combine per-shard readings into one summary."""
-    total_w = sum(p["w"] for p in parts)
-    total_w2 = sum(p["w2"] for p in parts)
-    mean = sum(p["mean"] * p["w"] for p in parts) / total_w
-    variance = sum(p["variance"] * p["w"] for p in parts) / total_w
-    return {
-        "count": sum(p["n"] for p in parts),
-        "weight_sum": total_w,
-        "mean": mean,
-        "variance": variance,
-        "neff": (total_w * total_w) / total_w2 if total_w2 > 0 else 0.0,
-    }
-
-
 def summarise(lib, path, shards):
-    records = read_records(path)
-    if records is None or len(records) < 2:
+    """Return the globally merged summary computed by the streaming C core."""
+    summary = Summary()
+    path_bytes = os.fsencode(os.fspath(path))
+    rc = lib.sc_summarize_stream(
+        path_bytes, ctypes.c_size_t(shards), ctypes.byref(summary)
+    )
+    if rc != 0 or summary.count < 2:
         return None
-    parts = shard_parts(lib, records, shards)
-    if not parts:
-        return None
-    return reduce_parts(parts)
+    return {
+        "count": int(summary.count),
+        "weight_sum": float(summary.weight_sum),
+        "mean": float(summary.mean),
+        "variance": float(summary.variance),
+        "neff": float(summary.neff),
+    }
 
 
 def task_summary(lib, base, task, label):
@@ -231,10 +197,14 @@ def task_drift(lib, base, task, label):
         max(left["variance"], 0.0) / left["neff"] + max(right["variance"], 0.0) / right["neff"]
     )
     statistic = (left["mean"] - right["mean"]) / (spread + 1e-6)
-    pooled = [r["value"] for r in read_records(path_a)] + [r["value"] for r in read_records(path_b)]
-    buf = (ctypes.c_double * len(pooled))(*pooled)
-    scale = lib.sc_robust_scale(buf, len(pooled))
-    if not finite(statistic, scale):
+    scale_value = ctypes.c_double(0.0)
+    scale_rc = lib.sc_robust_scale_files(
+        os.fsencode(os.fspath(path_a)),
+        os.fsencode(os.fspath(path_b)),
+        ctypes.byref(scale_value),
+    )
+    scale = scale_value.value
+    if scale_rc != 0 or not finite(statistic, scale):
         return {"op": "drift", "ok": False, "error_code": "NOT_FINITE"}
     return {
         "op": "drift", "ok": True, "error_code": None, "statistic": statistic,

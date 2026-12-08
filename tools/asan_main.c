@@ -77,16 +77,16 @@ static void diag_robust_scale(void)
     free(xs);
 }
 
-static void diag_stream_round_trip(void)
+static int diag_stream_round_trip(void)
 {
     const char *path = "asan_stream.bin";
     if (sc_gen_stream(path, 20000, 7, 1.0e9, 2.0, 1.0) != 0) {
         printf("diag stream write failed\n");
-        return;
+        return 1;
     }
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
-        return;
+        return 1;
     }
     unsigned char head[SC_HEADER_BYTES];
     size_t got = fread(head, 1, SC_HEADER_BYTES, f);
@@ -98,9 +98,31 @@ static void diag_stream_round_trip(void)
     }
     free(pair);
     fclose(f);
-    remove(path);
     printf("diag stream head=%zu n=%lld mean=%.6f var=%.9f\n",
            got, acc.n, sc_acc_mean(&acc), sc_acc_variance(&acc));
+
+    sc_summary one = {0};
+    sc_summary many = {0};
+    int rc_one = sc_summarize_stream(path, 1, &one);
+    int rc_many = sc_summarize_stream(path, 1000, &many);
+    printf("diag file summary one rc=%d n=%lld mean=%.9f var=%.9f neff=%.4f\n",
+           rc_one, one.count, one.mean, one.variance, one.neff);
+    printf("diag file summary 1000 rc=%d n=%lld mean=%.9f var=%.9f neff=%.4f\n",
+           rc_many, many.count, many.mean, many.variance, many.neff);
+
+    double file_scale = 0.0;
+    int rc_scale = sc_robust_scale_files(path, path, &file_scale);
+    printf("diag robust files rc=%d scale=%.9f\n", rc_scale, file_scale);
+
+    remove(path);
+    if (rc_one != 0 || rc_many != 0 || rc_scale != 0 ||
+        !isfinite(one.mean) || !isfinite(one.variance) ||
+        !isfinite(many.mean) || !isfinite(many.variance) ||
+        !isfinite(file_scale) || one.count != 20000 || many.count != 20000) {
+        printf("diag stream summary validation failed\n");
+        return 1;
+    }
+    return 0;
 }
 
 int main(void)
@@ -108,7 +130,9 @@ int main(void)
     diag_accumulator();
     diag_wide_classes();
     diag_robust_scale();
-    diag_stream_round_trip();
+    if (diag_stream_round_trip() != 0) {
+        return 1;
+    }
     printf("diagnostics complete\n");
     return 0;
 }
