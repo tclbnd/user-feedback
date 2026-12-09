@@ -1,0 +1,10 @@
+{
+  "bundles": {
+    "app": {
+      "script": "app.mjs",
+      "sri": "sha256-rRHZxib3a2uk5H1U27a+vasWVy+F4xUp8FgiOy1dH1s=",
+      "imports": [],
+      "assets": []
+    }
+  }
+}

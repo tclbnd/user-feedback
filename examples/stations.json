@@ -1,0 +1,24 @@
+{
+  "stations": [
+    {
+      "stationId": "st-1001",
+      "zone": "east",
+      "feederCode": "FD-2026-01",
+      "dispatchHookUrl": "https://ems.example.com/callbacks/cmd",
+      "topologyViewUrl": "/topo/st-1001",
+      "curveReportUrl": "https://ems.example.com/curves/st-1001",
+      "cmdSigAlg": "sm2-sm3",
+      "dispatchModes": [
+        "ISLAND",
+        "STANDBY"
+      ],
+      "emsHeaders": {
+        "X-Zone": "east"
+      },
+      "alarmBoardHtml": "<p class=\"alarm\">Bus <b>online</b></p>",
+      "shiftNoteHtml": "<p>Clear</p>",
+      "boardCss": "color: #111827; font-size: 14px",
+      "backupFor": []
+    }
+  ]
+}
