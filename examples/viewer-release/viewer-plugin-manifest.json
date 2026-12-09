@@ -1,0 +1,11 @@
+{
+  "plugins": {
+    "lung-window": {
+      "bundlePath": "window-level.mjs",
+      "bundleIntegrity": "sha256-vyt5zdAaTcDDIa2KiLg0A7W+2tEeNbzXYt3mGKURLt0=",
+      "viewerAssets": [
+        "presets/thorax.json"
+      ]
+    }
+  }
+}
