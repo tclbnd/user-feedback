@@ -1,0 +1,8 @@
+{
+  "tokens": {"--accent": "#135b86", "--gutter": "0.75rem"},
+  "fonts": {"brand": "https://cdn.example.com/atlas.woff2", "local": "//cdn.example.com/local.woff2"},
+  "icons": {"mark": "https://cdn.example.com/atlas.svg"},
+  "css": ":root { color: var(--accent); } .banner { padding: 1rem; }",
+  "header": "<strong>员工门户</strong> <a href=\"/help\">帮助</a>",
+  "footer": "<!--已停用--!><small>工作台</small><iframe>预览</iframe>"
+}

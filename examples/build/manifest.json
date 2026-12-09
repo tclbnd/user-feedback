@@ -1,0 +1,34 @@
+{
+  "entries": [
+    "portal"
+  ],
+  "fonts": [
+    "fonts/atlas.woff2"
+  ],
+  "styles": [
+    "styles/footer.css"
+  ],
+  "modules": {
+    "portal": {
+      "file": "chunks/portal.js",
+      "imports": [
+        "footer"
+      ],
+      "tokens": [
+        "THEME_SWATCH"
+      ],
+      "integrity": "sha256-uv8dm2s+PtjnrMNjqiJDZBx+FlQ7WBXcFaR9hE3fyDU="
+    },
+    "footer": {
+      "file": "styles/footer.css",
+      "critical": true,
+      "imports": [
+        "portal"
+      ],
+      "tokens": [
+        "FOOTER_BADGE"
+      ],
+      "integrity": "sha512-ktiiZaFb+DBhi7NKmFk61pxdLjeDUMEq4ax3sxPXpwLu3W/BkoyGQcSV4cjMX6sZShJMzBABh4vSSQGmtBx9Bg=="
+    }
+  }
+}
