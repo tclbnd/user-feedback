@@ -1,0 +1,11 @@
+{
+  "name": "分店报表",
+  "charts": [{
+    "id": "week",
+    "drillUrl": "/sales/week",
+    "callbackUrl": "http://feed.charts.example",
+    "legendTemplate": "<strong>实收</strong>",
+    "tooltipTemplate": "<span>周报</span>",
+    "export": {"watermarkStyle": "color:navy;opacity:0.4"}
+  }]
+}

@@ -1,0 +1,15 @@
+{
+  "plugins": {
+    "week": {
+      "entry": {
+        "file": "plugins/week.js",
+        "sri": "sha384-jVgMNy8i//cQj7AkyK2eFqT3SpwNtnNT9XoPkoIwEtlG8tZqXRQ1cb0bV7mq8TWu"
+      },
+      "chunks": [
+        {
+          "file": "chunks/ticks.js"
+        }
+      ]
+    }
+  }
+}
