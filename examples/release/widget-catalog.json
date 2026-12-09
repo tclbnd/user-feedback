@@ -1,0 +1,20 @@
+{
+  "packages": [
+    {
+      "id": "help",
+      "bootstrap": {
+        "file": "dist/help.mjs",
+        "integrity": "sha384-Rg1zNFTWQZdWpBdhX0914WRoN7AYp9mdiZWQfSypif08wyCFTRpFTzW5Hahcv5I9"
+      },
+      "availableThemes": [
+        "midnight"
+      ],
+      "themes": [
+        {
+          "id": "midnight",
+          "file": "dist/midnight.css"
+        }
+      ]
+    }
+  ]
+}

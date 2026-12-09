@@ -1,0 +1,18 @@
+{
+  "widgets": [
+    {
+      "id": "order-assistance",
+      "hosts": ["https://ORDERS.example.test:443/", "https://store.example.test", "*"],
+      "sandbox": ["allow-scripts", "allow-same-origin", "allow-top-navigation-by-user-activation"],
+      "telemetry": [
+        {"event": "impression", "url": "https://events.example.test/panel-open?region=west", "host": "https://ORDERS.example.test/"},
+        {"event": "engagement", "url": "https://events.example.test/support", "host": "https://store.example.test"}
+      ],
+      "view": {
+        "welcome": "<h2>订单协助</h2><!--归档草稿--!><p>你好，欢迎查询订单。</p>",
+        "content": "<p style=\"color: navy\"><a href=\"/help\">帮助中心</a></p>",
+        "style": "font-weight: 700; text-align: left"
+      }
+    }
+  ]
+}
