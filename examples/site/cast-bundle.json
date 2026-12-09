@@ -1,0 +1,28 @@
+{
+  "shells": {
+    "album": {
+      "file": "pages/album.html",
+      "sri": "sha384-yZFWfGf5iPU0RvFwxY4OQYOEktIL4ZhFxen72doSTG1qp0OEiQJQ3XklY6ZsSyYL",
+      "needs": [
+        "player"
+      ]
+    }
+  },
+  "bundles": {
+    "player": {
+      "file": "chunks/player.mjs",
+      "sri": "sha384-X9RKiq5hkKT17C7XUxrxDDFpkwrH6lMKaOulFTglPVYZg7UumTvDO/fpO2jwPkwH"
+    }
+  },
+  "albums": {
+    "morning": {
+      "shell": "album",
+      "widgets": {
+        "player": "player"
+      },
+      "artwork": [
+        "art/cover.txt"
+      ]
+    }
+  }
+}

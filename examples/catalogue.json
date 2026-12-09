@@ -1,0 +1,22 @@
+{
+  "shows": [
+    {
+      "id": "morning-read",
+      "network": "north",
+      "feedUrl": "https://feeds.example.com/morning-read.xml",
+      "coverUrl": "https://art.example.com/covers/morning.jpg",
+      "themeCss": "accent-color:teal;letter-spacing:2px;opacity:0.9",
+      "playerHeaders": {
+        "X-Listener-Region": "north",
+        "Accept-Language": "zh-CN"
+      },
+      "episodes": [
+        {
+          "guid": "mr-0001",
+          "audioUrl": "https://audio.example.com/morning/0001.mp3",
+          "notesHtml": "<p>本期谈谈<strong>早班车</strong>，节目单见<a href=\"https://notes.example.com/mr/1\">说明页</a></p>"
+        }
+      ]
+    }
+  ]
+}
