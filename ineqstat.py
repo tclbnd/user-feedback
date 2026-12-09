@@ -1,6 +1,15 @@
-"""Weighted stratified inequality and decomposable entropy audit CLI & Python API."""
+"""Weighted stratified inequality and decomposable entropy audit CLI & API.
+
+The numerical work is performed by the native core (libineqcore) through
+ctypes so that the full 500k-row audit stays within the time and memory
+budget while sharing one validated implementation with the native
+diagnostics build. Every dimensionless index is evaluated on normalized
+weight shares and value ratios, which makes them invariant to uniform
+value/weight scaling (at any magnitude), replication and permutation.
+"""
 import argparse
 from array import array
+import ctypes
 import json
 import math
 from pathlib import Path
@@ -14,6 +23,57 @@ MAGIC = b"INQST01\x00"
 HEADER_FMT = "<8sQQ"
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 MAX_GROUPS = 4096
+
+
+class _IneqResult(ctypes.Structure):
+    _fields_ = [
+        ("n", ctypes.c_uint64),
+        ("positive", ctypes.c_uint64),
+        ("active_groups", ctypes.c_uint64),
+        ("mean", ctypes.c_double),
+        ("gini", ctypes.c_double),
+        ("theil_t", ctypes.c_double),
+        ("theil_t_between", ctypes.c_double),
+        ("theil_t_within", ctypes.c_double),
+        ("has_theil_l", ctypes.c_int),
+        ("theil_l", ctypes.c_double),
+        ("theil_l_between", ctypes.c_double),
+        ("theil_l_within", ctypes.c_double),
+        ("atkinson", ctypes.c_double),
+        ("lorenz", ctypes.c_double * 10),
+    ]
+
+
+def _lib_name():
+    if sys.platform == "darwin":
+        return "libineqcore.dylib"
+    if sys.platform.startswith("win"):
+        return "ineqcore.dll"
+    return "libineqcore.so"
+
+
+def _load_core():
+    lib = ctypes.CDLL(str(Path(__file__).resolve().parent / _lib_name()))
+    lib.ineq_audit_buffer.argtypes = [
+        ctypes.POINTER(ctypes.c_double), ctypes.c_size_t,
+        ctypes.c_double, ctypes.POINTER(_IneqResult),
+    ]
+    lib.ineq_audit_buffer.restype = ctypes.c_int
+    lib.ineq_audit_file.argtypes = [
+        ctypes.c_char_p, ctypes.c_double, ctypes.POINTER(_IneqResult),
+    ]
+    lib.ineq_audit_file.restype = ctypes.c_int
+    return lib
+
+
+_CORE = None
+
+
+def _core():
+    global _CORE
+    if _CORE is None:
+        _CORE = _load_core()
+    return _CORE
 
 
 def _rss_bytes():
@@ -48,113 +108,70 @@ def _validate_epsilon(epsilon):
     return float(epsilon)
 
 
+def _to_double_array(flat_rows):
+    if isinstance(flat_rows, array) and flat_rows.typecode == "d":
+        return flat_rows
+    if isinstance(flat_rows, (bytes, bytearray)):
+        buf = array("d")
+        buf.frombytes(bytes(flat_rows))
+        return buf
+    return array("d", flat_rows)
+
+
 def audit(flat_rows, *, epsilon=0.5, shard_rows=4096):
     eps = _validate_epsilon(epsilon)
     if not isinstance(shard_rows, int) or isinstance(shard_rows, bool) or shard_rows <= 0:
         raise ValueError("invalid shard_rows")
 
-    vals = list(flat_rows)
-    if len(vals) == 0 or len(vals) % 3 != 0:
+    buf = _to_double_array(flat_rows)
+    if len(buf) == 0 or len(buf) % 3 != 0:
         raise ValueError("flat_rows length must be a positive multiple of 3")
+    n = len(buf) // 3
 
-    n = len(vals) // 3
-    recs = []
-    grp_w = {}
-    grp_wy = {}
-    grp_seen = set()
-    total_w = 0.0
-    total_wy = 0.0
+    res = _IneqResult()
+    rc = _core().ineq_audit_buffer(
+        (ctypes.c_double * len(buf)).from_buffer(buf),
+        ctypes.c_size_t(n), ctypes.c_double(eps), ctypes.byref(res),
+    )
+    if rc == -1:
+        raise ValueError("invalid record value")
+    if rc == -2:
+        raise MemoryError("audit core out of memory")
+    if rc != 0:
+        raise ValueError("audit failed")
+    return _result_to_dict(res, n)
 
-    for i in range(n):
-        g_raw = vals[3 * i]
-        y = vals[3 * i + 1]
-        w = vals[3 * i + 2]
-        if not (math.isfinite(g_raw) and math.isfinite(y) and math.isfinite(w)):
-            raise ValueError("non-finite value")
-        g = int(g_raw)
-        if g != g_raw or g < 0 or g >= MAX_GROUPS or y < 0.0 or w < 0.0:
-            raise ValueError("invalid record value")
-        grp_seen.add(g)
-        if w == 0.0:
-            continue
-        recs.append((y, w, g))
-        total_w += w
-        total_wy += w * y
-        grp_w[g] = grp_w.get(g, 0.0) + w
-        grp_wy[g] = grp_wy.get(g, 0.0) + w * y
 
-    if not recs or total_w <= 0.0 or total_wy <= 0.0:
-        raise ValueError("no positive weighted mass")
-
-    mu = total_wy / total_w
-    recs.sort(key=lambda item: item[0])
-
-    gini_num = 0.0
-    cum_w = 0.0
-    theil_t = 0.0
-    theil_l = 0.0
-    atk_sum = 0.0
-    has_zero = False
-
-    for y, w, g in recs:
-        cum_w += w
-        gini_num += w * y * (2.0 * cum_w - total_w)
-        if y == 0.0:
-            has_zero = True
-        else:
-            theil_t += (w * y / total_wy) * math.log(y / mu)
-            theil_l += (w / total_w) * math.log(mu / y)
-        atk_sum += (w / total_w) * (y ** (1.0 - eps))
-
-    gini = gini_num / (total_w * total_wy)
-    theil_tb = 0.0
-    theil_tw = 0.0
-    theil_lb = 0.0
-    theil_lw = 0.0
-
-    for g, wg in grp_w.items():
-        wyg = grp_wy[g]
-        if wg > 0.0 and wyg > 0.0:
-            mug = wyg / wg
-            theil_tb += (wg / total_w) * math.log(mug / mu)
-            theil_lb += (wg / total_w) * math.log(mu / mug)
-
-    for y, w, g in recs:
-        mug = grp_wy[g] / grp_w[g]
-        if y > 0.0 and mug > 0.0:
-            theil_tw += (w / total_w) * math.log(y / mug)
-            theil_lw += (w / total_w) * math.log(mug / y)
-
-    atkinson = 1.0 - (atk_sum ** (1.0 / (1.0 - eps))) / mu
-
-    lorenz = []
-    m = len(recs)
-    for d in range(1, 11):
-        idx = int(m * d / 10)
-        s = sum(w * y for y, w, _ in recs[:idx])
-        lorenz.append(s / total_wy)
-
+def _result_to_dict(res, n):
+    has_l = bool(res.has_theil_l)
     return {
         "ok": True,
-        "n": n,
-        "positive": m,
-        "active_groups": len(grp_seen),
-        "mean": mu,
-        "gini": gini,
-        "theil_t": theil_t,
-        "theil_t_between": theil_tb,
-        "theil_t_within": theil_tw,
-        "theil_l": None if has_zero else theil_l,
-        "theil_l_between": None if has_zero else theil_lb,
-        "theil_l_within": None if has_zero else theil_lw,
-        "atkinson": atkinson,
-        "lorenz_deciles": lorenz,
+        "n": int(res.n if res.n else n),
+        "positive": int(res.positive),
+        "active_groups": int(res.active_groups),
+        "mean": float(res.mean),
+        "gini": float(res.gini),
+        "theil_t": float(res.theil_t),
+        "theil_t_between": float(res.theil_t_between),
+        "theil_t_within": float(res.theil_t_within),
+        "theil_l": float(res.theil_l) if has_l else None,
+        "theil_l_between": float(res.theil_l_between) if has_l else None,
+        "theil_l_within": float(res.theil_l_within) if has_l else None,
+        "atkinson": float(res.atkinson),
+        "lorenz_deciles": [float(x) for x in res.lorenz],
     }
 
 
 def audit_file(path, *, epsilon=0.5, shard_rows=4096):
+    eps = _validate_epsilon(epsilon)
+    if not isinstance(shard_rows, int) or isinstance(shard_rows, bool) or shard_rows <= 0:
+        raise ValueError("invalid shard_rows")
+
     p = Path(path)
-    raw = p.read_bytes()
+    try:
+        raw = p.read_bytes()
+    except OSError as exc:
+        raise OSError(f"cannot read audit input: {exc}") from exc
     if len(raw) < HEADER_SIZE:
         raise ValueError("file too short")
     magic, n, reserved = struct.unpack(HEADER_FMT, raw[:HEADER_SIZE])
@@ -163,9 +180,18 @@ def audit_file(path, *, epsilon=0.5, shard_rows=4096):
     expected = HEADER_SIZE + n * 24
     if len(raw) != expected:
         raise ValueError("unexpected file size")
-    buf = array("d")
-    buf.frombytes(raw[HEADER_SIZE:])
-    return audit(buf, epsilon=epsilon, shard_rows=shard_rows)
+
+    res = _IneqResult()
+    rc = _core().ineq_audit_file(
+        str(p).encode("utf-8"), ctypes.c_double(eps), ctypes.byref(res),
+    )
+    if rc == -3:
+        raise OSError("cannot open audit input")
+    if rc == -2:
+        raise MemoryError("audit core out of memory")
+    if rc != 0:
+        raise ValueError("invalid record value")
+    return _result_to_dict(res, n)
 
 
 def bench(rows=500000, groups=16, seed=55):
@@ -215,7 +241,7 @@ def main(argv=None):
         elif args.cmd == "bench":
             out = bench(rows=args.rows, groups=args.groups, seed=args.seed)
             print(json.dumps(out, allow_nan=False))
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, MemoryError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
     return 0
