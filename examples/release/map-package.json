@@ -1,0 +1,12 @@
+{
+  "modules": {
+    "walking": {
+      "entry": "navigation/entry.mjs",
+      "style": "navigation/style.json",
+      "sprite": "navigation/district",
+      "integrity": {
+        "navigation/entry.mjs": "sha256-ZlrE3Hj923lHt6DDJOghfLVe2vQQn+8t0N8acnWJJIk="
+      }
+    }
+  }
+}
