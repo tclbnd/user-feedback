@@ -1,0 +1,24 @@
+{
+  "ledgers": [
+    {
+      "ledgerId": "lg-1001",
+      "entity": "cn-hq",
+      "voucherNo": "VCH-2026-01",
+      "erpCallbackUrl": "https://erp.example.com/callbacks/post",
+      "voucherViewUrl": "/vouchers/lg-1001",
+      "attachmentUrl": "https://erp.example.com/attachments/lg-1001.pdf",
+      "signAlg": "sm2-sm3",
+      "allowedCurrencies": [
+        "CNY",
+        "USD"
+      ],
+      "erpHeaders": {
+        "X-Entity": "cn-hq"
+      },
+      "memoHtml": "<p class=\"memo\">Quarter <b>closed</b></p>",
+      "footnoteHtml": "<p>Audited</p>",
+      "reportCss": "color: #111827; font-size: 14px",
+      "approvalsFrom": []
+    }
+  ]
+}

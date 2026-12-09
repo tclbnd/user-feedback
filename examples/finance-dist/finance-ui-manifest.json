@@ -1,0 +1,10 @@
+{
+  "chunks": {
+    "app": {
+      "entry": "app.mjs",
+      "digest": "sha256-XVb34t9Rk5/g+EO2rC8kQv7uYbl2HE8qHtZl9oVgUqA=",
+      "deps": [],
+      "assets": []
+    }
+  }
+}
