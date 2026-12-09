@@ -1,0 +1,27 @@
+{
+  "studies": [
+    {
+      "studyId": "reading-ct-01",
+      "hospital": "海棠医学中心",
+      "studyCode": "  lung   ct--18 ",
+      "dicomEndpointUrl": "https://dicom.haitang-imaging.example/dicomweb",
+      "shareUrl": "/studies/reading-ct-01/share",
+      "viewerUrl": "http://viewer.haitang-imaging.example/open",
+      "allowedModalities": [" ct ", "MR", "CT", "EE", "US"],
+      "auditSigAlg": " ED25519 ",
+      "clinicHeaders": {"X-Reading-Unit": "thorax", "x-reading-unit": "review"},
+      "annotationHtml": "<p class=\"review\">肺窗待复核</p><template><span>过期资料</span></template>",
+      "disclaimerHtml": "<p>供授权阅片人员参考</p>",
+      "viewerCss": "color: #203040; position: fixed; font-weight: 600",
+      "workflowRequires": ["reading-ct-02"]
+    },
+    {
+      "studyId": "reading-ct-02",
+      "hospital": "海棠医学中心",
+      "studyCode": "LUNG-CT-18",
+      "dicomEndpointUrl": "/dicomweb",
+      "viewerUrl": "/viewer/reading-ct-02",
+      "workflowRequires": ["reading-ct-01"]
+    }
+  ]
+}
