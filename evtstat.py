@@ -22,12 +22,34 @@ class Result(C.Structure):
 lib = C.CDLL(str(Path(__file__).resolve().with_name("libevtcore.dylib" if sys.platform == "darwin" else "libevtcore.so")))
 lib.evt_audit_buffer.argtypes = [C.POINTER(C.c_double), C.c_size_t, C.c_double, C.c_double, C.c_size_t, C.POINTER(Result)]
 
-def audit(flat_rows, *, tail_fraction=0.05, return_period=100.0, shard_rows=4096):
-    rows = array('d', flat_rows)
-    if not rows or len(rows) % 2:
-        raise ValueError("expected value and weight pairs")
-    if not isinstance(shard_rows, int) or shard_rows <= 0:
+def _real_parameter(value, name):
+    # bool is a subclass of int but is not an accepted numeric parameter.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("invalid %s" % name)
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError("invalid %s" % name)
+    return value
+
+def _shard_parameter(value):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError("invalid shard_rows")
+    return value
+
+def audit(flat_rows, *, tail_fraction=0.05, return_period=100.0, shard_rows=4096):
+    tail_fraction = _real_parameter(tail_fraction, "tail_fraction")
+    return_period = _real_parameter(return_period, "return_period")
+    shard_rows = _shard_parameter(shard_rows)
+    if not 0.0 < tail_fraction < 1.0:
+        raise ValueError("tail_fraction must be finite and strictly between 0 and 1")
+    if not return_period > 1.0:
+        raise ValueError("return_period must be finite and greater than 1")
+    try:
+        rows = array('d', flat_rows)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("expected value and weight pairs") from exc
+    if not rows or len(rows) % 2:
+        raise ValueError("expected a positive even number of value and weight pairs")
     buffer = (C.c_double * len(rows)).from_buffer(rows)
     result = Result()
     if lib.evt_audit_buffer(buffer, len(rows) // 2, tail_fraction, return_period, shard_rows, C.byref(result)):

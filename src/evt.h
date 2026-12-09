@@ -6,5 +6,5 @@ typedef struct {
     uint64_t n, positive;
     double threshold, mean_excess, excess_ratio, hill, moment, pickands, return_level;
 } evt_result;
-int evt_audit_buffer(const double *, size_t, double, double, size_t, evt_result *);
+int evt_audit_buffer(double *, size_t, double, double, size_t, evt_result *);
 #endif
