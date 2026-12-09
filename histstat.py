@@ -1,59 +1,151 @@
-"""Baseline pure-Python weighted discrete information statistics."""
+"""Weighted discrete information statistics backed by the C11 kernel."""
+
 import array
+import ctypes
 import json
-import math
+import operator
 import sys
 import time
+from pathlib import Path
+
+
+_HERE = Path(__file__).resolve().parent
+_LIBRARY_PATH = _HERE / "libhiststat.so"
+
+try:
+    _kernel = ctypes.CDLL(str(_LIBRARY_PATH))
+except OSError as exc:  # pragma: no cover - build failure is reported at import
+    raise ImportError(
+        f"cannot load native histogram kernel {_LIBRARY_PATH}; run 'make all'"
+    ) from exc
+
+_kernel.hkernel_analyze.argtypes = [
+    ctypes.POINTER(ctypes.c_int32),
+    ctypes.POINTER(ctypes.c_int32),
+    ctypes.POINTER(ctypes.c_double),
+    ctypes.c_size_t,
+    ctypes.c_int,
+    ctypes.POINTER(ctypes.c_double),
+    ctypes.POINTER(ctypes.c_size_t),
+]
+_kernel.hkernel_analyze.restype = ctypes.c_int
+
+_METRIC_KEYS = (
+    "h_a",
+    "h_b",
+    "h_ab",
+    "mi",
+    "nmi",
+    "jsd",
+    "gini_a",
+    "n_eff",
+)
+
+_KERNEL_ERRORS = {
+    1: "native kernel received a null input pointer",
+    2: "sample sequences must be non-empty",
+    3: "n_bins must be an integer in [1, 256]",
+    4: "category values must satisfy 0 <= value < n_bins",
+    5: "weights must be finite and non-negative",
+    6: "at least one positive weight is required",
+    7: "native kernel ran out of memory",
+}
+
+_INT32_SIZE = ctypes.sizeof(ctypes.c_int32)
+_FLOAT64_SIZE = ctypes.sizeof(ctypes.c_double)
+
+
+def _sequence_length(values, name):
+    try:
+        return len(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a sized sequence") from exc
+
+
+def _as_int32_array(values, name):
+    if (
+        isinstance(values, array.array)
+        and values.typecode == "i"
+        and values.itemsize == _INT32_SIZE
+    ):
+        return values
+    try:
+        return array.array("i", values)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must contain integer category codes") from exc
+
+
+def _as_float64_array(values, name):
+    if (
+        isinstance(values, array.array)
+        and values.typecode == "d"
+        and values.itemsize == _FLOAT64_SIZE
+    ):
+        return values
+    try:
+        return array.array("d", values)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must contain finite numeric weights") from exc
 
 
 def analyze(a, b, w, n_bins=32):
-    n = len(a)
-    if n == 0 or n != len(b) or n != len(w):
-        raise ValueError("invalid lengths")
-    pa = [0.0] * n_bins
-    pb = [0.0] * n_bins
-    pab = {}
-    sw = 0.0
-    sw2 = 0.0
-    for i in range(n):
-        ai = int(a[i])
-        bi = int(b[i])
-        wi = float(w[i])
-        pa[ai] += wi
-        pb[bi] += wi
-        pab[(ai, bi)] = pab.get((ai, bi), 0.0) + wi
-        sw += wi
-        sw2 += wi * wi
-    if sw <= 0.0:
-        raise ValueError("zero total weight")
+    """Compute weighted discrete information metrics.
 
-    h_a = -sum((v / sw) * math.log(v / sw) for v in pa if v > 0.0)
-    h_b = -sum((v / sw) * math.log(v / sw) for v in pb if v > 0.0)
-    h_ab = -sum((v / sw) * math.log(v / sw) for v in pab.values() if v > 0.0)
-    mi = h_a + h_b - h_ab
-    nmi = (2.0 * mi) / (h_a + h_b)
+    See README.md for the complete input contract and metric definitions.
+    The native kernel performs validation and all numerical accumulation.
+    """
+    n_a = _sequence_length(a, "a")
+    n_b = _sequence_length(b, "b")
+    n_w = _sequence_length(w, "w")
 
-    jsd = 0.0
-    for k in range(n_bins):
-        pk = pa[k] / sw
-        qk = pb[k] / sw
-        mk = 0.5 * (pk + qk)
-        if mk > 0.0:
-            jsd += 0.5 * pk * math.log(pk / mk) + 0.5 * qk * math.log(qk / mk)
+    if n_a == 0:
+        raise ValueError("a must not be empty")
+    if n_a != n_b or n_a != n_w:
+        raise ValueError("a, b and w must have the same length")
 
-    gini_a = 1.0 - sum((v / sw) ** 2 for v in pa)
-    n_eff = (sw * sw) / sw2
-    return {
-        "h_a": h_a,
-        "h_b": h_b,
-        "h_ab": h_ab,
-        "mi": mi,
-        "nmi": nmi,
-        "jsd": jsd,
-        "gini_a": gini_a,
-        "n_eff": n_eff,
-        "n_pos": n,
-    }
+    try:
+        bin_count = operator.index(n_bins)
+    except TypeError as exc:
+        raise ValueError("n_bins must be an integer in [1, 256]") from exc
+    if not 1 <= bin_count <= 256:
+        raise ValueError("n_bins must be in [1, 256]")
+
+    a_array = _as_int32_array(a, "a")
+    b_array = _as_int32_array(b, "b")
+    w_array = _as_float64_array(w, "w")
+
+    if len(a_array) != n_a or len(b_array) != n_b or len(w_array) != n_w:
+        raise ValueError("a, b and w must have the same length")
+
+    a_pointer = ctypes.cast(
+        a_array.buffer_info()[0], ctypes.POINTER(ctypes.c_int32)
+    )
+    b_pointer = ctypes.cast(
+        b_array.buffer_info()[0], ctypes.POINTER(ctypes.c_int32)
+    )
+    w_pointer = ctypes.cast(
+        w_array.buffer_info()[0], ctypes.POINTER(ctypes.c_double)
+    )
+
+    metrics = (ctypes.c_double * len(_METRIC_KEYS))()
+    n_positive = ctypes.c_size_t(0)
+
+    status = _kernel.hkernel_analyze(
+        a_pointer,
+        b_pointer,
+        w_pointer,
+        ctypes.c_size_t(n_a),
+        ctypes.c_int(bin_count),
+        metrics,
+        ctypes.byref(n_positive),
+    )
+
+    if status != 0:
+        raise ValueError(_KERNEL_ERRORS.get(status, f"hkernel_analyze failed ({status})"))
+
+    result = {key: float(metrics[index]) for index, key in enumerate(_METRIC_KEYS)}
+    result["n_pos"] = int(n_positive.value)
+    return result
 
 
 def run_bench():

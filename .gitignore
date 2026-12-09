@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+/libhiststat.so
+/asan_bin
+/asan_bin.dSYM/
+/.tmp/
