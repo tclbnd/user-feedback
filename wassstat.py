@@ -3,7 +3,7 @@ from array import array
 import ctypes as C
 import json
 import math
-import os
+import mmap
 from pathlib import Path
 import resource
 import struct
@@ -20,15 +20,33 @@ class Report(C.Structure):
     ]
 
 name = "libwass.dylib" if sys.platform == "darwin" else "libwass.so"
-native = C.CDLL(str(Path(__file__).resolve().with_name(name))).wass_flat
+_lib = C.CDLL(str(Path(__file__).resolve().with_name(name)))
+native = _lib.wass_flat
 native.argtypes = [C.POINTER(C.c_double), C.c_size_t, C.c_size_t, C.POINTER(Report)]
 native.restype = C.c_int
+packed_native = _lib.wass_packed
+packed_native.argtypes = [C.c_void_p, C.c_size_t, C.c_int, C.POINTER(Report)]
+packed_native.restype = C.c_int
+
+def _decode(report):
+    return dict(ok=True, n=report.n, positive=list(report.positive),
+                w1=report.w1, w2=report.w2, ks=report.ks,
+                shift_ratio=None if math.isnan(report.shift_ratio) else report.shift_ratio)
 
 def audit(flat_rows, *, shard_rows=4096):
-    if not isinstance(shard_rows, int) or shard_rows < 1:
+    if isinstance(shard_rows, bool) or not isinstance(shard_rows, int) or shard_rows < 1:
         raise ValueError("invalid shard size")
+    # 布尔值不是数值；数字文本等非数值交由 array 拒绝。
+    cleaned = []
     try:
-        rows = array("d", flat_rows)
+        for value in flat_rows:
+            if isinstance(value, bool):
+                raise ValueError("invalid rows")
+            cleaned.append(value)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ValueError("invalid rows") from exc
+    try:
+        rows = array("d", cleaned)
     except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError("invalid rows") from exc
     if not rows or len(rows) % 3:
@@ -37,18 +55,48 @@ def audit(flat_rows, *, shard_rows=4096):
     native_rows = (C.c_double * len(rows)).from_buffer(rows)
     if native(native_rows, len(rows)//3, min(shard_rows, len(rows)), C.byref(report)):
         raise ValueError("invalid observations")
-    return dict(ok=True, n=report.n, positive=list(report.positive), w1=report.w1,
-                w2=report.w2, ks=report.ks,
-                shift_ratio=None if math.isnan(report.shift_ratio) else report.shift_ratio)
+    return _decode(report)
 
 def audit_file(path, *, shard_rows=4096):
-    data = Path(path).read_bytes()
-    if len(data) < HEADER.size:
+    if isinstance(shard_rows, bool) or not isinstance(shard_rows, int) or shard_rows < 1:
+        raise ValueError("invalid shard size")
+    file_path = Path(path)
+    size = file_path.stat().st_size
+    if size < HEADER.size:
         raise ValueError("missing header")
-    magic, n, layout = HEADER.unpack_from(data)
-    if magic != MAGIC or layout not in (0, 1) or len(data) != HEADER.size + 24*n:
-        raise ValueError("invalid header")
-    rows = (ROW if layout == 0 else struct.Struct("<ddd")).iter_unpack(memoryview(data)[24:])
+    with open(file_path, "rb") as fh:
+        # 私有写时复制映射：映射页由页缓存支撑、不计入堆驻留峰值，
+        # 同时提供可写缓冲以便 ctypes 零拷贝取址，避免读入整份 12MB 副本。
+        mapping = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_COPY)
+        magic = n = layout = None
+        try:
+            magic, n, layout = HEADER.unpack_from(mapping, 0)
+            if magic != MAGIC or layout not in (0, 1) or size != HEADER.size + 24 * n:
+                raise ValueError("invalid header")
+
+            # 小端宿主上零拷贝直达原生引擎。
+            if sys.byteorder == "little":
+                report = Report()
+                holder = (C.c_char * 1).from_buffer(mapping)
+                body = C.c_void_p(C.addressof(holder) + HEADER.size)
+                rc = packed_native(body, n, layout, C.byref(report))
+                del holder, body  # 先撤销缓冲导出，才能关闭映射
+                if rc:
+                    raise ValueError("invalid observations")
+                decoded = _decode(report)
+            else:
+                decoded = None
+        finally:
+            mapping.close()
+
+    if sys.byteorder == "little":
+        return decoded
+
+    # 大端宿主回退：逐行展开后按分片口径核算。
+    with open(file_path, "rb") as fh:
+        data = fh.read()
+    rows = (ROW if layout == 0 else struct.Struct("<ddd")).iter_unpack(
+        memoryview(data)[HEADER.size:])
     return audit((item for row in rows for item in row), shard_rows=shard_rows)
 
 def generate(path, count):

@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
+build/
+libwass.dylib
+libwass.so
+native_asan
+native_asan.dSYM/
+*.bin
