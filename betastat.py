@@ -60,17 +60,51 @@ def _report(status, result):
     }
 
 
+def _check_shard_rows(shard_rows):
+    if type(shard_rows) is not int or shard_rows < 1:
+        raise ValueError("invalid shard_rows")
+    return shard_rows
+
+
+def _coerce_rows(rows):
+    if isinstance(rows, array) and rows.typecode == "d":
+        return rows
+    if isinstance(rows, (str, bytes, bytearray, bool)):
+        raise ValueError("invalid input")
+    try:
+        iterator = iter(rows)
+    except TypeError:
+        raise ValueError("invalid input") from None
+    values = array("d")
+    for item in iterator:
+        if type(item) is bool or not isinstance(item, (int, float)):
+            raise ValueError("invalid input field")
+        try:
+            values.append(float(item))
+        except OverflowError:
+            raise ValueError("input field outside binary64 range") from None
+        except TypeError:
+            raise ValueError("invalid input field") from None
+    return values
+
+
 def audit(rows, *, shard_rows=4096):
-    values = rows if isinstance(rows, array) and rows.typecode == "d" else array("d", rows)
+    shard_rows = _check_shard_rows(shard_rows)
+    values = _coerce_rows(rows)
+    if not values or len(values) % 3:
+        raise ValueError("invalid input")
     buffer = (ctypes.c_double * len(values)).from_buffer(values)
     result = _Result()
-    status = _lib.beta_flat(buffer, len(values) // 3, int(shard_rows), ctypes.byref(result))
+    status = _lib.beta_flat(buffer, len(values) // 3, shard_rows, ctypes.byref(result))
     return _report(status, result)
 
 
 def audit_file(path, *, shard_rows=4096):
+    shard_rows = _check_shard_rows(shard_rows)
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        raise ValueError("invalid path")
     result = _Result()
-    status = _lib.beta_file(os.fsencode(path), int(shard_rows), ctypes.byref(result))
+    status = _lib.beta_file(os.fsencode(path), shard_rows, ctypes.byref(result))
     return _report(status, result)
 
 
