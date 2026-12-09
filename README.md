@@ -6,11 +6,15 @@
 
 ```bash
 make all
-./h2stream parse <file|-> [--chunk-size N] [--rand-chunk SEED MAX]
+./h2stream parse <file|-> [--chunk-size N] [--rand-chunk SEED MAX] [--report-rss]
 ./h2stream bench
-make test
-make asan
+make test       # 基础冒烟测试
+make check      # 全量功能 / 分片一致性 / 内存测试
+make asan       # sanitizer 冒烟测试
+make asan-check # 全量测试（ASan + UBSan，halt-on-error）
 ```
+
+`--report-rss` 在解析结束后向 stderr 输出本进程峰值驻留内存（`peak_rss_kib=...`，macOS 取 Mach task info，Linux 取 `VmHWM`），用于内存验收，不影响 NDJSON 输出与退出码。
 
 ## 线格式规范
 
@@ -61,4 +65,4 @@ make asan
 
 ## Benchmark
 
-`./h2stream bench` 流式生成并解析 32 MiB（`33,554,432` 字节）多连接混合 HTTP/2 帧流，输出 JSON：`{"ok":true,"bytes":33554432,"events":...,"digest":"...","seconds":...,"mib_per_sec":...}`。标准目标：`mib_per_sec >= 150.0`、峰值驻留内存 `<= 16 MiB`、`make asan` 零报错。
+`./h2stream bench` 流式生成并经**同一套生产解析状态机**解析 32 MiB（`33,554,432` 字节）多连接混合 HTTP/2 帧流（DATA / HEADERS / SETTINGS / PING，8 条连接交错、流 ID 单调不复用），全程不落地、不缓存整份输入，输出 JSON：`{"ok":true,"bytes":33554432,"events":...,"digest":"...","seconds":...,"mib_per_sec":...}`。标准目标：`mib_per_sec >= 150.0`、峰值驻留内存 `<= 16 MiB`、`make asan` 零报错。

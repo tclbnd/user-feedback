@@ -16,8 +16,14 @@ h2stream_asan: src/h2stream.c Makefile
 test: h2stream
 	python3 -B -m unittest discover -s tests -p "test_basic.py"
 
+check: h2stream
+	python3 -B -m unittest discover -s tests -p "test_*.py"
+
 asan: h2stream_asan
 	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python3 -B -m unittest discover -s tests -p "test_asan.py"
+
+asan-check: h2stream_asan
+	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 python3 -B -m unittest discover -s tests -p "test_*.py"
 
 bench: h2stream
 	./h2stream bench
