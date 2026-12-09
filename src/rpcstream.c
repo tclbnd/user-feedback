@@ -13,7 +13,7 @@
 #include <time.h>
 
 enum { TEXT = 1, JSONRPC = 2, EOF_STREAM = 3, END_MSG = 1 };
-enum { HEADER_SIZE = 8, MIB = 1024 * 1024, READ_SIZE = 65536 };
+enum { HEADER_SIZE = 8, MIB = 1024 * 1024, READ_SIZE = 65536, MAX_DEPTH = 64 };
 static const uint64_t fnv_offset = UINT64_C(0xcbf29ce484222325);
 static const uint64_t fnv_prime = UINT64_C(0x100000001b3);
 
@@ -67,13 +67,15 @@ static void release(Bytes *b)
 static void json_quote(FILE *out, const unsigned char *p, size_t n)
 {
     static const char hex[] = "0123456789abcdef";
+    size_t run = 0;
     fputc('"', out);
     for (size_t i = 0; i < n; ++i) {
         unsigned char c = p[i];
-        if (c >= 0x20 && c != '"' && c != '\\') {
-            fputc(c, out);
+        if (c >= 0x20 && c != '"' && c != '\\')
             continue;
-        }
+        if (i > run)
+            fwrite(p + run, 1, i - run, out);
+        run = i + 1;
         switch (c) {
         case '"':  fputs("\\\"", out); break;
         case '\\': fputs("\\\\", out); break;
@@ -89,6 +91,8 @@ static void json_quote(FILE *out, const unsigned char *p, size_t n)
         }
         }
     }
+    if (n > run)
+        fwrite(p + run, 1, n - run, out);
     fputc('"', out);
 }
 
@@ -172,8 +176,11 @@ static void text_bytes(Text *t, const unsigned char *p, size_t n)
                 t->utf8.len = 0;
             }
         } else if (c < 0x80) {
-            text_append(t, p + i, 1);
-            ++i;
+            size_t run = i + 1;
+            while (run < n && p[run] < 0x80)
+                ++run;
+            text_append(t, p + i, run - i);
+            i = run;
         } else {
             if (!utf8_start(&t->utf8, c))
                 text_replacement(t);
@@ -252,11 +259,9 @@ typedef struct {
     const char *literal;
     Utf8 utf8;
     Bytes method;
-    unsigned char params[512];
-    size_t params_len;
-    bool params_limit;
+    uint64_t hash;
     bool started, done, bad, key_string, method_ok, version_ok;
-    bool hashing, have_params;
+    bool hashing, have_params, hash_quoted, hash_escaped;
 } Rpc;
 
 static bool ws(unsigned char c)
@@ -269,15 +274,20 @@ static bool digit(unsigned char c)
     return c >= '0' && c <= '9';
 }
 
-static void remember_param_byte(Rpc *r, unsigned char c)
+static void hash_param_byte(Rpc *r, unsigned char c)
 {
     if (!r->hashing)
         return;
-    if (r->params_len == sizeof r->params) {
-        r->params_limit = true;
+    if (!r->hash_quoted && ws(c))
         return;
+    r->hash = (r->hash ^ c) * fnv_prime;
+    if (r->hash_escaped) {
+        r->hash_escaped = false;
+    } else if (r->hash_quoted && c == '\\') {
+        r->hash_escaped = true;
+    } else if (c == '"') {
+        r->hash_quoted = !r->hash_quoted;
     }
-    r->params[r->params_len++] = c;
 }
 
 static unsigned hex_value(unsigned char c)
@@ -388,10 +398,7 @@ static bool string_byte(Rpc *r, unsigned char c)
             r->str_state = STR_PAIR_U;
             return true;
         }
-        capture_codepoint(r, 0xfffd);
-        r->high_surrogate = 0;
-        r->str_state = STR_BODY;
-        break;
+        return false;
     case STR_PAIR_U:
         if (c == 'u') {
             r->str_state = STR_HEX;
@@ -399,10 +406,7 @@ static bool string_byte(Rpc *r, unsigned char c)
             r->codepoint = 0;
             return true;
         }
-        capture_codepoint(r, 0xfffd);
-        r->high_surrogate = 0;
-        r->str_state = STR_ESCAPE;
-        return string_byte(r, c);
+        return false;
     case STR_HEX: {
         unsigned h = hex_value(c);
         if (h == 16)
@@ -412,20 +416,17 @@ static bool string_byte(Rpc *r, unsigned char c)
             return true;
         unsigned cp = r->codepoint;
         if (r->high_surrogate) {
-            if (cp >= 0xdc00 && cp <= 0xdfff) {
-                cp = 0x10000 + ((r->high_surrogate - 0xd800) << 10) + (cp - 0xdc00);
-            } else {
-                capture_codepoint(r, 0xfffd);
-            }
+            if (cp < 0xdc00 || cp > 0xdfff)
+                return false;
+            cp = 0x10000 + ((r->high_surrogate - 0xd800) << 10) + (cp - 0xdc00);
             r->high_surrogate = 0;
-        }
-        if (cp >= 0xd800 && cp <= 0xdbff) {
+        } else if (cp >= 0xd800 && cp <= 0xdbff) {
             r->high_surrogate = cp;
             r->str_state = STR_PAIR_SLASH;
             return true;
+        } else if (cp >= 0xdc00 && cp <= 0xdfff) {
+            return false;
         }
-        if (cp >= 0xdc00 && cp <= 0xdfff)
-            cp = 0xfffd;
         r->str_state = STR_BODY;
         capture_codepoint(r, cp);
         return true;
@@ -464,6 +465,8 @@ static bool string_byte(Rpc *r, unsigned char c)
         r->str_state = STR_ESCAPE;
     } else if (c >= 0x80) {
         return utf8_start(&r->utf8, c);
+    } else if (c < 0x20) {
+        return false;
     } else {
         capture_bytes(r, &c, 1);
     }
@@ -518,13 +521,16 @@ static bool start_value(Rpc *r, unsigned char c)
             break;
         case KEY_PARAMS:
             r->have_params = r->hashing = true;
-            r->params_len = 0;
+            r->hash = fnv_offset;
+            r->hash_quoted = r->hash_escaped = false;
             break;
         default: break;
         }
     }
-    remember_param_byte(r, c);
+    hash_param_byte(r, c);
     if (c == '{' || c == '[') {
+        if (r->stack.len >= MAX_DEPTH)
+            return false;
         unsigned char stage = c == '{' ? OBJ_FIRST : ARR_FIRST;
         append(&r->stack, &stage, 1);
     } else if (c == '"') {
@@ -546,12 +552,12 @@ static bool rpc_byte(Rpc *r, unsigned char c)
 {
     switch (r->lex) {
     case LEX_STRING:
-        remember_param_byte(r, c);
+        hash_param_byte(r, c);
         return string_byte(r, c);
     case LEX_LITERAL:
         if (c != (unsigned char)r->literal[r->literal_pos++])
             return false;
-        remember_param_byte(r, c);
+        hash_param_byte(r, c);
         if (!r->literal[r->literal_pos]) {
             r->lex = LEX_NONE;
             value_done(r);
@@ -559,7 +565,7 @@ static bool rpc_byte(Rpc *r, unsigned char c)
         return true;
     case LEX_NUMBER:
         if (number_byte(r, c)) {
-            remember_param_byte(r, c);
+            hash_param_byte(r, c);
             return true;
         }
         if (!number_complete(r->number))
@@ -571,11 +577,11 @@ static bool rpc_byte(Rpc *r, unsigned char c)
         break;
     }
     if (ws(c)) {
-        remember_param_byte(r, c);
+        hash_param_byte(r, c);
         return true;
     }
     if (r->done)
-        return true;
+        return false;
     if (!r->stack.len)
         return c == '{' && start_value(r, c);
 
@@ -588,13 +594,13 @@ static bool rpc_byte(Rpc *r, unsigned char c)
     case OBJ_KEY:
         if (c != '"')
             return false;
-        remember_param_byte(r, c);
+        hash_param_byte(r, c);
         start_string(r, true, r->stack.len == 1 ? CAP_KEY : CAP_NONE);
         return true;
     case OBJ_COLON:
         if (c != ':')
             return false;
-        remember_param_byte(r, c);
+        hash_param_byte(r, c);
         *stage = OBJ_VALUE;
         return true;
     case OBJ_VALUE:
@@ -607,7 +613,7 @@ static bool rpc_byte(Rpc *r, unsigned char c)
     case OBJ_NEXT:
     case ARR_NEXT:
         if (c == ',') {
-            remember_param_byte(r, c);
+            hash_param_byte(r, c);
             *stage = *stage == OBJ_NEXT ? OBJ_KEY : ARR_VALUE;
             return true;
         }
@@ -617,7 +623,7 @@ static bool rpc_byte(Rpc *r, unsigned char c)
     default:
         return false;
     }
-    remember_param_byte(r, c);
+    hash_param_byte(r, c);
     --r->stack.len;
     value_done(r);
     return true;
@@ -625,39 +631,32 @@ static bool rpc_byte(Rpc *r, unsigned char c)
 
 static void rpc_feed(Rpc *r, const unsigned char *p, size_t n)
 {
-    for (size_t i = 0; i < n && !r->bad && !r->params_limit; ++i)
+    for (size_t i = 0; i < n && !r->bad; ++i)
         r->bad = !rpc_byte(r, p[i]);
 }
 
 static uint64_t params_hash(const Rpc *r)
 {
-    static const unsigned char null_value[] = "null";
-    const unsigned char *p = r->have_params ? r->params : null_value;
-    size_t len = r->have_params ? r->params_len : sizeof null_value - 1;
+    if (r->have_params)
+        return r->hash;
     uint64_t hash = fnv_offset;
-    bool quoted = false;
-    bool escaped = false;
-    for (size_t i = 0; i < len; ++i) {
-        unsigned char c = p[i];
-        if (!quoted && ws(c))
-            continue;
-        hash = (hash ^ c) * fnv_prime;
-        if (escaped) {
-            escaped = false;
-        } else if (quoted && c == '\\') {
-            escaped = true;
-        } else if (c == '"') {
-            quoted = !quoted;
-        }
-    }
+    for (const char *p = "null"; *p; ++p)
+        hash = (hash ^ (unsigned char)*p) * fnv_prime;
     return hash;
 }
 
 typedef struct {
     Text text;
     Rpc rpc;
-    uint16_t text_id, rpc_id;
 } Session;
+
+static void session_free(Session *s)
+{
+    text_release(&s->text);
+    release(&s->rpc.method);
+    release(&s->rpc.stack);
+    free(s);
+}
 
 typedef struct {
     FILE *out;
@@ -729,10 +728,12 @@ static uint32_t read_len(const unsigned char *h)
            ((uint32_t)h[6] << 8) | h[7];
 }
 
-static const char *frame_error(unsigned type, uint32_t len)
+static const char *frame_error(unsigned type, unsigned flags, uint32_t len)
 {
     if (type != TEXT && type != JSONRPC && type != EOF_STREAM)
         return "INVALID_FRAME_TYPE";
+    if (flags & ~END_MSG)
+        return "INVALID_FLAGS";
     if (len > MIB)
         return "FRAME_TOO_LARGE";
     if (type == EOF_STREAM && len)
@@ -840,120 +841,146 @@ static size_t chunk_next(Chunks *chunks)
     return chunks->max;
 }
 
-typedef struct FrameCopy {
-    struct FrameCopy *next;
-    unsigned char payload[];
-} FrameCopy;
-
-static size_t read_part(FILE *in, Chunks *chunks, void *dst, size_t wanted)
+static size_t read_fill(FILE *in, Chunks *chunks, unsigned char *dst,
+                        size_t want, Output *o)
 {
-    size_t count = chunk_next(chunks);
-    return fread(dst, 1, count < wanted ? count : wanted, in);
+    size_t got = 0;
+    while (got < want) {
+        size_t n = chunk_next(chunks);
+        if (n > want - got)
+            n = want - got;
+        size_t r = fread(dst + got, 1, n, in);
+        got += r;
+        if (r < n)
+            break;
+    }
+    o->input_bytes += got;
+    return got;
 }
 
-static bool frame_event(Output *o, Session *s, uint16_t id, unsigned type,
-                        unsigned flags, const unsigned char *body, size_t len)
+static Session *session_for(Session **sessions, uint16_t id)
 {
-    if (type == EOF_STREAM) {
-        ++o->frames;
-        return eof_event(o, id, s);
+    if (!sessions[id]) {
+        sessions[id] = calloc(1, sizeof(Session));
+        if (!sessions[id]) {
+            fputs("out of memory\n", stderr);
+            exit(2);
+        }
     }
-    if (type == TEXT) {
-        s->text_id = id;
-        text_feed(&s->text, body, len);
-        text_boundary(&s->text);
-        ++o->frames;
-        if (flags & END_MSG)
-            text_end(o, id, &s->text);
-        return true;
-    }
-    Rpc *r = &s->rpc;
-    s->rpc_id = id;
-    if (len > MIB - r->size)
-        return error_event(o, id, "MSG_TOO_LARGE");
-    r->started = true;
-    r->size += len;
-    rpc_feed(r, body, len);
-    ++o->frames;
-    if (r->params_limit)
-        return error_event(o, id, "PARAM_BUF_LIMIT");
-    return !(flags & END_MSG) || rpc_end(o, id, r);
+    return sessions[id];
 }
 
-static bool replay(FILE *in, Output *o, Chunks *chunks)
+static int replay(FILE *in, Output *o, Chunks *chunks)
 {
-    Session session = {0};
-    FrameCopy *copies = NULL;
-    bool ok = true;
-    while (true) {
+    Session **sessions = calloc(65536, sizeof *sessions);
+    if (!sessions) {
+        fputs("out of memory\n", stderr);
+        exit(2);
+    }
+    unsigned char buf[READ_SIZE];
+    int status = 0;
+    while (!status) {
         unsigned char header[HEADER_SIZE];
-        size_t got = read_part(in, chunks, header, sizeof header);
+        size_t got = read_fill(in, chunks, header, sizeof header, o);
         if (!got && feof(in))
             break;
+        if (ferror(in)) {
+            fputs("could not read input\n", stderr);
+            status = 2;
+            break;
+        }
         uint16_t id = got >= 2 ? read_id(header) : 0;
         if (got != HEADER_SIZE) {
-            ok = error_event(o, id, "TRUNCATED_FRAME");
+            error_event(o, id, "TRUNCATED_FRAME");
+            status = 1;
             break;
         }
         unsigned type = header[2];
         unsigned flags = header[3];
         uint32_t len = read_len(header);
-        const char *code = frame_error(type, len);
+        const char *code = frame_error(type, flags, len);
         if (code) {
-            ok = error_event(o, id, code);
+            error_event(o, id, code);
+            status = 1;
             break;
         }
-        FrameCopy *frame = resize(NULL, sizeof *frame + len, 1);
-        frame->next = copies;
-        copies = frame;
-        if (len && read_part(in, chunks, frame->payload, len) != len) {
-            ok = error_event(o, id, "TRUNCATED_FRAME");
-            break;
+        ++o->frames;
+        Session *s = session_for(sessions, id);
+        if (type == EOF_STREAM) {
+            if (!eof_event(o, id, s)) {
+                status = 1;
+                break;
+            }
+            sessions[id] = NULL;
+            session_free(s);
+            continue;
         }
-        if (!frame_event(o, &session, id, type, flags, frame->payload, len)) {
-            ok = false;
+        if (type == JSONRPC) {
+            Rpc *r = &s->rpc;
+            r->started = true;
+            if (!r->bad && len > MIB - r->size) {
+                error_event(o, id, "MSG_TOO_LARGE");
+                status = 1;
+                break;
+            }
+            r->size += len;
+        }
+        uint32_t remaining = len;
+        while (remaining) {
+            size_t want = remaining < sizeof buf ? remaining : sizeof buf;
+            size_t n = read_fill(in, chunks, buf, want, o);
+            if (n < want) {
+                if (ferror(in)) {
+                    fputs("could not read input\n", stderr);
+                    status = 2;
+                } else {
+                    error_event(o, id, "TRUNCATED_FRAME");
+                    status = 1;
+                }
+                break;
+            }
+            if (type == TEXT)
+                text_feed(&s->text, buf, n);
+            else
+                rpc_feed(&s->rpc, buf, n);
+            remaining -= (uint32_t)n;
+        }
+        if (status)
             break;
+        if (flags & END_MSG) {
+            if (type == TEXT)
+                text_end(o, id, &s->text);
+            else if (!rpc_end(o, id, &s->rpc))
+                status = 1;
         }
     }
-    if (ok && session.text.think)
-        ok = error_event(o, session.text_id, "UNCLOSED_THINK");
-    if (ok && session.rpc.started)
-        ok = error_event(o, session.rpc_id, "INCOMPLETE_RPC");
-    while (copies) {
-        FrameCopy *frame = copies;
-        copies = frame->next;
-        free(frame);
+    if (!status) {
+        for (unsigned id = 0; id < 65536; ++id) {
+            Session *s = sessions[id];
+            if (!s)
+                continue;
+            if (s->text.think) {
+                error_event(o, id, "UNCLOSED_THINK");
+                status = 1;
+                break;
+            }
+            if (s->rpc.started) {
+                error_event(o, id, "INCOMPLETE_RPC");
+                status = 1;
+                break;
+            }
+        }
     }
-    text_release(&session.text);
-    release(&session.rpc.method);
-    release(&session.rpc.stack);
-    return ok;
+    for (unsigned id = 0; id < 65536; ++id)
+        if (sessions[id])
+            session_free(sessions[id]);
+    free(sessions);
+    return status;
 }
 
 static int parse(FILE *in, Output *o, Chunks *chunks)
 {
-    unsigned char block[READ_SIZE];
-    Bytes input = {0};
-    size_t n;
-    while ((n = fread(block, 1, sizeof block, in)) != 0)
-        append(&input, block, n);
-    o->input_bytes = input.len;
-    int status = 0;
-    if (ferror(in)) {
-        fputs("could not read input\n", stderr);
-        status = 2;
-    } else if (input.len) {
-        FILE *buffer = fmemopen(input.data, input.len, "rb");
-        if (buffer) {
-            status = replay(buffer, o, chunks) ? 0 : 1;
-            fclose(buffer);
-        } else {
-            fputs("could not open input buffer\n", stderr);
-            status = 2;
-        }
-    }
-    release(&input);
-    return status;
+    return replay(in, o, chunks);
 }
 
 static bool put_frame(FILE *out, unsigned id, unsigned type, unsigned flags,
@@ -1105,8 +1132,12 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--stats") == 0) {
             want_stats = true;
-        } else if (strcmp(argv[i], "--chunk-spec") == 0 && i + 1 < argc && !custom_chunks &&
-                   chunk_spec(&chunks, argv[++i])) {
+        } else if (strcmp(argv[i], "--chunk-spec") == 0 && i + 1 < argc &&
+                   !custom_chunks) {
+            if (!chunk_spec(&chunks, argv[++i])) {
+                free(chunks.items);
+                return usage();
+            }
             custom_chunks = true;
         } else if (!path && (argv[i][0] != '-' || strcmp(argv[i], "-") == 0)) {
             path = argv[i];
