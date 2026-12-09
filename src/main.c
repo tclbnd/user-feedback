@@ -23,6 +23,9 @@ typedef struct {
     long long events;
 } sink_ctx;
 
+#define OUT_BUF_CAP (1u << 16)   /* 输出批量缓冲上界：常驻内存有界 */
+#define READ_BUF_CAP (1u << 16)  /* 流式读取缓冲上界 */
+
 static char *ob;
 static size_t ob_len, ob_cap;
 static FILE *ob_file;
@@ -33,6 +36,10 @@ static void ob_flush(void) {
 }
 
 static void ob_put(const char *s, size_t n) {
+    if (ob_len + n > OUT_BUF_CAP) {
+        ob_flush();
+        if (n > OUT_BUF_CAP) { fwrite(s, 1, n, ob_file); return; }
+    }
     if (ob_len + n > ob_cap) {
         size_t cap = ob_cap ? ob_cap : 4096;
         while (cap < ob_len + n) cap *= 2;
@@ -207,27 +214,42 @@ int main(int argc, char **argv) {
     ob_file = stdout;
     sink_ctx ctx = {0};
     tc_parser *p = tc_new(on_event, &ctx);
-    /* 先把输入整体读入，再按切分规格逐块喂给解析器 */
-    size_t cap = 1 << 16, total = 0;
-    unsigned char *all = (unsigned char *)malloc(cap);
-    for (;;) {
-        if (total == cap) {
-            cap *= 2;
-            all = (unsigned char *)realloc(all, cap);
-        }
-        size_t r = fread(all + total, 1, cap - total, in);
-        if (r == 0) break;
-        total += r;
-    }
+    if (!p) { fputs("streamtc: out of memory\n", stderr); return 1; }
+    /* 流式读取：按切分规格凑满一块即喂给解析器，绝不整体缓存输入。
+       pend 仅需容纳单个块，容量按本规格最大块长分配。 */
     double t0 = now_ms();
     long long chunks = 0;
-    size_t off = 0;
-    while (off < total) {
-        size_t want = (size_t)spec_next(&cs);
-        if (want > total - off) want = total - off;
+    size_t pend_cap = (size_t)cs.cap;
+    if (pend_cap < READ_BUF_CAP) pend_cap = READ_BUF_CAP;
+    unsigned char *rbuf = (unsigned char *)malloc(READ_BUF_CAP);
+    unsigned char *pend = (unsigned char *)malloc(pend_cap);
+    if (!rbuf || !pend) {
+        free(rbuf); free(pend); tc_free(p);
+        fputs("streamtc: out of memory\n", stderr);
+        return 1;
+    }
+    size_t pend_len = 0;
+    size_t want = (size_t)spec_next(&cs);
+    size_t got;
+    while ((got = fread(rbuf, 1, READ_BUF_CAP, in)) > 0) {
+        size_t ri = 0;
+        while (ri < got) {
+            size_t take = want - pend_len;
+            if (take > got - ri) take = got - ri;
+            memcpy(pend + pend_len, rbuf + ri, take);
+            pend_len += take;
+            ri += take;
+            if (pend_len == want) {
+                tc_feed(p, pend, pend_len);
+                pend_len = 0;
+                chunks++;
+                want = (size_t)spec_next(&cs);
+            }
+        }
+    }
+    if (pend_len) {
+        tc_feed(p, pend, pend_len);
         chunks++;
-        tc_feed(p, all + off, want);
-        off += want;
     }
     tc_finish(p);
     ob_flush();
@@ -247,7 +269,8 @@ int main(int argc, char **argv) {
                 tc_bytes(p), chunks, ctx.events, tc_tools(p), tc_errors(p), ms,
                 ms > 0 ? mb / (ms / 1000.0) : 0.0, rss_kib);
     }
-    free(all);
+    free(rbuf);
+    free(pend);
     free(ob);
     tc_free(p);
     if (in != stdin) fclose(in);
