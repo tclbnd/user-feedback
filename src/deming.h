@@ -27,7 +27,8 @@ enum DemingStatus {
     DEMING_RANGE
 };
 
-/* Both entry points keep the caller's storage and allocate nothing. */
+/* Both entry points keep the caller's storage; deming_file uses one bounded
+ * shard buffer internally, so peak memory stays independent of row count. */
 int deming_flat(const double *flat, size_t n, double ratio, size_t shard_rows, DemingResult *result);
 int deming_file(const char *path, double ratio, size_t shard_rows, DemingResult *result);
 

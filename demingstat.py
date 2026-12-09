@@ -1,8 +1,9 @@
-"""Baseline weighted Deming regression wrapper."""
+"""Weighted Deming (orthogonal errors-in-variables) regression wrapper."""
 from array import array
 import argparse
 import ctypes
 import json
+import math
 import os
 import resource
 import struct
@@ -14,6 +15,9 @@ FLOAT_ROW = struct.Struct("<ddd")
 COUNT_ROW = struct.Struct("<ddQ")
 LABEL = b"DEMG01\0\0"
 HERE = os.path.dirname(os.path.realpath(__file__))
+
+FIT = 1
+LINEAR = 2
 
 
 class _Report(ctypes.Structure):
@@ -32,25 +36,74 @@ _LIB.deming_file.argtypes = [ctypes.c_char_p, ctypes.c_double, ctypes.c_size_t, 
 _LIB.deming_file.restype = ctypes.c_int
 
 
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _check_ratio(value):
+    if not _is_number(value):
+        raise ValueError("invalid input")
+    ratio = float(value)
+    if not math.isfinite(ratio) or ratio <= 0.0:
+        raise ValueError("invalid input")
+    return ratio
+
+
+def _check_shard_rows(value):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError("invalid input")
+    return value
+
+
+def _coerce_rows(flat_rows):
+    if isinstance(flat_rows, array) and flat_rows.typecode == "d":
+        return flat_rows
+    arr = array("d")
+    try:
+        for value in flat_rows:
+            if not _is_number(value):
+                raise ValueError("invalid input")
+            arr.append(value)
+    except TypeError:
+        raise ValueError("invalid input") from None
+    except OverflowError:
+        raise ValueError("invalid input") from None
+    return arr
+
+
 def _pack(rc, rep):
     if rc == 2:
         raise OSError("io error")
+    if rc == 3:
+        raise ValueError("result out of range")
     if rc:
         raise ValueError("invalid input")
-    return dict(ok=True, n=rep.n, positive=rep.positive, slope=rep.slope, intercept=rep.intercept,
-                orth_rmse=rep.orth_rmse, pearson_r=rep.pearson_r, var_explained=rep.var_explained)
+    fit = bool(rep.flags & FIT)
+    linear = bool(rep.flags & LINEAR)
+    return dict(ok=True, n=rep.n, positive=rep.positive,
+                slope=rep.slope if fit else None,
+                intercept=rep.intercept if fit else None,
+                orth_rmse=rep.orth_rmse if fit else None,
+                pearson_r=rep.pearson_r if linear else None,
+                var_explained=rep.var_explained if fit else None)
 
 
 def audit(flat_rows, *, variance_ratio=1.0, shard_rows=4096):
-    arr = flat_rows if isinstance(flat_rows, array) and flat_rows.typecode == "d" else array("d", flat_rows)
+    ratio = _check_ratio(variance_ratio)
+    shard = _check_shard_rows(shard_rows)
+    arr = _coerce_rows(flat_rows)
+    if len(arr) % 3:
+        raise ValueError("invalid input")
     rep = _Report()
-    buf = (ctypes.c_double * len(arr)).from_buffer(arr)
-    return _pack(_LIB.deming_flat(buf, len(arr) // 3, float(variance_ratio), int(shard_rows), ctypes.byref(rep)), rep)
+    buf = (ctypes.c_double * len(arr)).from_buffer(arr) if len(arr) else None
+    return _pack(_LIB.deming_flat(buf, len(arr) // 3, ratio, shard, ctypes.byref(rep)), rep)
 
 
 def audit_file(path, *, variance_ratio=1.0, shard_rows=4096):
+    ratio = _check_ratio(variance_ratio)
+    shard = _check_shard_rows(shard_rows)
     rep = _Report()
-    return _pack(_LIB.deming_file(os.fsencode(path), float(variance_ratio), int(shard_rows), ctypes.byref(rep)), rep)
+    return _pack(_LIB.deming_file(os.fsencode(path), ratio, shard, ctypes.byref(rep)), rep)
 
 
 def generate(path, count, layout=0):
