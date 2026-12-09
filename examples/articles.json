@@ -1,0 +1,43 @@
+{
+  "locales": {
+    "es": {
+      "redirects": {
+        "/es/volver": "/fr/debut",
+        "/es/atajo": "//docs.harbor.example/a"
+      },
+      "articles": [
+        {
+          "body": "<p>Primeros pasos</p><!-- borrador --!><iframe>ensayo</iframe>",
+          "references": [
+            {
+              "href": "https://docs.harbor.example/inicio",
+              "label": "Guía"
+            }
+          ],
+          "cards": [
+            {
+              "summary": "<b>Consejo</b>",
+              "body": "<p>Revise la conexión.</p>"
+            }
+          ],
+          "snippets": [
+            {
+              "language": "html",
+              "template": "<code>{{folio}}</code>"
+            }
+          ]
+        }
+      ]
+    },
+    "fr": {
+      "redirects": {
+        "/fr/debut": "/es/volver"
+      },
+      "articles": [
+        {
+          "body": "<p>Bienvenue</p>"
+        }
+      ]
+    }
+  }
+}

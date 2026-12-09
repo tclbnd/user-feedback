@@ -1,0 +1,24 @@
+{
+  "entrances": {
+    "es": "lang/es.html"
+  },
+  "search": {
+    "es": [
+      "lookup/es.idx"
+    ]
+  },
+  "locales": {
+    "es": [
+      "lang/es.json"
+    ]
+  },
+  "modules": {
+    "lang/es.html": [
+      "snippets/setup.mjs"
+    ],
+    "snippets/setup.mjs": []
+  },
+  "integrity": {
+    "lang/es.html": "sha256-iLi6FDexp7ILA6feNvNwWLA79ozxuuyXfM1aIexMG40="
+  }
+}
