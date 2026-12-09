@@ -1,0 +1,24 @@
+{
+  "waybills": [
+    {
+      "waybillId": "wb-1001",
+      "depot": "hub-sh",
+      "lotCode": "VAC-2026-01",
+      "telemetryHookUrl": "https://cold.example.com/callbacks/telemetry",
+      "receiptViewUrl": "/receipts/wb-1001",
+      "tempReportUrl": "https://cold.example.com/reports/wb-1001",
+      "sealSigAlg": "es256",
+      "tempZones": [
+        "FROZEN",
+        "CHILLED"
+      ],
+      "gatewayHeaders": {
+        "X-Depot": "hub-sh"
+      },
+      "dispatchNoteHtml": "<p class=\"temp\">Keep at <b>-18C</b></p>",
+      "alertBannerHtml": "<p>Normal</p>",
+      "labelCss": "color: #111827; font-size: 14px",
+      "handoffTo": []
+    }
+  ]
+}

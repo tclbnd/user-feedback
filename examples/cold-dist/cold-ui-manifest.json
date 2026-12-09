@@ -1,0 +1,10 @@
+{
+  "modules": {
+    "app": {
+      "file": "app.mjs",
+      "integrity": "sha256-BvasbzZcuTDPu+NpS2AgSitrlPclBGwMTR9nv+9lYec=",
+      "imports": [],
+      "assets": []
+    }
+  }
+}
