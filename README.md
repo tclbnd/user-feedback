@@ -16,8 +16,9 @@ node --test tests/test_basic.mjs
 输入 JSON 包含 `{ "routes": [ ... ] }`：
 
 1. **路径穿越与上游 SSRF 拦截（`blocked_routes`）**：
-   - `path` 与 `rewrite` 禁含 `..`、`%2e%2e`（不区分大小写）、`%2f`、`%5c`、`\`、`%00`/`\0` 或 `//`；
+   - `path` 与 `rewrite` 禁含 `..`、`%2e%2e`（不区分大小写）、`%2f`、`%5c`、`\`、`%00`/`\0`、`//` 或 CR/LF；
    - `upstream` 必须为公网 `https://` 且无 userinfo、非私网/环回/云元数据主机；
+   - 私网判定覆盖 IPv4 的 `10/8`、`172.16/12`、`192.168/16`、`127/8`、`0/8`、`169.254/16`、`100.64/10`、组播/保留段，以及八进制/十六进制/整数等非规范 IP 编码；IPv6 覆盖 `::1`、`::`、`fc00::/7`、`fe80::/10`、`ff00::/8`、`::ffff:` 映射与 `2002::/16` 内嵌 v4；主机名覆盖 `localhost`、`.localhost`、`.internal`、`metadata`、`.cluster.local`、`.internal.cloudapp.net` 等；
    - 任一违规即移除该路由并计 `blocked_routes += 1`。
 2. **鉴权、限流、跨域与必剥离头加固（`hardened_auth`）**：
    - `authMode` 仅允许 `mtls`/`oidc`/`jwt-rs256`（不区分大小写），其余或缺失改写为 `"oidc"`（`+1`）；
@@ -44,4 +45,9 @@ node --test tests/test_basic.mjs
 - `unknown_policies`：插件 `policies` 中未在 `policySchema` 的 `allowedPolicies` 声明的 `<id>:<policy>`；
 - `sri_issues`：`ingress`/`auth`/`panel` 插件缺少强 SRI（`:missing`）、弱算法非 `sha384`/`sha512`（`:weak`）或摘要不匹配（`:mismatch`）；
 - `cycles`：`plugins[*].links` 有向图所有基本简单环，旋转至字典序最小节点打头（`a->b->...->a`），去重升序；
-- `secret_leaks`：解析末尾 `//# sourceMappingURL=...`（外链带 query/hash、带 charset 内联 Base64、标准 v3 及 `sections` 分段索引 SourceMap），逆向定位凭据 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)`。
+- `secret_leaks`：解析末尾 `//# sourceMappingURL=...`（外链带 query/hash、带 charset 内联 Base64、标准 v3 及 `sections` 分段索引 SourceMap），逆向定位凭据 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)`。凭据键按词边界识别（粘连在 `notsecret`、`x_secret` 等词内部不报），支持点路径前缀（`config.client_secret`）与全大写下划线前缀（`AWS_ACCESS_KEY_ID`）；`kind` 取 `password`/`private_key`/`token`/`credential`/`api_key`/`secret`。无 SourceMap 或未命中映射时溯源字段为 `null`，仍报告生成位置。
+
+## 性能
+
+- `bench` 在 6 轮 ×（140 次 400 路由净化 + 1 次 60 插件审计）的批量负载下，目标总耗时 < 0.45 s、峰值驻留内存 < 180 MiB；
+- 热路径零第三方依赖、无全局缓存累积：DNS 主机名走快速放行，IP 字面量才进入完整解析；SourceMap/VLQ 仅在审计阶段按需解码。
