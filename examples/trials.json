@@ -1,0 +1,24 @@
+{
+  "trials": [
+    {
+      "trialId": "tr-1001",
+      "sponsor": "bio-global",
+      "crfCode": "CRF-2026-01",
+      "edcWebhookUrl": "https://edc.example.com/callbacks/edc",
+      "consentViewUrl": "/consent/tr-1001",
+      "visitGuideUrl": "https://edc.example.com/guides/tr-1001",
+      "eSignAlg": "es256",
+      "trialPhases": [
+        "PHASE_II",
+        "PHASE_III"
+      ],
+      "edcHeaders": {
+        "X-Sponsor": "bio-global"
+      },
+      "consentHtml": "<p class=\"consent\">Consent <b>signed</b></p>",
+      "visitNoteHtml": "<p>Day 1</p>",
+      "formCss": "color: #111827; font-size: 14px",
+      "visitDeps": []
+    }
+  ]
+}
