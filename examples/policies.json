@@ -1,0 +1,22 @@
+{
+  "policies": [
+    {
+      "policyId": "pol-main",
+      "authority": "civic-ca",
+      "serialNo": "SN-2026-001",
+      "ocspUrl": "https://ocsp.example.com/status",
+      "verifyPageUrl": "/verify/doc",
+      "revocationListUrl": "https://crl.example.com/list",
+      "sealAlg": "sm2-sm3",
+      "trustScopes": [
+        "IDENTITY",
+        "TAX"
+      ],
+      "gatewayHeaders": {
+        "X-Issuer": "civic-ca"
+      },
+      "verifyNoticeHtml": "<p>Certificate valid</p>",
+      "stampCss": "color: #111827; font-weight: 600"
+    }
+  ]
+}

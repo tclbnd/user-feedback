@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "main": {
+      "file": "verify.mjs",
+      "integrity": "sha256-c4vj2E9U7s6q/olIgXSuRrx+rgIxfT2O0QBHzMDob54=",
+      "imports": []
+    }
+  }
+}
