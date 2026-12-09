@@ -1,0 +1,10 @@
+{
+  "chunks": {
+    "app": {
+      "file": "app.mjs",
+      "integrity": "sha256-9HfrqqSqoAsRO4FWdhGS11ZImlogKgFb0XW9ahxTprI=",
+      "imports": [],
+      "assets": []
+    }
+  }
+}

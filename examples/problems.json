@@ -1,0 +1,25 @@
+{
+  "problems": [
+    {
+      "problemId": "p-1001",
+      "contest": "regional-2026",
+      "slug": "shortest-path",
+      "verdictCallbackUrl": "https://judge.example.com/callbacks/verdict",
+      "editorialUrl": "/editorials/shortest-path",
+      "sampleArchiveUrl": "https://cdn.example.com/samples/p-1001.zip",
+      "verdictSigAlg": "hmac-sha256",
+      "allowedRuntimes": [
+        "CPP20",
+        "PYTHON3",
+        "RUST"
+      ],
+      "sandboxHeaders": {
+        "X-Judge-Tenant": "regional"
+      },
+      "statementHtml": "<p class=\"desc\">Compute shortest path on <code>G</code>.</p>",
+      "hintHtml": "<p>Use Dijkstra.</p>",
+      "problemCss": "color: #111827; font-size: 14px",
+      "unlockRequires": []
+    }
+  ]
+}
