@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "main": {
+      "file": "app.mjs",
+      "integrity": "sha256-OzRI3mVqjTlI0Ewm5Yg92MH8oBexqlaurgIE/CGwioc=",
+      "imports": []
+    }
+  }
+}

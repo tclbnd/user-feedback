@@ -1,0 +1,21 @@
+{
+  "channels": [
+    {
+      "id": "stable",
+      "fleet": "gateway-v2",
+      "mirrorUrl": "https://ota.example.com/fw/gw-v2.bin",
+      "telemetryUrl": "https://telemetry.example.com/ingest",
+      "signatureAlg": "ed25519",
+      "deviceHeaders": {
+        "X-Fleet": "gateway-v2"
+      },
+      "releaseNotesHtml": "<p>Security patch ready</p>",
+      "bannerCss": "color: #111827; font-weight: 600",
+      "releases": [
+        {
+          "buildTag": "gw-2.4.0"
+        }
+      ]
+    }
+  ]
+}
