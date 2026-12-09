@@ -20,26 +20,52 @@ class Result(c.Structure):
     _fields_ = [("n", c.c_size_t), ("positive", c.c_size_t), ("mode", c.c_size_t), ("metric", c.c_double * 3)]
 
 
+LIB.energy_last_error.restype = c.c_char_p
+LIB.energy_rows.argtypes = [
+    c.POINTER(c.c_double), c.c_size_t, c.c_size_t, c.POINTER(Result)
+]
+LIB.energy_file.argtypes = [c.c_char_p, c.c_size_t, c.POINTER(Result)]
+
+
+def _check_shard_rows(shard_rows):
+    if isinstance(shard_rows, bool) or not isinstance(shard_rows, int) or shard_rows <= 0:
+        raise ValueError("shard_rows must be a positive integer")
+    if shard_rows > c.c_size_t(-1).value:
+        raise ValueError("shard_rows is too large")
+
+
 def result(code, out):
     if code:
-        raise ValueError("unable to read observations")
+        raw_message = LIB.energy_last_error()
+        message = raw_message.decode("utf-8", "replace") if raw_message else "unable to read observations"
+        if code == 2:  # E_IO
+            raise OSError(message)
+        raise ValueError(message)
     fields = ("distance_correlation", "brownian_covariance_normalized") if out.mode else ("energy", "normalized_energy", "cvm")
     return dict(ok=True, n=out.n, positive=out.positive, mode="paired" if out.mode else "grouped",
                 **{key: value if math.isfinite(value) else None for key, value in zip(fields, out.metric)})
 
 
 def audit_file(path, *, shard_rows=4096):
+    _check_shard_rows(shard_rows)
     out = Result()
-    return result(LIB.energy_file(bytes(Path(path).resolve()), c.c_size_t(shard_rows), c.byref(out)), out)
+    encoded_path = str(Path(path).resolve()).encode("utf-8", "surrogateescape")
+    return result(LIB.energy_file(encoded_path, c.c_size_t(shard_rows), c.byref(out)), out)
 
 
 def audit(flat_rows, *, mode="grouped", shard_rows=4096):
-    data = array("d", flat_rows)
+    if mode not in MODES:
+        raise ValueError("mode must be 'grouped' or 'paired'")
+    _check_shard_rows(shard_rows)
+    if isinstance(flat_rows, array) and flat_rows.typecode == "d":
+        data = flat_rows
+    else:
+        data = array("d", flat_rows)
     if not data or len(data) % 3:
-        raise ValueError("expected triples")
+        raise ValueError("expected a flat sequence of triples")
     out = Result()
     view = (c.c_double * len(data)).from_buffer(data)
-    return result(LIB.energy_rows(view, c.c_size_t(len(data)//3), c.c_size_t(MODES[mode]), c.byref(out)), out)
+    return result(LIB.energy_rows(view, c.c_size_t(len(data) // 3), c.c_size_t(MODES[mode]), c.byref(out)), out)
 
 
 def generate(path, rows=500000, seed=110, mode="paired"):
