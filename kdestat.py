@@ -1,8 +1,10 @@
 """Weighted 1D Gaussian KDE, adaptive bandwidth, and differential entropy CLI & API."""
 import argparse
 from array import array
+import ctypes
 import json
 import math
+import os
 from pathlib import Path
 import random
 import resource
@@ -15,6 +17,126 @@ HEADER_FMT = "<8sQQ"
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 MIN_GRID = 8
 MAX_GRID = 256
+
+# Native return codes (mirror src/kde.c).
+_RC_OK = 0
+_RC_ARG = -1
+_RC_MEM = -2
+_RC_IO = -3
+_RC_RANGE = -4
+
+
+class _KdeResult(ctypes.Structure):
+    _fields_ = [
+        ("n", ctypes.c_uint64),
+        ("positive", ctypes.c_uint64),
+        ("n_eff", ctypes.c_double),
+        ("mean", ctypes.c_double),
+        ("std", ctypes.c_double),
+        ("iqr", ctypes.c_double),
+        ("bandwidth", ctypes.c_double),
+        ("grid_mass", ctypes.c_double),
+        ("roughness", ctypes.c_double),
+        ("has_entropies", ctypes.c_int),
+        ("differential_entropy", ctypes.c_double),
+        ("renyi2_entropy", ctypes.c_double),
+        ("mode_z", ctypes.c_double),
+        ("peak_scaled_density", ctypes.c_double),
+    ]
+
+
+def _load_library():
+    base = Path(__file__).resolve().parent
+    last_err = None
+    for name in ("libkdecore.dylib", "libkdecore.so"):
+        candidate = base / name
+        if candidate.exists():
+            try:
+                lib = ctypes.CDLL(str(candidate))
+                lib.kde_audit_buffer.restype = ctypes.c_int
+                lib.kde_audit_buffer.argtypes = [
+                    ctypes.POINTER(ctypes.c_double), ctypes.c_size_t,
+                    ctypes.c_size_t, ctypes.c_double, ctypes.POINTER(_KdeResult),
+                ]
+                lib.kde_audit_file.restype = ctypes.c_int
+                lib.kde_audit_file.argtypes = [
+                    ctypes.c_char_p, ctypes.c_size_t, ctypes.c_double,
+                    ctypes.POINTER(_KdeResult),
+                ]
+                return lib
+            except OSError as exc:
+                last_err = exc
+    raise OSError("native library libkdecore not found; run `make` first") from last_err
+
+
+_LIB = None
+
+
+def _lib():
+    global _LIB
+    if _LIB is None:
+        _LIB = _load_library()
+    return _LIB
+
+
+def _validate_params(grid_size, bw_scale, shard_rows):
+    if not isinstance(grid_size, int) or isinstance(grid_size, bool) or not (MIN_GRID <= grid_size <= MAX_GRID):
+        raise ValueError("invalid grid_size")
+    if isinstance(bw_scale, bool) or not isinstance(bw_scale, (int, float)) \
+            or not math.isfinite(bw_scale) or not (0.1 <= bw_scale <= 10.0):
+        raise ValueError("invalid bw_scale")
+    if not isinstance(shard_rows, int) or isinstance(shard_rows, bool) or shard_rows <= 0:
+        raise ValueError("invalid shard_rows")
+
+
+def _as_double_array(flat_rows):
+    if isinstance(flat_rows, array) and flat_rows.typecode == "d":
+        buf = flat_rows
+    else:
+        try:
+            buf = array("d", flat_rows)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("flat_rows must contain float64 (value, weight) pairs") from exc
+    if len(buf) == 0 or len(buf) % 2 != 0:
+        raise ValueError("length must be positive even")
+    return buf
+
+
+def _raise_for_rc(rc):
+    if rc == _RC_OK:
+        return
+    if rc == _RC_MEM:
+        raise MemoryError("insufficient memory for density audit")
+    if rc == _RC_IO:
+        raise OSError("failed to read input file")
+    if rc == _RC_RANGE:
+        raise ValueError("result outside finite float64 range")
+    raise ValueError("invalid input")
+
+
+def _result_to_dict(res):
+    if res.has_entropies:
+        entropy = res.differential_entropy
+        renyi2 = res.renyi2_entropy
+        mode_z = res.mode_z
+    else:
+        entropy = renyi2 = mode_z = None
+    return {
+        "ok": True,
+        "n": res.n,
+        "positive": res.positive,
+        "n_eff": res.n_eff,
+        "mean": res.mean,
+        "std": res.std,
+        "iqr": res.iqr,
+        "bandwidth": res.bandwidth,
+        "grid_mass": res.grid_mass,
+        "roughness": res.roughness,
+        "differential_entropy": entropy,
+        "renyi2_entropy": renyi2,
+        "mode_z": mode_z,
+        "peak_scaled_density": res.peak_scaled_density,
+    }
 
 
 def _rss_bytes():
@@ -38,104 +160,29 @@ def generate(path, rows=500000, seed=58, offset=0.0, scale=1.0, weight_scale=1.0
 
 
 def audit(flat_rows, *, grid_size=64, bw_scale=1.0, shard_rows=4096):
-    if not isinstance(grid_size, int) or isinstance(grid_size, bool) or not (MIN_GRID <= grid_size <= MAX_GRID):
-        raise ValueError("invalid grid_size")
-    if not isinstance(bw_scale, (int, float)) or isinstance(bw_scale, bool) or not math.isfinite(bw_scale) or not (0.1 <= bw_scale <= 10.0):
-        raise ValueError("invalid bw_scale")
-    if not isinstance(shard_rows, int) or isinstance(shard_rows, bool) or shard_rows <= 0:
-        raise ValueError("invalid shard_rows")
-    vals = list(flat_rows)
-    if len(vals) == 0 or len(vals) % 2 != 0:
-        raise ValueError("length must be positive even")
-    n = len(vals) // 2
+    _validate_params(grid_size, bw_scale, shard_rows)
+    buf = _as_double_array(flat_rows)
+    n = len(buf) // 2
 
-    xs = []
-    ws = []
-    W = 0.0
-    sx = 0.0
-    sx2 = 0.0
-    for i in range(n):
-        x = vals[2 * i]
-        w = vals[2 * i + 1]
-        if not (math.isfinite(x) and math.isfinite(w)) or w < 0.0:
-            raise ValueError("invalid value or weight")
-        if w > 0.0:
-            xs.append(x)
-            ws.append(w)
-            W += w
-            sx += w * x
-            sx2 += w * x * x
-    if not xs or W <= 0.0:
-        raise ValueError("no positive weights")
-
-    mu = sx / W
-    var = sx2 / W - mu * mu
-    sigma = math.sqrt(var)
-    sxs = sorted(xs)
-    q25 = sxs[len(sxs) // 4]
-    q75 = sxs[(3 * len(sxs)) // 4]
-    iqr = q75 - q25
-    s_rob = min(sigma, iqr / 1.349) if iqr > 0.0 else sigma
-    h = bw_scale * 0.9 * s_rob * (W ** -0.2)
-
-    a = mu - 4.0 * sigma
-    delta = (8.0 * sigma) / (grid_size - 1)
-    norm = 1.0 / (W * h * math.sqrt(2.0 * math.pi))
-    dens = []
-    for j in range(grid_size):
-        tj = a + j * delta
-        acc = 0.0
-        for x, w in zip(xs, ws):
-            z = (tj - x) / h
-            acc += w * math.exp(-0.5 * z * z)
-        dens.append(acc * norm)
-
-    mass = 0.0
-    rough = 0.0
-    ent = 0.0
-    best_j = 0
-    max_d = -1.0
-    for j, f in enumerate(dens):
-        c = 0.5 if (j == 0 or j == grid_size - 1) else 1.0
-        mass += c * delta * f
-        rough += c * delta * f * f
-        if f > 0.0:
-            ent -= c * delta * f * math.log(f)
-        if f > max_d:
-            max_d = f
-            best_j = j
-
-    return {
-        "ok": True,
-        "n": n,
-        "positive": len(xs),
-        "n_eff": W,
-        "mean": mu,
-        "std": sigma,
-        "iqr": iqr,
-        "bandwidth": h,
-        "grid_mass": mass,
-        "roughness": sigma * rough,
-        "differential_entropy": ent,
-        "renyi2_entropy": -math.log(rough),
-        "mode_z": ((a + best_j * delta) - mu) / sigma,
-        "peak_scaled_density": sigma * max_d,
-    }
+    res = _KdeResult()
+    ptr = (ctypes.c_double * len(buf)).from_buffer(buf)
+    rc = _lib().kde_audit_buffer(
+        ptr, ctypes.c_size_t(n), ctypes.c_size_t(grid_size),
+        ctypes.c_double(float(bw_scale)), ctypes.byref(res),
+    )
+    _raise_for_rc(rc)
+    return _result_to_dict(res)
 
 
 def audit_file(path, *, grid_size=64, bw_scale=1.0, shard_rows=4096):
-    p = Path(path)
-    raw = p.read_bytes()
-    if len(raw) < HEADER_SIZE:
-        raise ValueError("file too short")
-    magic, n, reserved = struct.unpack(HEADER_FMT, raw[:HEADER_SIZE])
-    if magic != MAGIC or n == 0 or reserved != 0:
-        raise ValueError("invalid header")
-    if len(raw) != HEADER_SIZE + n * 16:
-        raise ValueError("unexpected file size")
-    buf = array("d")
-    buf.frombytes(raw[HEADER_SIZE:])
-    return audit(buf, grid_size=grid_size, bw_scale=bw_scale, shard_rows=shard_rows)
+    _validate_params(grid_size, bw_scale, shard_rows)
+    res = _KdeResult()
+    rc = _lib().kde_audit_file(
+        os.fsencode(path), ctypes.c_size_t(grid_size),
+        ctypes.c_double(float(bw_scale)), ctypes.byref(res),
+    )
+    _raise_for_rc(rc)
+    return _result_to_dict(res)
 
 
 def bench(rows=500000, grid_size=64, seed=58):
@@ -187,7 +234,7 @@ def main(argv=None):
         elif args.cmd == "bench":
             out = bench(rows=args.rows, grid_size=args.grid_size, seed=args.seed)
             print(json.dumps(out, allow_nan=False))
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, MemoryError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
     return 0
