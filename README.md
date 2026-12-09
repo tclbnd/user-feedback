@@ -11,6 +11,8 @@ node k8sguard.mjs bench
 node --test tests/test_basic.mjs
 ```
 
+`bench` 输出 `{"ok":true,"elapsed_s":...,"peak_rss_mib":...,"workloads_kept":...,"audit_ok":...}`，其中 `peak_rss_mib` 取自 `process.resourceUsage().maxRSS`。
+
 ## 工作负载声明净化（`clean`）
 
 输入 JSON 包含 `{ "workloads": [ ... ] }`，逐条执行以下净化并统计计数：
