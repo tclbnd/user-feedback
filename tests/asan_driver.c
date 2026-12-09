@@ -22,6 +22,42 @@ int main(void) {
     assert(tail_audit_buffer(sample, SIZE_MAX, 0.1, 3, &result) != 0);
     assert(tail_audit_buffer(sample, 3, 0.5, 3, &result) != 0);
 
+    /* Four equal-weight tiers at alpha 0.25 exercises tier merging, step
+     * integrals and the winsorized moment formulas. */
+    const double tiers[] = {0, 1, 10, 1, 20, 1, 30, 1};
+    assert(tail_audit_buffer(tiers, 4, 0.25, 7, &result) == 0);
+    assert(result.positive == 4);
+    assert(result.q_low == 5 && result.median == 15 && result.q_high == 25);
+    assert(result.lower_cvar == 0 && result.upper_cvar == 30);
+    assert(result.trimmed_mean == 15);
+    assert(result.has_shape && result.winsor_skew == 0.0);
+    assert(fabs(result.winsor_excess - (-1.64)) < 1e-12);
+
+    /* Duplicated values merge into one tier; zero-weight outliers never bias. */
+    const double tied[] = {1, 1, 2, 1, 2, 1, 3, 1, 99, 0, -99, 0};
+    const double clean[] = {1, 1, 2, 1, 2, 1, 3, 1};
+    assert(tail_audit_buffer(tied, 6, 0.2, 4096, &result) == 0);
+    tail_result_t baseline;
+    assert(tail_audit_buffer(clean, 4, 0.2, 4096, &baseline) == 0);
+    assert(result.positive == baseline.positive);
+    assert(result.median == baseline.median);
+    assert(result.winsor_std == baseline.winsor_std);
+    assert(result.trimmed_mean == baseline.trimmed_mean);
+
+    /* A single positive-weight row has location but no shape ratio. */
+    const double one[] = {42, 0, -8, 2.5, 7, 0};
+    assert(tail_audit_buffer(one, 3, 0.4, 1, &result) == 0);
+    assert(result.positive == 1 && result.median == -8);
+    assert(result.winsor_std == 0 && !result.has_shape);
+
+    /* All-zero weights and non-finite inputs are rejected. */
+    const double lifeless[] = {1, 0, 2, 0};
+    assert(tail_audit_buffer(lifeless, 2, 0.1, 1, &result) != 0);
+    const double bad_weight[] = {1, -0.25, 2, 1};
+    assert(tail_audit_buffer(bad_weight, 2, 0.1, 1, &result) != 0);
+    const double nan_value[] = {NAN, 1, 2, 1};
+    assert(tail_audit_buffer(nan_value, 2, 0.1, 1, &result) != 0);
+
     char filename[] = ".tail-asan-XXXXXX";
     const int fd = mkstemp(filename);
     assert(fd >= 0);

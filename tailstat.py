@@ -46,8 +46,8 @@ def generate(path, rows=500000, seed=105):
             value = unit * 28 - 7 if i % 5 == 0 else unit * 9 - 3
             file.write(struct.pack("<dd", value, 0.25 + (i % 23) / 8 if i % 37 else 0))
 
-def bench(rows=500000, seed=105, *, alpha=0.1, shard_rows=4096):
-    with tempfile.TemporaryDirectory() as folder:
+def bench(rows=500000, seed=105, *, alpha=0.1, shard_rows=4096, tmp_dir=None):
+    with tempfile.TemporaryDirectory(dir=tmp_dir) as folder:
         path = Path(folder) / "observations.bin"
         generate(path, rows, seed)
         start = time.perf_counter()
