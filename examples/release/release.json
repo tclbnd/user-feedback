@@ -1,0 +1,12 @@
+{
+  "modules": {
+    "travel": {
+      "entry": "search.js",
+      "dictionary": "terms.dat",
+      "deps": []
+    }
+  },
+  "integrity": {
+    "search.js": "sha384-h75yhvLhZi6sprshX2h6muSfQ8qGRjdqNk9UZCRG8S0EGsjw2gjiOV5SmyFCUEHY"
+  }
+}

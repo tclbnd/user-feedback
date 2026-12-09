@@ -1,0 +1,8 @@
+{
+  "suggest": "/suggest?q=travel",
+  "pins": [{"title": "Travel handbook", "url": "/handbook/travel", "highlight": "<b>Travel</b>"}],
+  "highlight": "Read <mark>travel</mark> details",
+  "aliases": {"itinerary": "travel"},
+  "synonyms": {"travel": ["trips"]},
+  "wildcards": ["travel-??"]
+}
