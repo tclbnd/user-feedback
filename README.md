@@ -6,7 +6,7 @@
 node mapshield.mjs clean examples/atlas.json
 node mapshield.mjs audit examples/release
 node mapshield.mjs inspect examples/atlas.json examples/release
-node --test tests/test_basic.mjs
+node --test tests/test_style.mjs tests/test_release.mjs
 node bench.mjs
 ```
 
