@@ -2,6 +2,7 @@
 
 void stream_start(Stream *s) {
     *s = (Stream){.value_hash = HASH_START};
+    text_start(&s->text);
 }
 
 static void scalar(Stream *s, uint64_t value) {
@@ -14,11 +15,11 @@ static Error key(Stream *s, uint64_t value) {
     unsigned wire = value & 7;
     static const unsigned expected[] = {8, 0, 2, 0, 1, 5, 2, 0, 2};
 
-    if (field > 536870911)
+    if (!field || field > 536870911 || (field >= 19000 && field <= 19999))
         return ERR_FIELD;
     if (wire != 0 && wire != 1 && wire != 2 && wire != 5)
-        return OK;
-    if (field && field < sizeof expected / sizeof *expected && wire != expected[field] &&
+        return ERR_WIRE;
+    if (field < sizeof expected / sizeof *expected && wire != expected[field] &&
         !(field == 7 && wire == 2))
         return ERR_WIRE;
 
@@ -58,8 +59,9 @@ static Error size_field(Stream *s, uint64_t length) {
 }
 
 static Error varint(Stream *s, unsigned byte) {
-    if (s->var_used < 10)
-        s->value |= (uint64_t)(byte & 127) << (7 * s->var_used++);
+    if (s->var_used == 9 && byte > 1)
+        return ERR_VARINT;
+    s->value |= (uint64_t)(byte & 127) << (7 * s->var_used++);
     if (byte & 128)
         return OK;
 
@@ -107,8 +109,6 @@ Error stream_input(Stream *s, const unsigned char *data, size_t size) {
             --size;
             if (++s->size_used != 4)
                 continue;
-            if (s->message_size > 1024)
-                return ERR_MSG_LIMIT;
             s->in_message = true;
             s->size_used = 0;
             s->offset = 0;
@@ -120,18 +120,15 @@ Error stream_input(Stream *s, const unsigned char *data, size_t size) {
             if (take > size)
                 take = size;
             if (s->state == TEXT) {
-                Error error = text_input(s->text, data, take);
+                Error error = text_input(&s->text, data, take);
                 if (error != OK)
                     return error;
             }
             s->offset += (uint32_t)take;
             data += take;
             size -= take;
-            if (s->offset == s->data_end) {
-                if (s->state == TEXT)
-                    text_fragment(s->text);
+            if (s->offset == s->data_end)
                 s->state = KEY;
-            }
         } else {
             unsigned byte = *data++;
             --size;
@@ -161,5 +158,5 @@ Error stream_input(Stream *s, const unsigned char *data, size_t size) {
 Error stream_end(Stream *s) {
     if (s->in_message || s->size_used)
         return ERR_TRUNCATED_MESSAGE;
-    return text_end(s->text);
+    return text_end(&s->text);
 }

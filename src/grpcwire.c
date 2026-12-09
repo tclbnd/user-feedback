@@ -18,7 +18,6 @@ enum { FIN = 1, PACKED_FLAG = 2 };
 
 typedef struct {
     Stream *streams[STREAMS];
-    Text text;
     bool rejected[STREAMS];
     unsigned char header[HEADER];
     uint32_t remaining;
@@ -37,15 +36,12 @@ static const char *error_name(Error error) {
     static const char *const names[] = {
         "OK", "ERR_MAGIC", "ERR_FRAME_HEADER", "ERR_TRUNCATED_FRAME",
         "ERR_FLAGS", "ERR_VARINT", "ERR_FIELD", "ERR_WIRE", "ERR_LENGTH",
-        "ERR_DEPTH", "ERR_UTF8", "ERR_CITE", "ERR_TRUNCATED_MESSAGE",
-        "ERR_MSG_LIMIT"
+        "ERR_DEPTH", "ERR_UTF8", "ERR_CITE", "ERR_TRUNCATED_MESSAGE"
     };
     return names[error];
 }
 
 static void discard(Engine *e, unsigned id) {
-    if (e->streams[id])
-        text_start(&e->text);
     free(e->streams[id]);
     e->streams[id] = NULL;
 }
@@ -73,7 +69,7 @@ static void finish(Engine *e, unsigned id) {
         reject(e, id, error);
         return;
     }
-    const Text *t = s->text;
+    const Text *t = &s->text;
     printf("{\"type\":\"stream\",\"stream\":%u,\"messages\":%" PRIu64
            ",\"values\":%" PRIu64 ",\"text_bytes\":%" PRIu64 ",\"cites\":%" PRIu64
            ",\"text_hash\":\"%016" PRIx64 "\",\"cite_hash\":\"%016" PRIx64
@@ -101,12 +97,15 @@ static bool frame_start(Engine *e) {
     e->id = (unsigned)h[4] << 8 | h[5];
     e->flags = h[2];
     e->remaining = be32(h + 6);
+    if (h[3] || (h[2] & ~(FIN | PACKED_FLAG))) {
+        reject(e, e->id, ERR_FLAGS);
+        return true;
+    }
     if (!e->rejected[e->id] && !e->streams[e->id]) {
         Stream *s = malloc(sizeof *s);
         if (!s)
             return false;
         stream_start(s);
-        s->text = &e->text;
         e->streams[e->id] = s;
     }
     return true;
@@ -117,8 +116,7 @@ static void frame_end(Engine *e) {
         finish(e, e->id);
 }
 
-static bool transport(Engine *e, const unsigned char *data, size_t size,
-                      unsigned char **record) {
+static bool transport(Engine *e, const unsigned char *data, size_t size) {
     while (size && !e->stop) {
         if (e->remaining == 0) {
             size_t take = HEADER - e->used;
@@ -128,6 +126,10 @@ static bool transport(Engine *e, const unsigned char *data, size_t size,
             e->used += (unsigned)take;
             data += take;
             size -= take;
+            if (e->header[0] != 'G' || (e->used >= 2 && e->header[1] != 'W')) {
+                reject(e, STREAMS, ERR_MAGIC);
+                break;
+            }
             if (e->used != HEADER)
                 break;
             if (!frame_start(e))
@@ -138,16 +140,12 @@ static bool transport(Engine *e, const unsigned char *data, size_t size,
             size_t take = e->remaining;
             if (take > size)
                 take = size;
-            memcpy(*record, data, take);
             Stream *s = e->streams[e->id];
             if (s) {
-                Error error = stream_input(s, *record, take);
-                if (error == OK && (s->in_message || s->size_used))
-                    error = ERR_TRUNCATED_MESSAGE;
+                Error error = stream_input(s, data, take);
                 if (error != OK)
                     reject(e, e->id, error);
             }
-            *record += take;
             data += take;
             size -= take;
             e->remaining -= (uint32_t)take;
@@ -257,80 +255,25 @@ static size_t next_chunk(Chunks *c) {
     return size;
 }
 
-typedef struct InputBlock {
-    struct InputBlock *next;
-    size_t size;
-    unsigned char data[BLOCK];
-} InputBlock;
-
-static void release_blocks(InputBlock *block) {
-    while (block) {
-        InputBlock *next = block->next;
-        free(block);
-        block = next;
-    }
-}
-
-static bool collect(FILE *input, InputBlock **head, size_t *size) {
-    InputBlock **tail = head;
-    do {
-        InputBlock *block = malloc(sizeof *block);
-        if (!block)
-            return false;
-        block->next = NULL;
-        block->size = 0;
-        *tail = block;
-        tail = &block->next;
-        while (block->size < BLOCK && !feof(input) && !ferror(input)) {
-            if (fread(block->data + block->size, 1, 1, input) != 1)
-                break;
-            ++block->size;
-        }
-        if (*size > SIZE_MAX - block->size)
-            return false;
-        *size += block->size;
-    } while (!feof(input) && !ferror(input));
-    return !ferror(input);
-}
-
 static bool replay(Engine *e, FILE *input, Chunks *c) {
-    InputBlock *head = NULL;
-    size_t size = 0;
-    if (!collect(input, &head, &size)) {
-        release_blocks(head);
+    unsigned char *buffer = malloc(BLOCK);
+    if (!buffer)
         return false;
-    }
-    if (!size) {
-        release_blocks(head);
-        return true;
-    }
-
-    unsigned char *joined = malloc(size);
-    unsigned char *frames = malloc(size);
-    bool ok = joined && frames;
-    if (ok) {
-        size_t offset = 0;
-        for (InputBlock *block = head; block; block = block->next) {
-            memcpy(joined + offset, block->data, block->size);
-            offset += block->size;
+    bool ok = true;
+    while (!e->stop) {
+        size_t want = next_chunk(c);
+        size_t got = fread(buffer, 1, want, input);
+        e->bytes += got;
+        if (got && !transport(e, buffer, got)) {
+            ok = false;
+            break;
         }
-        e->bytes = size;
-        unsigned char *record = frames;
-        offset = 0;
-        while (offset < size && !e->stop) {
-            size_t take = c->explicit_sizes ? next_chunk(c) : size - offset;
-            if (take > size - offset)
-                take = size - offset;
-            if (!transport(e, joined + offset, take, &record)) {
-                ok = false;
-                break;
-            }
-            offset += take;
+        if (got < want) {
+            ok = !ferror(input);
+            break;
         }
     }
-    free(frames);
-    free(joined);
-    release_blocks(head);
+    free(buffer);
     return ok;
 }
 
@@ -379,7 +322,6 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    text_start(&engine->text);
     struct timespec start = {0}, end = {0};
     clock_gettime(CLOCK_MONOTONIC, &start);
     bool io_ok = replay(engine, input, &chunks);

@@ -7,12 +7,12 @@
 
 #define HASH_START UINT64_C(0xcbf29ce484222325)
 #define HASH_FACTOR UINT64_C(0x100000001b3)
-#define MAX_DEPTH 128
+#define MAX_DEPTH 64
 
 typedef enum {
     OK, ERR_MAGIC, ERR_FRAME_HEADER, ERR_TRUNCATED_FRAME, ERR_FLAGS,
     ERR_VARINT, ERR_FIELD, ERR_WIRE, ERR_LENGTH, ERR_DEPTH, ERR_UTF8,
-    ERR_CITE, ERR_TRUNCATED_MESSAGE, ERR_MSG_LIMIT
+    ERR_CITE, ERR_TRUNCATED_MESSAGE
 } Error;
 
 typedef struct {
@@ -26,7 +26,7 @@ typedef struct {
 typedef enum { KEY, VAR, SIZE, WORD, TEXT, BYTES, PACKED } WireState;
 
 typedef struct {
-    Text *text;
+    Text text;
     uint64_t messages, values, value_hash, value;
     uint32_t offset, ends[MAX_DEPTH + 1], data_end, message_size, field;
     unsigned depth, size_used, var_used, word_used;
