@@ -1,0 +1,24 @@
+{
+  "flights": [
+    {
+      "flightId": "fl-1001",
+      "carrier": "CA",
+      "gateCode": "T3-A12",
+      "dcsWebhookUrl": "https://dcs.example.com/callbacks/boarding",
+      "boardingPassUrl": "/pass/fl-1001",
+      "baggageTagUrl": "https://pass.example.com/tags/fl-1001",
+      "bcbpSigAlg": "es256",
+      "allowedChannels": [
+        "KIOSK",
+        "MOBILE"
+      ],
+      "dcsHeaders": {
+        "X-Carrier": "CA"
+      },
+      "boardingNoticeHtml": "<p class=\"gate\">Gate <b>T3-A12</b></p>",
+      "gateAlertHtml": "<p>On time</p>",
+      "passCardCss": "color: #111827; font-size: 14px",
+      "transferLinks": []
+    }
+  ]
+}

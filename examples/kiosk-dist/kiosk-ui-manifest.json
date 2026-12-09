@@ -1,0 +1,10 @@
+{
+  "bundles": {
+    "app": {
+      "entry": "app.mjs",
+      "sri": "sha256-liyrlQA5Sr/PK1ivgzD/WdNHn9nt1SqTMtclYoIQNDI=",
+      "deps": [],
+      "assets": []
+    }
+  }
+}
