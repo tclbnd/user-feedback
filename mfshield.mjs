@@ -52,6 +52,8 @@ function publicHttps(value) {
       (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
       (a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) ||
       (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 192 && b === 31 && c === 196) || (a === 192 && b === 52 && c === 193) ||
+      (a === 192 && b === 88 && c === 99) || (a === 192 && b === 175 && c === 48) ||
       (a === 203 && b === 0 && c === 113);
     return privateIp ? null : url;
   }
@@ -89,12 +91,12 @@ const escapeAttr = (text) => escapeText(text).replace(/"/g, "&quot;");
 const label = (value) => typeof value === "string" ? value : "(invalid)";
 const safeLink = (value) => value === value.trim() && !/[\p{White_Space}\p{Cc}\\&]/u.test(value) &&
   (publicHttps(value) !== null || /^(?:#[a-z0-9_-]+|(?:\/(?!\/)|\.\/)?[\w./-]+)$/i.test(value) &&
-   !value.split("/").includes(".."));
+   !value.includes("//") && !value.split("/").includes(".."));
 
 function cleanStyles(value) {
   const declarations = [];
   for (const raw of decodeEntities(value).split(";")) {
-    const match = /^\s*(color|background-color)\s*:\s*([^\s]+)\s*$/i.exec(raw);
+    const match = /^\s*(color|background-color|font-weight|text-align)\s*:\s*([^\s]+)\s*$/i.exec(raw);
     if (!match) continue;
     const [, key, content] = match;
     if (key.toLowerCase().endsWith("color") ? /^(?:#[\da-f]{3,8}|[a-z]+)$/i.test(content)
@@ -170,13 +172,27 @@ function version(value) {
   return match ? match.slice(1).map(Number) : null;
 }
 
+const rangePattern = /^(\^|~)?(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 function admits(range, allowed) {
-  const required = version(range);
-  return required !== null && allowed !== null && required.every((part, index) => part === allowed[index]);
+  const match = typeof range === "string" && rangePattern.exec(range);
+  if (!match || !Array.isArray(allowed)) return false;
+  const base = match.slice(2).map(Number);
+  const atLeast = allowed[0] > base[0] || allowed[0] === base[0] &&
+    (allowed[1] > base[1] || allowed[1] === base[1] && allowed[2] >= base[2]);
+  if (!atLeast) return false;
+  if (match[1] === "^") return allowed[0] === base[0];
+  if (match[1] === "~") return allowed[0] === base[0] && allowed[1] === base[1];
+  return allowed.every((part, index) => part === base[index]);
 }
 
 const packageName = (name) => typeof name === "string" &&
   /^(?:@[a-z0-9][a-z0-9_.-]*\/)?[a-z0-9][a-z0-9_.-]*$/.test(name) && !reserved.has(name);
+
+const browserGlobals = new Set(("window document globalThis self top parent location frames name event status " +
+  "history navigator screen alert confirm prompt open close closed opener length origin console fetch " +
+  "localStorage sessionStorage indexedDB caches crypto performance external scroll stop focus blur print " +
+  "postMessage atob btoa eval innerWidth innerHeight outerWidth outerHeight scrollX scrollY screenX screenY " +
+  "devicePixelRatio visualViewport customElements speechSynthesis navigation scheduler").toLowerCase().split(" "));
 
 function cleanConfig(input) {
   const stats = { blocked_remotes: 0, blocked_shares: 0, sanitized_mounts: 0, removed_keys: 0 };
@@ -204,7 +220,7 @@ function cleanConfig(input) {
     let reason;
     if (!safeName(name) || names.has(name)) reason = "invalid_name";
     else if (!url || !/\/remoteEntry\.(?:js|mjs)$/.test(url.pathname) || url.hash) reason = "unsafe_entry";
-    else if (!safeName(mount) || /^(?:window|document|globalThis|self|top|parent|location|frames)$/i.test(mount) ||
+    else if (!safeName(mount) || browserGlobals.has(mount.toLowerCase()) ||
         mountKeys.has(mount)) reason = "unsafe_mount";
     else if (!isolated && remote.shareScope !== "default") reason = "foreign_scope";
     if (reason) {
@@ -264,14 +280,39 @@ function relativeFile(file) {
 }
 
 function sortedCycles(graph) {
-  const mutual = [];
-  for (const [first, edges] of graph) {
-    for (const second of new Set(edges)) {
-      if (second === first) mutual.push([first, first]);
-      else if (first < second && graph.get(second)?.includes(first)) mutual.push([first, second, first]);
-    }
+  const edges = new Map([...graph].map(([node, targets]) => [node, [...new Set(targets)].sort()]));
+  const cycles = [];
+  for (const start of [...graph.keys()].sort()) {
+    const visited = new Set([start]);
+    const trail = [start];
+    const walk = (current) => {
+      for (const next of edges.get(current) ?? []) {
+        if (next === start) {
+          cycles.push([...trail, start]);
+        } else if (next > start && edges.has(next) && !visited.has(next)) {
+          visited.add(next);
+          trail.push(next);
+          walk(next);
+          trail.pop();
+          visited.delete(next);
+        }
+      }
+    };
+    walk(start);
   }
-  return mutual.sort((a, b) => compare(a.join("\0"), b.join("\0")));
+  const seen = new Set();
+  return cycles
+    .filter((cycle) => {
+      const key = cycle.join("\0");
+      return !seen.has(key) && seen.add(key);
+    })
+    .sort((a, b) => {
+      for (let index = 0; index < Math.min(a.length, b.length); index++) {
+        const order = compare(a[index], b[index]);
+        if (order) return order;
+      }
+      return a.length - b.length;
+    });
 }
 
 const base64Digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -320,8 +361,18 @@ function sourceName(root, source) {
   return source.startsWith("/") ? path.posix.normalize(source) : path.posix.join(typeof root === "string" ? root : "", source);
 }
 
-function mappedFindings(map, file, lineOffset, columnOffset, results) {
-  if (map?.version !== 3) return;
+function mappedFindings(map, file, lineOffset, columnOffset, results, depth = 0) {
+  if (map?.version !== 3 || depth > 16) return;
+  if (Array.isArray(map.sections)) {
+    for (const section of map.sections) {
+      const offset = section?.offset;
+      if (!record(offset) || !Number.isInteger(offset.line) || !Number.isInteger(offset.column) ||
+          offset.line < 0 || offset.column < 0 || !record(section.map)) continue;
+      mappedFindings(section.map, file, lineOffset + offset.line,
+        (offset.line === 0 ? columnOffset : 0) + offset.column, results, depth + 1);
+    }
+    return;
+  }
   if (typeof map.mappings !== "string" || !Array.isArray(map.sourcesContent) || !Array.isArray(map.sources)) return;
   const flagged = map.sourcesContent.map((content, index) => {
     const identity = sourceName(map.sourceRoot, map.sources[index]);
@@ -476,7 +527,7 @@ function auditRelease(root) {
   const orphanAssets = [];
   const secretFindings = [];
   for (const file of [...files].sort()) {
-    if (file.startsWith("publish/") && file.split("/").length === 3 && !/\.map$/i.test(file) && !referenced.has(file)) orphanAssets.push(file);
+    if (file.startsWith("publish/") && !/\.map$/i.test(file) && !referenced.has(file)) orphanAssets.push(file);
     if (!/\.[cm]?js$/i.test(file)) continue;
     try {
       const findings = new Map();
