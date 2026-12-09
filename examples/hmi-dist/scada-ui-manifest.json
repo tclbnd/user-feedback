@@ -1,0 +1,9 @@
+{
+  "modules": {
+    "status-board": {
+      "bundlePath": "status.mjs",
+      "bundleSri": "sha384-3C5QHuHYZMDSl5Jg8jPr6h2qYO2apb3RfC//kuaddyiqP+3q+CmHApAaeDPFjLri",
+      "loadsModules": []
+    }
+  }
+}

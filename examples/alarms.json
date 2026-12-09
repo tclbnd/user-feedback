@@ -1,0 +1,16 @@
+{
+  "alarmRules": [
+    {
+      "plant": "Bay-07", "alarmId": "PUMP-HI", "tagCode": " pt 703 ", "escalatesTo": ["DUTY-PAGE"],
+      "dispatchWebhookUrl": "/maintenance/page", "runbookUrl": "/sops/pumps?revision=4",
+      "allowedSeverities": [" warn ", "WARN", "urgent", "CRITICAL"], "authAlg": " ES256 ",
+      "plcHeaders": {"X-PLC-Unit": "pump-7", "X-Site": "North", "x-site": "N"},
+      "ticketBodyHtml": "<p style='display:none'>检查回水压力 <a href='/sops/pumps'>操作步骤</a></p>",
+      "alarmCss": "color: #842; opacity: .9; position: fixed"
+    },
+    {
+      "plant": "Bay-07", "alarmId": "DUTY-PAGE", "tagCode": "PT--703", "escalatesTo": ["PUMP-HI"],
+      "panelLinkUrl": "/hmi/bay-07", "sopNoteHtml": "<p><strong>确认隔离阀状态</strong></p>"
+    }
+  ]
+}
