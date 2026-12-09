@@ -1,0 +1,17 @@
+{
+  "operations": [
+    {
+      "id": "service-health",
+      "endpoint": "https://api.sample-console.net/v2/health",
+      "callback": null,
+      "origins": ["https://api.sample-console.net"],
+      "callbackOrigins": [],
+      "allowedHeaders": ["X-Example-Format"],
+      "headers": {"X-Example-Format": "compact"},
+      "preview": "当前接口可用",
+      "errors": {"UNAVAILABLE": "请稍后重试"},
+      "meta": {"locale": "zh"}
+    }
+  ],
+  "meta": {"title": "接口试调"}
+}
