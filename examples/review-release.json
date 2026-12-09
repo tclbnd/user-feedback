@@ -1,0 +1,1 @@
+{"entries":{"notice":{"file":"cards/item.js","integrity":"sha384-old"}},"templates":{"notice":{"assets":["images/new.svg"],"uses":["summary"]},"summary":{"uses":["notice"]}}}

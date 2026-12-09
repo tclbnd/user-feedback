@@ -1,0 +1,1 @@
+{"channels":["inbox","banner"],"cards":[{"title":"维护完成","body":"<p>前往<a href='/inbox'>通知中心</a><iframe>内部预览</iframe></p>","actions":[{"url":"/inbox"},{"deepLink":"https://127.0.0.1/details"}],"badge":{"icon":"/icons/notice.svg"},"metadata":{"constructor":"reserved","state":"published"}}]}
