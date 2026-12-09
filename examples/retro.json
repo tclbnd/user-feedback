@@ -1,0 +1,14 @@
+{
+  "hostPolicy": {
+    "capabilities": ["document.read", "view.resize"],
+    "origins": ["https://board.example.test"]
+  },
+  "cards": [{
+    "id": "retro",
+    "capabilities": ["document.read", "storage.local"],
+    "messageOrigins": ["https://board.example.test:443/"],
+    "thumbnail": "https://media.example.test/retro.png",
+    "actions": [{"id": "open", "capability": "document.read", "url": "https://cards.example.test/retro"}],
+    "view": "<figure><figcaption>Retrospective</figcaption></figure><!-- draft -->"
+  }]
+}
