@@ -1,0 +1,49 @@
+{
+  "__proto__": { "polluted": true },
+  "ledgers": [
+    {
+      "ledgerId": "L1",
+      "entity": "E1",
+      "voucherNo": "vch--001",
+      "erpCallbackUrl": "https://erp.example.com/cb",
+      "voucherViewUrl": "/vouchers/L1",
+      "attachmentUrl": "http://127.0.0.1/x.pdf",
+      "signAlg": "SM2-SM3",
+      "allowedCurrencies": [" cny ", "USD", "CNY", "BTC", 123],
+      "erpHeaders": {
+        "X-Good": "ok",
+        "x-good": "dup",
+        "X-Bad\n": "v",
+        "X-Num": 5,
+        "__proto__": { "x": 1 },
+        "X-Case": "A",
+        "x-case": "B"
+      },
+      "memoHtml": "<p>Hi</p><script>bad()</script>",
+      "footnoteHtml": "<p>Note</p>",
+      "reportCss": "color: #000; behavior: url(x)",
+      "approvalsFrom": ["L2"]
+    },
+    {
+      "ledgerId": "L2",
+      "entity": "E1",
+      "voucherNo": "VCH 001",
+      "erpCallbackUrl": "http://evil.com",
+      "voucherViewUrl": "//evil.com",
+      "attachmentUrl": "/ok.pdf",
+      "signAlg": "rsa-sha1",
+      "allowedCurrencies": ["EUR", "eur"],
+      "erpHeaders": { "X-Only": "y" },
+      "memoHtml": "<img src=\"/a.png\" onerror=\"x()\">",
+      "footnoteHtml": "<p>F</p>",
+      "reportCss": "font-size: 12px",
+      "approvalsFrom": ["L1"]
+    },
+    {
+      "ledgerId": "L3",
+      "entity": "E2",
+      "voucherNo": "VCH-001",
+      "approvalsFrom": []
+    }
+  ]
+}

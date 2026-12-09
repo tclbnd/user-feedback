@@ -1,0 +1,128 @@
+{
+  "ok": true,
+  "orphan_assets": [
+    "assets/extra-orphan.js",
+    "assets/notes.txt",
+    "readme.md",
+    "shards/deep/helper.mjs"
+  ],
+  "broken_refs": [
+    {
+      "chunk": "missing",
+      "path": "nope/missing.mjs"
+    },
+    {
+      "chunk": "escape",
+      "path": "../../outside-secret.mjs"
+    },
+    {
+      "chunk": "assets-bad",
+      "path": "assets/missing.css"
+    },
+    {
+      "chunk": "assets-bad",
+      "path": "../escape-asset.txt"
+    }
+  ],
+  "sri_issues": [
+    {
+      "chunk": "inline",
+      "path": "shards/chunk-b.mjs",
+      "reason": "weak_algorithm"
+    },
+    {
+      "chunk": "neg",
+      "path": "shards/chunk-c.mjs",
+      "reason": "malformed"
+    },
+    {
+      "chunk": "sect",
+      "path": "shards/chunk-d.mjs",
+      "reason": "mismatch"
+    },
+    {
+      "chunk": "assets-bad",
+      "path": "app.mjs",
+      "reason": "missing"
+    }
+  ],
+  "module_cycles": [
+    [
+      "cyc1",
+      "cyc2",
+      "cyc3"
+    ],
+    [
+      "d1",
+      "d2"
+    ],
+    [
+      "selfloop"
+    ]
+  ],
+  "credential_locations": [
+    {
+      "file": "shards/chunk-a.mjs",
+      "line": 2,
+      "column": 32,
+      "source": "../src/finance/gateway-a.js",
+      "source_line": 2,
+      "source_column": 24,
+      "confirmed": true
+    },
+    {
+      "file": "shards/chunk-b.mjs",
+      "line": 2,
+      "column": 15,
+      "source": "gateway-b.ts",
+      "source_line": 2,
+      "source_column": 23,
+      "confirmed": true
+    },
+    {
+      "file": "shards/chunk-c.mjs",
+      "line": 1,
+      "column": 21,
+      "source": "c-original.js",
+      "source_line": 1,
+      "source_column": 11,
+      "confirmed": true
+    },
+    {
+      "file": "shards/chunk-c.mjs",
+      "line": 2,
+      "column": 21,
+      "source": "shards/chunk-c.mjs",
+      "source_line": 2,
+      "source_column": 21,
+      "confirmed": false
+    },
+    {
+      "file": "shards/chunk-c.mjs",
+      "line": 3,
+      "column": 23,
+      "source": "c-original.js",
+      "source_line": 3,
+      "source_column": 4,
+      "confirmed": true
+    },
+    {
+      "file": "shards/chunk-d.mjs",
+      "line": 1,
+      "column": 24,
+      "source": "d-part1.js",
+      "source_line": 1,
+      "source_column": 10,
+      "confirmed": true
+    },
+    {
+      "file": "shards/chunk-d.mjs",
+      "line": 3,
+      "column": 24,
+      "source": "d-part2.js",
+      "source_line": 1,
+      "source_column": 4,
+      "confirmed": true
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+// chunk-b inline map case
+const keyB = 'ERP_KEY_BBBBBBBBBBBBBBBBBBBB';
+//# sourceMappingURL=data:application/json;charset=utf-8;base64,eyJ2ZXJzaW9uIjogMywgInNvdXJjZXMiOiBbImdhdGV3YXktYi50cyJdLCAic291cmNlc0NvbnRlbnQiOiBbIi8vIGdhdGV3YXkgYiBvcmlnaW5hbFxuZXhwb3J0IGNvbnN0IEtFWV9CID0gXCJFUlBfS0VZX0JCQkJCQkJCQkJCQkJCQkJCQkJCXCI7XG4iXSwgIm5hbWVzIjogW10sICJtYXBwaW5ncyI6ICI7Y0FDc0IifQ==

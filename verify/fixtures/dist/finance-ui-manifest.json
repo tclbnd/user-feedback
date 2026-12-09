@@ -1,0 +1,107 @@
+{
+  "chunks": {
+    "app": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [],
+      "assets": [
+        "assets/style.css"
+      ]
+    },
+    "ext": {
+      "entry": "shards/chunk-a.mjs",
+      "digest": "sha384-NoZYTwAIclOkkOp/GUKT+OgNfgpQP2ePPQnzBRGGKiAIMZA3x6Fv7UV3o8N87ERs",
+      "deps": [],
+      "assets": [
+        "assets/style.css",
+        "assets/logo.png"
+      ]
+    },
+    "inline": {
+      "entry": "shards/chunk-b.mjs",
+      "digest": "sha1-orHiqIP73vX3Re+HgeiduVO/cwM=",
+      "deps": [],
+      "assets": []
+    },
+    "neg": {
+      "entry": "shards/chunk-c.mjs",
+      "digest": "sha256-MALFORMED!!!not-base64",
+      "deps": [],
+      "assets": []
+    },
+    "sect": {
+      "entry": "shards/chunk-d.mjs",
+      "digest": "sha256-Zj0/UiXZaHPIwq4dqcPVGT33sW+UVnb1nqCmIWBZNnQ=",
+      "deps": [],
+      "assets": []
+    },
+    "missing": {
+      "entry": "nope/missing.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [],
+      "assets": []
+    },
+    "escape": {
+      "entry": "../../outside-secret.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [],
+      "assets": []
+    },
+    "assets-bad": {
+      "entry": "app.mjs",
+      "deps": [],
+      "assets": [
+        "assets/missing.css",
+        "../escape-asset.txt"
+      ]
+    },
+    "cyc1": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "cyc2"
+      ],
+      "assets": []
+    },
+    "cyc2": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "cyc3"
+      ],
+      "assets": []
+    },
+    "cyc3": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "cyc1"
+      ],
+      "assets": []
+    },
+    "d1": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "d2"
+      ],
+      "assets": []
+    },
+    "d2": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "d1"
+      ],
+      "assets": []
+    },
+    "selfloop": {
+      "entry": "app.mjs",
+      "digest": "sha256-TKFYggVt85JHcXOVTRdEfDKc6qf/uE/j5KjZbpJhFV8=",
+      "deps": [
+        "selfloop"
+      ],
+      "assets": []
+    }
+  }
+}
