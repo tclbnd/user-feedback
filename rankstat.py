@@ -24,6 +24,8 @@ def _audit(entry, params, shard_rows):
     native = C.CDLL(str(Path(__file__).resolve().with_name("librankcore.so")))
     status = getattr(native, entry)(*params, C.c_size_t(min(shard_rows, sys.maxsize)), C.byref(result))
     if status == 2: raise OSError("cannot read input file")
+    if status == 3: raise MemoryError("cannot allocate rank workspace")
+    if status == 4: raise ValueError("median delta outside finite double range")
     if status: raise ValueError("invalid input")
     output = {key: getattr(result, key) for key, _ in Result._fields_[:-2]}
     output.update(ok=True, rho_s=result.rho_s if result.has_rho else None,
