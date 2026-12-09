@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "main": {
+      "file": "counsel.mjs",
+      "integrity": "sha256-SL5Kxj1FgME2T6dA1sgRKgEHMpSVk3Ofp3SQmHQgGXM=",
+      "imports": []
+    }
+  }
+}

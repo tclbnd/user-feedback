@@ -1,0 +1,26 @@
+{
+  "matters": [
+    {
+      "id": "matter-main",
+      "officeCode": "bj-corporate",
+      "courtFilingUrl": "https://filing.lexchambers.org/ecourt/v2",
+      "docketViewUrl": "/dockets/2026-arb-008",
+      "clauseRefUrl": "/clauses/civil-art-509",
+      "retentionRule": "statute-20y",
+      "privilegeLevels": [
+        "CLIENT_ONLY",
+        "ATTORNEY_WORK"
+      ],
+      "dmsHeaders": {
+        "X-Office-Code": "bj-corporate"
+      },
+      "briefNoteHtml": "<p>Confidential arbitration exhibit</p>",
+      "docketPrintCss": "color: #1e293b; font-weight: 600",
+      "dockets": [
+        {
+          "docketNo": "ARB-2026-008"
+        }
+      ]
+    }
+  ]
+}
