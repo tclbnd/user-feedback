@@ -40,4 +40,4 @@ node --test tests/test_basic.mjs
 - `unknown_claims`：模块 `claims` 中未在 `claimsSchema` 的 `allowedClaims` 声明的 `<id>:<claim>`；
 - `sri_issues`：`auth`/`federation`/`ui` 模块缺少强 SRI（`:missing`）、弱算法非 `sha384`/`sha512`（`:weak`）或摘要不匹配（`:mismatch`）；
 - `cycles`：`modules[*].requires` 有向图所有基本简单环，旋转至字典序最小节点打头（`a->b->...->a`），去重升序；
-- `secret_leaks`：解析末尾 `//# sourceMappingURL=...`（外链带 query/hash、带 charset 内联 Base64、标准 v3 及 `sections` 分段索引 SourceMap），逆向定位凭据 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)`。
+- `secret_leaks`：解析末尾 `//# sourceMappingURL=...`（外链带 query/hash、带 charset 内联 Base64、标准 v3 及 `sections` 分段索引 SourceMap），逆向定位凭据 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)`。行列均为 0 基（与 SourceMap 规范一致）；无映射时 `orig*` 为 `null`。`ok` 仅在七类检查全部为空时为 `true`。
