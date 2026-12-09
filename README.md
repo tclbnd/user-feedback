@@ -41,3 +41,9 @@ node --test tests/test_basic.mjs
 - `sri_issues`：`core`/`provider`/`widget` 缺少强 SRI（`:missing`）、弱算法非 `sha384`/`sha512`（`:weak`）或摘要不匹配（`:mismatch`）；
 - `cycles`：`plugins[*].deps` 有向图所有基本简单环，旋转至字典序最小节点打头（`a->b->...->a`），去重升序；
 - `secret_leaks`：解析末尾 `//# sourceMappingURL=...`（外链带 query/hash、带 charset 内联 Base64、标准 v3 及 `sections` 分段索引 SourceMap），逆向定位凭据 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)`。
+  - 生成位置 `genLine` 为 1 基行号、`genCol` 为 0 基列；原始位置 `origLine` 为 1 基行号、`origCol` 为 0 基列；`kind` 取 `akia`/`ghp`/`tfp`/`sk`/`pem`/`jwt`。
+  - 同时从 bundle 命中点正向映射、从 `sourcesContent` 命中点反向归并生成位置，按七元组去重并按 `(bundleFile, genLine, genCol, origSource, origLine, origCol, kind)` 升序输出。
+
+## 性能基线（`bench`）
+
+`bench` 输出 `elapsed_s`（6 轮 × 140 次 clean + 6 次 audit 的总耗时）与 `rss_mib`（进程峰值驻留内存）。验收口径：`elapsed_s ≤ 0.45`、`rss_mib ≤ 180`。
