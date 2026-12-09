@@ -1,0 +1,11 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "设备目录",
+    "description": "<p><strong>数据目录</strong>与接入说明。</p>"
+  },
+  "servers": [
+    {"url": "https://api.portal.example/v1"},
+    {"url": "http://portal.example/v1"}
+  ]
+}

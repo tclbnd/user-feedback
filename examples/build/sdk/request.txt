@@ -1,0 +1,1 @@
+GET https://api.portal.example/v1/devices

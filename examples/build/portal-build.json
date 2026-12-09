@@ -1,0 +1,26 @@
+{
+  "pages": {
+    "catalog": {
+      "entry": {
+        "file": "pages/catalog.html",
+        "sri": "sha384-ugHGf5T3R4Nejnx03xd3WaONMZNgaIvfnbCGb/NICdjmQrVzZakjta2RxxZGiLer"
+      },
+      "examples": [
+        {
+          "file": "sdk/request.txt"
+        }
+      ],
+      "uses": [
+        "portal"
+      ]
+    }
+  },
+  "modules": [
+    {
+      "key": "portal",
+      "critical": true,
+      "file": "assets/portal.js",
+      "sri": "sha512-xXcJCeP5c8V/oTxinSNpCKq5fe5NCq9OH/nQyZ669j64KXD3pu/vzL7QYQlsFmYbofYZ1yB1VPw5efr/U+t+qg=="
+    }
+  ]
+}
