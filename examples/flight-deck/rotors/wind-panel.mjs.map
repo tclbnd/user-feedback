@@ -1,0 +1,1 @@
+{"version": 3, "sourceRoot": "../flight-src", "sources": ["wind-panel.ts"], "names": [], "mappings": "4BAA4B", "sourcesContent": ["export const windProfile = \"AGRO_KEY_7D2F4H6J9M1P3S5W\";"]}

@@ -1,0 +1,6 @@
+{
+  "flightPlans": [
+    {"cooperativeId":"rice-east","flightPlanId":"sector-2","missionCode":" dawn -- spray ","telemetrySinkUrl":"/ground/telemetry","weatherTileUrl":"/wind/tiles/2","flightModes":[" spraying ","RETURN","SPRAYING"],"geoDatum":" WGS84 ","nextSectors":["sector-1"],"pilotTipHtml":"<p class=\"wind\">阵风 &lt; 4 m/s</p>"},
+    {"cooperativeId":"rice-east","flightPlanId":"sector-1","missionCode":"DAWN-SPRAY","telemetrySinkUrl":"HTTPS://telemetry.paddy.example.org/uplink","sprayGuideUrl":"/guides/rice","nextSectors":["sector-2"]}
+  ]
+}

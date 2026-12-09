@@ -1,0 +1,11 @@
+{
+  "flightModules": {
+    "wind-panel": {
+      "bundlePath": "rotors/wind-panel.mjs",
+      "sri": "sha384-KUc/UyISEteR13grSf9XpHGuDPDv3fSVH/jZBSDUstOyu/13wDTXIm8F0t4KCdEY",
+      "supportingAssets": [
+        "tiles/wind-legend.json"
+      ]
+    }
+  }
+}
