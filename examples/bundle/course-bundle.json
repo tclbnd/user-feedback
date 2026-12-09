@@ -1,0 +1,29 @@
+{
+  "entries": {
+    "player": {
+      "file": "pages/player.html",
+      "integrity": "sha384-tTvUdaVkgOTUxfWGpmx3iTKeqvAPk2UeOazV7szzpuvJOsopXpM7JuNHEP3Ixa3D",
+      "imports": [
+        "quiz"
+      ]
+    }
+  },
+  "modules": {
+    "quiz": {
+      "file": "chunks/quiz.mjs",
+      "integrity": "sha384-o+ZO9HzWlapf5o6kWfWDaqS/TospLNCiPjn1K+rk37RVr6P2ObkW4ehXdWHgIRfd",
+      "imports": []
+    }
+  },
+  "lessons": {
+    "w1": {
+      "entry": "player",
+      "widgets": {
+        "quiz": "quiz"
+      },
+      "assets": [
+        "media/note.txt"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "units": [
+    {
+      "id": "intro",
+      "course": "cs101",
+      "launchUrl": "/lti/intro",
+      "lessonHtml": "<p>导学</p>",
+      "captionStyle": "color:navy"
+    }
+  ]
+}
