@@ -15,7 +15,10 @@ function domain(value) {
     /^[a-z\d.-]+$/i.test(value) && !value.endsWith(".") && publicName(value) ? value.toLowerCase() : null;
 }
 function authorized(host, domains) {
-  return domains.has(host);
+  for (const domain of domains) {
+    if (host === domain || host.endsWith("." + domain)) return true;
+  }
+  return false;
 }
 function address(value, domains) {
   if (typeof value !== "string" || value.length > 254 || controls.test(value)) return null;
@@ -93,8 +96,10 @@ function clean(input) {
     for (const [field, render] of [["html", (text) => cleanMarkup(text, mailTags)], ["style", cleanStyle]]) {
       if (!Object.hasOwn(template, field)) continue;
       const rendered = render(template[field]);
-      if (rendered !== template[field]) note(id, field, "rewritten_body_fields");
-      template[field] = rendered;
+      if (rendered !== template[field]) {
+        note(id, field, "rewritten_body_fields");
+        template[field] = rendered;
+      }
     }
     return [template];
   });

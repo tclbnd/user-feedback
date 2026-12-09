@@ -60,8 +60,40 @@ function checkIntegrity(value, required, bytes) {
 }
 
 function cycles(nodes) {
-  return [...nodes.keys()].filter((key) => nodes.get(key).has(key)).sort(compare)
-    .map((key) => [key, key]);
+  const seen = new Set();
+  const result = [];
+  const keys = [...nodes.keys()].sort(compare);
+  for (const start of keys) {
+    const path = [start];
+    const onPath = new Set([start]);
+    const visit = (node) => {
+      for (const next of nodes.get(node)) {
+        if (next === start) {
+          const cycle = [...path, start];
+          const signature = JSON.stringify(cycle);
+          if (!seen.has(signature)) {
+            seen.add(signature);
+            result.push(cycle);
+          }
+        } else if (!onPath.has(next) && compare(next, start) > 0) {
+          path.push(next);
+          onPath.add(next);
+          visit(next);
+          path.pop();
+          onPath.delete(next);
+        }
+      }
+    };
+    visit(start);
+  }
+  return result.sort((a, b) => {
+    const length = Math.min(a.length, b.length);
+    for (let index = 0; index < length; index++) {
+      const order = compare(a[index], b[index]);
+      if (order) return order;
+    }
+    return a.length - b.length;
+  });
 }
 
 export function inspect(catalog, entries) {

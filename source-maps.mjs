@@ -139,11 +139,22 @@ export function mappedSecrets(file, text, read) {
   const annotations = /^[ \t]*\/\/[#@][ \t]*sourceMappingURL[ \t]*=[ \t]*([^\s]+)[ \t]*\r?$|\/\*[#@]\s*sourceMappingURL\s*=\s*([^\s*]+)\s*\*\//gm;
   for (const match of text.matchAll(annotations)) reference = match[1] ?? match[2];
   if (!reference) return [];
-  if (!/^data:application\/json;base64,/i.test(reference)) return [];
   const loaded = load(reference, file, read);
   if (!object(loaded?.map) || loaded.map.version !== 3) return [];
   const found = new Map();
-  coordinates(loaded.map, 0, 0, file, found);
+  const sections = Array.isArray(loaded.map.sections) ? loaded.map.sections : null;
+  if (sections) {
+    for (const section of sections) {
+      const offset = section?.offset;
+      const lineOffset = Number.isInteger(offset?.line) && offset.line >= 0 ? offset.line : 0;
+      const columnOffset = Number.isInteger(offset?.column) && offset.column >= 0 ? offset.column : 0;
+      if (object(section.map) && section.map.version === 3) {
+        coordinates(section.map, lineOffset, columnOffset, file, found);
+      }
+    }
+  } else {
+    coordinates(loaded.map, 0, 0, file, found);
+  }
   return [...found.values()].sort((a, b) => a.gen_line - b.gen_line || a.gen_col - b.gen_col ||
     compare(a.kind, b.kind) || compare(a.orig_source, b.orig_source) || a.orig_line - b.orig_line);
 }
