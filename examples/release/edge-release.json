@@ -1,0 +1,15 @@
+{
+  "worker": {
+    "file": "edge/relay.mjs",
+    "integrity": "sha384-OkJJ8llT62ZPTigdzeSEXL+K3VOt0E7U3oxzZgekKgHVeLnl4lJ3VrNfyZW3CLYE",
+    "imports": [
+      "status"
+    ]
+  },
+  "middleware": {
+    "status": {
+      "file": "edge/status.mjs",
+      "critical": true
+    }
+  }
+}

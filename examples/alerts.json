@@ -1,0 +1,17 @@
+{
+  "routes": [
+    {"id": "forecast", "from": "/news/current", "to": "https://bulletin.example.test/coast", "mode": "rewrite", "access": "public"},
+    {"id": "closure", "from": "/closures/*", "to": "https://bulletin.example.test/road-closure", "mode": "redirect", "access": "public"},
+    {"id": "staff", "from": "/news/staff/*", "to": "https://bulletin.example.test/staff", "mode": "rewrite", "access": "authenticated"}
+  ],
+  "cache": [
+    {"path": "/news/current", "ttl": 120, "vary": ["Accept-Language"], "query": ["region", "edition"]},
+    {"path": "/news/*", "ttl": 120},
+    {"path": "/closures/*", "ttl": 60}
+  ],
+  "responseHeaders": {"X-District": "harbor", "X-Original-URL": "outdated"},
+  "fallbacks": {"maintenance": {
+    "markup": "<p>路线公告暂停发布<!--旧版本--!><strong>请稍候</strong>。<a href=\"/status\">查看状态</a></p>",
+    "style": "color: navy; text-align: center"
+  }}
+}
