@@ -119,13 +119,57 @@ function tagEnd(html, start) {
   return -1;
 }
 
+const namedColor = /^[a-z]+$/i;
+const hexColor = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const rgbColor = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(0|1|0?\.\d+)\s*)?\)$/i;
+const hslColor = /^hsla?\(\s*(\d{1,3})(?:deg)?\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%\s*(?:,\s*(0|1|0?\.\d+)\s*)?\)$/i;
+const fontWeight = /^(?:normal|bold|bolder|lighter|[1-9]\d{2})$/i;
+const textDecorationToken = /^(?:underline|line-through|none)$/i;
+
+function safeColor(value) {
+  if (namedColor.test(value) || hexColor.test(value)) return value.toLowerCase();
+  const rgb = rgbColor.exec(value);
+  if (rgb) {
+    const [, r, g, b, a] = rgb;
+    if ([r, g, b].some((n) => Number(n) > 255)) return null;
+    return a === undefined ? `rgb(${Number(r)},${Number(g)},${Number(b)})`
+      : `rgba(${Number(r)},${Number(g)},${Number(b)},${a})`;
+  }
+  const hsl = hslColor.exec(value);
+  if (hsl) {
+    const [, h, s, l, a] = hsl;
+    if (Number(h) > 360 || Number(s) > 100 || Number(l) > 100) return null;
+    return a === undefined ? `hsl(${Number(h)},${Number(s)}%,${Number(l)}%)`
+      : `hsla(${Number(h)},${Number(s)}%,${Number(l)}%,${a})`;
+  }
+  return null;
+}
+
 function safeStyle(value, drop) {
   const safe = [];
   for (const declaration of value.split(';')) {
-    if (!declaration.trim()) continue;
-    const color = /^\s*color\s*:\s*([a-z]+)\s*$/i.exec(declaration);
-    if (color) safe.push('color:' + color[1].toLowerCase());
-    else drop();
+    const trimmed = declaration.trim();
+    if (!trimmed) continue;
+    const match = /^([a-z-]+)\s*:\s*(.+)$/i.exec(trimmed);
+    if (!match) { drop(); continue; }
+    const property = match[1].toLowerCase();
+    const rawValue = match[2].trim();
+    if (property === 'color' || property === 'background-color') {
+      const color = safeColor(rawValue);
+      if (color) safe.push(property + ':' + color);
+      else drop();
+    } else if (property === 'font-weight') {
+      if (fontWeight.test(rawValue)) safe.push(property + ':' + rawValue.toLowerCase());
+      else drop();
+    } else if (property === 'text-decoration') {
+      const tokens = rawValue.split(/\s+/).filter(Boolean);
+      if (tokens.length && tokens.every((token) => textDecorationToken.test(token)) &&
+          tokens.some((token) => /^(?:underline|line-through)$/i.test(token))) {
+        safe.push(property + ':' + tokens.map((token) => token.toLowerCase()).join(' '));
+      } else drop();
+    } else {
+      drop();
+    }
   }
   return safe.join(';');
 }
@@ -141,7 +185,7 @@ function renderOpeningTag(tag, source, drop) {
     const value = quoted ?? single ?? bare ?? '';
     if (tag === 'a' && key === 'href') {
       const url = decodeLink(value);
-      if (publicHttps(url) && url.endsWith('/')) attrs.set(key, url);
+      if (publicHttps(url)) attrs.set(key, url);
       else drop();
     } else if (key === 'title') {
       attrs.set(key, decodeEntities(value));
@@ -328,7 +372,7 @@ const offsetBy = (base, offset) => ({
   line: base.line + offset.line, column: offset.column + (offset.line === 0 ? base.column : 0),
 });
 
-function mapPositions(map, origin, end, report) {
+function collectMapFindings(map, origin, end, report) {
   if (map?.version !== 3) return;
   const sources = list(map.sources);
   const credentials = list(map.sourcesContent).map((content) => {
@@ -373,18 +417,49 @@ function mapPositions(map, origin, end, report) {
   }
 }
 
+function mapPositions(map, origin, end, report) {
+  if (map?.version !== 3) return;
+  if (Array.isArray(map.sections)) {
+    for (const section of map.sections) {
+      const submap = section && section.map;
+      if (!submap || submap.version !== 3) continue;
+      collectMapFindings(submap, section.offset ?? { line: 0, column: 0 }, end, report);
+    }
+    return;
+  }
+  collectMapFindings(map, origin, end, report);
+}
+
 function sourceMap(file, code, read) {
   let last;
   const directive = /^[\t ]*\/\/[#@][\t ]*sourceMappingURL[\t ]*=[\t ]*(\S+)[\t ]*\r?$|\/\*[#@]\s*sourceMappingURL\s*=\s*([^\s*]+)\s*\*\//gm;
   for (const match of code.matchAll(directive)) last = match[1] ?? match[2];
   if (!last) return null;
-  const inline = /^data:application\/json;base64,([\w+/=]+)$/i.exec(last);
-  if (inline) return JSON.parse(Buffer.from(inline[1], 'base64').toString('utf8'));
+  if (/^data:/i.test(last)) {
+    const base64 = /;base64,([\w+/=]+)$/i.exec(last);
+    if (!base64) return null;
+    try { return JSON.parse(Buffer.from(base64[1], 'base64').toString('utf8')); }
+    catch { return null; }
+  }
   const ref = decodeURIComponent(last);
   if (!ref || ref.startsWith('/') || /[:\\\u0000-\u001f]/.test(ref)) return null;
   const target = path.posix.join(path.posix.dirname(file), ref);
   const body = read(target);
   return body ? JSON.parse(body.toString('utf8')) : null;
+}
+
+const compareCycle = (a, b) => {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const order = compare(a[i], b[i]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+};
+
+function orderedCycles(cycles) {
+  const unique = new Map(cycles.map((cycle) => [JSON.stringify(cycle), cycle]));
+  return [...unique.values()].sort(compareCycle);
 }
 
 const uniqueSorted = (rows, fields) => {
@@ -420,15 +495,15 @@ function auditBuild(root) {
     const body = read(file);
     if (!body) broken.push({ entry, ref: string(file), reason: 'missing_file' });
     else {
-      const digest = /^(sha256|sha384|sha512)-(.*)$/s.exec(string(integrity).trim());
-      if (strong && (!digest || digest[1] === 'sha256' || !/^[A-Za-z0-9+/]+={0,2}$/.test(digest[2]))) {
+      const integrityMatch = /^(sha256|sha384|sha512)-([A-Za-z0-9+/]+={0,2})$/s.exec(string(integrity).trim());
+      if (strong && !(integrityMatch && (integrityMatch[1] === 'sha384' || integrityMatch[1] === 'sha512'))) {
         sri.push({ entry, file, reason: 'weak_or_missing_sri' });
       }
-      if (digest) {
-        const [_, algorithm, expected] = digest;
+      if (integrityMatch) {
+        const [, algorithm, expected] = integrityMatch;
         const key = JSON.stringify([file, algorithm]);
         if (!digests.has(key)) digests.set(key, createHash(algorithm).update(body).digest('base64'));
-        if (algorithm === 'sha256' && digests.get(key) !== expected) sri.push({ entry, file, reason: 'mismatch' });
+        if (digests.get(key) !== expected) sri.push({ entry, file, reason: 'mismatch' });
       }
     }
     for (const dep of list(deps)) {
@@ -455,14 +530,14 @@ function auditBuild(root) {
     orphan_assets: [...files].filter((file) => isAsset(file) && !referenced.has(file)).sort(compare),
     broken_refs: uniqueSorted(broken, ['entry', 'ref', 'reason']),
     sri_failures: uniqueSorted(sri, ['entry', 'reason', 'file']),
-    import_cycles: simpleCycles(graph),
+    import_cycles: orderedCycles(simpleCycles(graph)),
     secret_findings: uniqueSorted(findings, ['gen_file', 'gen_line', 'gen_col', 'kind', 'orig_source', 'orig_line']),
   };
 }
 
 const secretPatterns = [...commonSecrets, ['registration_secret', /\breg_demo_[a-z0-9]{20,}\b/]];
 const manifestName = 'sdk-release.ndjson';
-const isAsset = (file) => /^(?:browser|worker|metadata)\//.test(file) && /\.(?:[cm]?js|css|json|html|wasm|map)$/i.test(file);
+const isAsset = (file) => /^(?:browser|worker|metadata)\//.test(file) && /\.(?:[cm]?js|css|json|html|wasm)$/i.test(file);
 const readJournal = (text) => text.split(/\r?\n/).filter((line) => line.trim()).map((line) => record(JSON.parse(line)));
 const signingAlgorithms = new Set(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA']);
 const endpointAllowed = (url) => publicHttps(url) && !url.includes('#');
@@ -545,10 +620,12 @@ function cleanJournal(input) {
     const key = registrationKey(row);
     const registration = byKey.get(key);
     const stateKey = JSON.stringify([key, phase, state]);
-    const field = phase === 'login' ? 'redirect_uris' : 'post_logout_redirect_uris';
-    const eligible = registration?.enabled && registration.metadata[field].includes(redirect_uri) &&
+    const phaseName = string(phase);
+    const field = phaseName === 'login' ? 'redirect_uris' : 'post_logout_redirect_uris';
+    const eligible = registration?.enabled && (phaseName === 'login' || phaseName === 'logout') &&
+      registration.metadata[field].includes(redirect_uri) &&
       registration.metadata.issuer === issuer && /^[a-zA-Z0-9_-]{16,128}$/.test(string(state)) &&
-      expected_state === state && !seenStates.has(stateKey) && validId(request_id) && phase === 'login';
+      expected_state === state && !seenStates.has(stateKey) && validId(request_id);
     if (!eligible) count('callback', (validId(request_id) ? request_id : 'callback') + ':rejected');
     else {
       seenStates.add(stateKey);
