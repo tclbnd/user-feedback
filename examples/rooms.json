@@ -1,0 +1,24 @@
+{
+  "rooms": [
+    {
+      "id": "studio-main",
+      "region": "cn-east",
+      "ingestUrl": "wss://live.example.com/push/main",
+      "playbackUrl": "https://cdn.example.com/hls/main.m3u8",
+      "tokenAlg": "eddsa",
+      "corsOrigins": [
+        "https://studio.example.com"
+      ],
+      "signalHeaders": {
+        "X-Room": "studio-main"
+      },
+      "noticeHtml": "<p>Live stream ready</p>",
+      "overlayCss": "color: #ffffff; font-weight: 600",
+      "streams": [
+        {
+          "streamKeyAlias": "main-hd"
+        }
+      ]
+    }
+  ]
+}
