@@ -1,0 +1,14 @@
+{
+  "senderDomains": ["accounts.example.test"],
+  "templates": [{
+    "id": "statement",
+    "envelope": {
+      "from": "billing@accounts.example.test",
+      "replyTo": "help@accounts.example.test",
+      "subject": "Monthly statement",
+      "headers": {"X-Department": "Finance"}
+    },
+    "links": {"unsubscribe": "https://preferences.example.test/subscriptions"},
+    "html": "<table><tr><td style=\"color: navy\">Monthly statement</td></tr></table><!-- draft -->"
+  }]
+}
