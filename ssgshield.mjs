@@ -1,14 +1,7 @@
 import { cleanHtml, list, object, record, safeUrl, scrubKeys } from "./policy.mjs";
+import { expandShortcodes } from "./shortcodes.mjs";
 import { releaseReport } from "./release.mjs";
 import { launch } from "./cli.mjs";
-
-function expandShortcodes(body) {
-  return {
-    markup: body.replace(/\{\{<\s*(\/?)note\s*>\}\}/g,
-      (_, close) => close ? "</blockquote>" : "<blockquote>"),
-    refused: 0,
-  };
-}
 
 function clean(raw) {
   const config = object(raw);
@@ -27,8 +20,8 @@ function clean(raw) {
     }
     for (const [target, field] of [[frontmatter, "summary"], [article, "body"]]) {
       if (!Object.hasOwn(target, field)) continue;
-      const expanded = typeof target[field] === "string"
-        ? expandShortcodes(target[field]) : { markup: "", refused: 0 };
+      if (typeof target[field] !== "string") continue;
+      const expanded = expandShortcodes(target[field]);
       const markup = cleanHtml(expanded.markup);
       if (expanded.refused) {
         report.blocked_shortcodes += expanded.refused;
