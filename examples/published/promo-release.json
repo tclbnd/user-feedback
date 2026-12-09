@@ -1,0 +1,27 @@
+{
+  "entries": {
+    "landing": {
+      "file": "pages/sunrise.html",
+      "integrity": "sha384-Jdi5CDs1uzFnExEgqdBeOjHQalJZGTW/DpdoaL/MGEcAL5n6kUyzn7NTOBQvZcjn",
+      "imports": [
+        "offer"
+      ]
+    }
+  },
+  "activities": {
+    "sunrise": {
+      "entry": "landing",
+      "components": {
+        "popup": "offer"
+      },
+      "media": [
+        "media/badge.txt"
+      ]
+    }
+  },
+  "modules": {
+    "offer": {
+      "file": "chunks/popup.mjs"
+    }
+  }
+}

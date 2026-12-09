@@ -1,0 +1,28 @@
+{
+  "activities": [
+    {
+      "id": "sunrise",
+      "market": "north",
+      "buttonUrl": "/claim/morning",
+      "posterUrl": "https://media.example.com/posters/sunrise.jpg",
+      "copyHtml": "<p>晨间优惠，<strong>每人一张</strong></p>",
+      "badgeStyle": "color:gold;font-weight:700;text-align:center",
+      "coupons": [
+        {
+          "code": "SUNRISE-24"
+        }
+      ]
+    },
+    {
+      "id": "later",
+      "market": "north",
+      "buttonUrl": "/claim/evening",
+      "copyHtml": "<p>晚间优惠</p>",
+      "coupons": [
+        {
+          "code": "LATER-24"
+        }
+      ]
+    }
+  ]
+}
