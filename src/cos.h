@@ -34,8 +34,11 @@ typedef struct { const char *at, *end; } Cursor;
 typedef struct {
     uint64_t docs, active, postings, returned, scored, pruned;
 } Stats;
+typedef void (*cos_result_cb)(void *, uint64_t, uint32_t, uint32_t, double);
 
+int cos_search(const char *, const char *, const char *, cos_result_cb, void *, Stats *);
 int cos_open(const char *, const char *, Mapping *, Cursor *, Header *);
+int cos_validate_entries(Cursor *, size_t, size_t);
 void cos_close(Mapping *);
 const Row *cos_row(Cursor *, size_t, int);
 const Query *cos_query(Cursor *, size_t);

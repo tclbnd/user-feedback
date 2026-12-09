@@ -2,9 +2,6 @@
 import argparse
 import ctypes as C
 import json
-import math
-import mmap
-import struct
 import os
 from pathlib import Path
 import resource
@@ -17,6 +14,19 @@ U32 = C.c_uint32
 LIB = C.CDLL(str(Path(__file__).with_name("libcoscore.dylib")))
 LIB.cos_gen.argtypes = [C.c_char_p] * 3 + [C.c_uint] * 6
 LIB.cos_shape.argtypes = [C.c_char_p, C.POINTER(U64), C.POINTER(U64)]
+LIB.cos_shape.restype = C.c_int
+
+
+class Stats(C.Structure):
+    _fields_ = [(name, U64) for name in
+                ("docs", "active", "postings", "returned", "scored", "pruned")]
+
+
+RESULT_CB = C.CFUNCTYPE(None, C.c_void_p, C.c_uint64, C.c_uint32, C.c_uint32, C.c_double)
+LIB.cos_search.argtypes = [
+    C.c_char_p, C.c_char_p, C.c_char_p, RESULT_CB, C.c_void_p, C.POINTER(Stats)
+]
+LIB.cos_search.restype = C.c_int
 
 
 def check(status):
@@ -34,124 +44,33 @@ def generate(folder, docs, vocab, updates, queries, top_k, seed):
     return paths
 
 
-HEADER = struct.Struct("<8sQQ")
-ROW = struct.Struct("<IIqQII")
-QUERY = struct.Struct("<IIqqQII")
-ENTRY = struct.Struct("<IId")
-ANY_TENANT = 2**32 - 1
-
-
-def load(path, magic, layout):
-    with open(path, "rb") as file:
-        if os.fstat(file.fileno()).st_size < HEADER.size:
-            raise ValueError("ERR_FORMAT")
-        with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as source:
-            name, count, vocab = HEADER.unpack_from(source)
-            if name != magic or not 1 <= vocab <= 1000000 or count > 1000000:
-                raise ValueError("ERR_FORMAT")
-            pos = HEADER.size
-            records = []
-            for _ in range(count):
-                if pos + layout.size > len(source):
-                    raise ValueError("ERR_FORMAT")
-                meta = layout.unpack_from(source, pos)
-                pos += layout.size
-                nnz = meta[-2]
-                if nnz > 256 or pos + nnz * ENTRY.size > len(source):
-                    raise ValueError("ERR_FORMAT")
-                vector = {}
-                last = -1
-                for _ in range(nnz):
-                    term, reserved, weight = ENTRY.unpack_from(source, pos)
-                    pos += ENTRY.size
-                    if not last < term < vocab or reserved or not math.isfinite(weight):
-                        raise ValueError("ERR_FORMAT")
-                    vector[term] = weight
-                    last = term
-                records.append((meta, vector))
-            if pos != len(source):
-                raise ValueError("ERR_FORMAT")
-            return vocab, records
-
-
-def magnitude(vector):
-    return math.sqrt(sum(x * x for x in vector.values()))
-
-
 def search(corpus, updates, queries):
     start = time.perf_counter()
-    count, slots = U64(), U64()
-    check(LIB.cos_shape(os.fsencode(queries), C.byref(count), C.byref(slots)))
-    vocab, original = load(corpus, b"COSDOC1\0", ROW)
-    live, norms = {}, {}
-    previous = 0
-    for (id_, tenant, stamp, tags, _, op), vector in original:
-        if id_ <= previous or tenant >= 16 or op:
-            raise ValueError("ERR_FORMAT")
-        previous = id_
-        live[id_] = tenant, stamp, tags, vector
-        norms[id_] = magnitude(vector)
-    if updates:
-        log_vocab, log = load(updates, b"COSUPD1\0", ROW)
-        if log_vocab != vocab:
-            raise ValueError("ERR_FORMAT")
-        for (id_, tenant, stamp, tags, nnz, op), vector in log:
-            if not id_ or tenant >= 16 or op > 1 or (op and (tenant or stamp or tags or nnz)):
-                raise ValueError("ERR_FORMAT")
-            if op:
-                live.pop(id_, None)
-            else:
-                live[id_] = tenant, stamp, tags, vector
-                norms.setdefault(id_, magnitude(vector))
-    query_vocab, batch = load(queries, b"COSQRY1\0", QUERY)
-    if query_vocab != vocab:
-        raise ValueError("ERR_FORMAT")
-    postings = {}
-    tenants = [[] for _ in range(16)]
-    ordered = sorted(live)
-    total = 0
-    for id_ in ordered:
-        tenant, stamp, tags, vector = live[id_]
-        if not norms[id_]:
-            continue
-        tenants[tenant].append(id_)
-        for term, value in vector.items():
-            if value:
-                postings.setdefault((term, tenant), []).append((id_, value))
-                total += 1
-    rows, scored = [], 0
-    for (k, tenant, low, high, tags, _, _), query in batch:
-        norm = magnitude(query)
-        if not norm or not k:
-            rows.append([])
-            continue
-        groups = range(16) if tenant == ANY_TENANT else (tenant,)
-        candidates = {}
-        for term, weight in query.items():
-            if not weight:
-                continue
-            q = weight / norm
-            for group in groups:
-                for id_, value in postings.get((term, group), ()):
-                    _, stamp, doc_tags, _ = live[id_]
-                    if low <= stamp <= high and doc_tags & tags == tags:
-                        candidates[id_] = candidates.get(id_, 0.0) + q * (value / norms[id_])
-        scored += len(candidates)
-        if sum(value > 0 for value in candidates.values()) < k:
-            eligible = ordered if tenant == ANY_TENANT else tenants[tenant]
-            zeros = 0
-            for id_ in eligible:
-                _, stamp, doc_tags, _ = live[id_]
-                if norms[id_] and low <= stamp <= high and doc_tags & tags == tags:
-                    if candidates.setdefault(id_, 0.0) == 0.0:
-                        zeros += 1
-                        if zeros == k:
-                            break
-        hits = sorted(candidates.items(), key=lambda entry: -entry[1])
-        rows.append([(id_, max(-1.0, min(1.0, value))) for id_, value in hits[0:k]])
-    return dict(ok=True, docs=len(original), active=len(live), postings=total, scored=scored,
-                pruned=0, returned=sum(map(len, rows)), queries=count.value,
-                seconds=time.perf_counter() - start, results=rows)
+    count = U64()
+    check(LIB.cos_shape(os.fsencode(queries), C.byref(count), U64()))
+
+    rows = [[] for _ in range(count.value)]
+
+    @RESULT_CB
+    def callback(_context, query_index, doc_id, _doc_index, score):
+        rows[query_index].append((int(doc_id), float(score)))
+
+    stats = Stats()
+    update_path = os.fsencode(updates) if updates else None
+    check(LIB.cos_search(os.fsencode(corpus), update_path, os.fsencode(queries),
+                         callback, None, C.byref(stats)))
+    return {
+        "ok": True,
+        "docs": stats.docs,
+        "active": stats.active,
+        "postings": stats.postings,
+        "scored": stats.scored,
+        "pruned": stats.pruned,
+        "returned": stats.returned,
+        "queries": count.value,
+        "seconds": time.perf_counter() - start,
+        "results": rows,
+    }
 
 
 def peak_rss():

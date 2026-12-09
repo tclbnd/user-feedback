@@ -2,7 +2,7 @@ CC ?= clang
 PYTHON ?= python3
 CFLAGS := -std=c11 -ffp-contract=off -O3 -Wall -Wextra -Wpedantic
 ASAN_FLAGS := -std=c11 -ffp-contract=off -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer
-SOURCES := src/data.c
+SOURCES := src/data.c src/search.c
 HEADERS := $(wildcard src/*.h)
 LIB := libcoscore.dylib
 

@@ -39,7 +39,7 @@ void cos_close(Mapping *map) {
     *map = (Mapping){0};
 }
 
-static int entries(Cursor *c, size_t nnz, size_t vocab) {
+int cos_validate_entries(Cursor *c, size_t nnz, size_t vocab) {
     if (nnz > COS_MAX_TERMS || (size_t)(c->end - c->at) < nnz * sizeof(Entry)) return 0;
     const Entry *values = (const Entry *)c->at;
     for (size_t i = 0; i < nnz; ++i) {
@@ -56,7 +56,7 @@ const Row *cos_row(Cursor *c, size_t vocab, int log) {
     c->at += sizeof *row;
     if (!row->id || row->tenant >= COS_TENANTS || row->op > (unsigned)log ||
         (row->op && (row->nnz || row->tenant || row->stamp || row->tags)) ||
-        !entries(c, row->nnz, vocab)) return NULL;
+        !cos_validate_entries(c, row->nnz, vocab)) return NULL;
     return row;
 }
 
@@ -65,7 +65,7 @@ const Query *cos_query(Cursor *c, size_t vocab) {
     const Query *q = (const Query *)c->at;
     c->at += sizeof *q;
     if (q->k > COS_MAX_K || (q->tenant >= COS_TENANTS && q->tenant != UINT32_MAX) ||
-        q->lo > q->hi || q->reserved || !entries(c, q->nnz, vocab)) return NULL;
+        q->lo > q->hi || q->reserved || !cos_validate_entries(c, q->nnz, vocab)) return NULL;
     return q;
 }
 
