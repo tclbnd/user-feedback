@@ -1,0 +1,16 @@
+{
+  "entries": {
+    "today": {
+      "file": "reader/home.html",
+      "integrity": "sha256-pRqaHuj9ZgNxV9KrwpzmgQyHWMUL1Us9V3oQyF3ZqrI=",
+      "imports": [
+        "morning"
+      ]
+    }
+  },
+  "modules": {
+    "morning": {
+      "file": "assets/morning.js"
+    }
+  }
+}

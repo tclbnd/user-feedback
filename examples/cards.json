@@ -1,0 +1,13 @@
+{
+  "channels": {
+    "evening": {
+      "attachments": [
+        {"label": "本地附件占位", "url": "https://[::ffff:127.0.0.3]/edition"},
+        {"label": "节目附件", "url": "https://audio.bay.example/evening"}
+      ],
+      "aliases": {"night": "late"},
+      "merges": {"late": "night"},
+      "cardHtml": "<p>晚间<!-- 隐藏说明 --!><strong>推荐</strong><iframe>旧版框架</iframe></p>"
+    }
+  }
+}

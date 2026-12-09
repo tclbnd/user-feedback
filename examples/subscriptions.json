@@ -1,0 +1,12 @@
+{
+  "channels": {
+    "morning": {
+      "subscriptions": [
+        {"name": "晨讯", "format": "rss", "url": "https://feeds.bay.example/daily"},
+        {"name": "旧版", "format": "atom", "url": "http://feeds.bay.example/old"}
+      ],
+      "summaryHtml": "<p>晨间<strong>速览</strong></p>",
+      "cardHtml": "<a href=\"https://reader.bay.example/morning\">打开晨讯</a>"
+    }
+  }
+}
