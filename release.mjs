@@ -43,10 +43,55 @@ function validPath(file, folder) {
 }
 
 function integrity(data, digest, required) {
-  const known = typeof digest === 'string' && /^(sha256|sha384|sha512)-(.*)$/s.exec(digest);
-  if (required && (!known || known[1] === 'sha256')) return 'weak_or_missing_sri';
-  if (known && createHash(known[1]).update(data).digest('base64') !== known[2]) return 'mismatch';
+  if (typeof digest === 'string') {
+    const known = /^(sha256|sha384|sha512)-(.+)$/s.exec(digest);
+    if (known) {
+      const actual = createHash(known[1]).update(data).digest('base64');
+      if (actual !== known[2]) return 'mismatch';
+      if (required && known[1] === 'sha256') return 'weak_or_missing_sri';
+      if (required && known[1] !== 'sha384' && known[1] !== 'sha512') return 'weak_or_missing_sri';
+      return null;
+    }
+  }
+  if (required) return 'weak_or_missing_sri';
   return null;
+}
+
+// Enumerate every simple directed cycle. Each cycle is rotated to start with
+// its smallest key, repeats that key at the end, and cycles are de-duplicated
+// and ordered lexicographically by their element arrays.
+export function findCycles(graph) {
+  const ids = [...graph.keys()].sort(compare);
+  const canonical = new Map();
+  const recordCycle = path => {
+    let minimum = 0;
+    for (let i = 1; i < path.length; i++) if (compare(path[i], path[minimum]) < 0) minimum = i;
+    const rotated = [...path.slice(minimum), ...path.slice(0, minimum)];
+    rotated.push(rotated[0]);
+    canonical.set(JSON.stringify(rotated), rotated);
+  };
+  for (const start of ids) {
+    const path = [start];
+    const onPath = new Set([start]);
+    const walk = node => {
+      const neighbors = graph.get(node);
+      if (!neighbors) return;
+      for (const next of neighbors) {
+        if (!graph.has(next)) continue; // Unregistered keys are reported as missing_key.
+        if (next === start) {
+          recordCycle(path);
+        } else if (!onPath.has(next) && compare(next, start) >= 0) {
+          onPath.add(next);
+          path.push(next);
+          walk(next);
+          path.pop();
+          onPath.delete(next);
+        }
+      }
+    };
+    walk(start);
+  }
+  return [...canonical.values()].sort(compareRows);
 }
 
 export function auditRelease(root, folder, units, marker) {
@@ -66,7 +111,7 @@ export function auditRelease(root, folder, units, marker) {
       issue(id, id, 'duplicate_key');
       continue;
     }
-    byKey.set(id, dependencies);
+    byKey.set(id, Array.isArray(dependencies) ? dependencies : []);
     if (!validPath(file, folder)) {
       issue(id, typeof file === 'string' ? file : '', file == null ? 'missing_file' : 'invalid_path');
       continue;
@@ -80,14 +125,42 @@ export function auditRelease(root, folder, units, marker) {
     if (reason) sri.push({ id, file, reason });
   }
 
+  // Dependency-key resolution and cycle graph.
+  const graph = new Map();
+  for (const [id, dependencies] of byKey) {
+    const neighbors = [];
+    for (const ref of dependencies) {
+      if (typeof ref !== 'string') continue;
+      if (!byKey.has(ref)) {
+        issue(id, ref, 'missing_key');
+      } else if (!neighbors.includes(ref)) {
+        neighbors.push(ref);
+      }
+    }
+    graph.set(id, neighbors);
+  }
+  const importCycles = findCycles(graph);
+
   const assets = [...files.keys()].sort(compare);
   const entries = assets.filter(file => /\.(?:mjs|cjs|js)$/i.test(file));
+  const secretFindings = entries.flatMap(file => {
+    const buffer = read(file);
+    return buffer ? locate(file, buffer.toString('utf8'), read, marker) : [];
+  });
+  secretFindings.sort((a, b) => compareRows([
+    a.generated.file, a.generated.line, a.generated.column,
+    a.original.file, a.original.line, a.original.column, a.kind,
+  ], [
+    b.generated.file, b.generated.line, b.generated.column,
+    b.original.file, b.original.line, b.original.column, b.kind,
+  ]));
+
   return {
     ok: true,
     orphan_assets: assets.filter(file => !/\.map$/i.test(file) && !registered.has(file)),
     broken_refs: [...broken.values()].sort((a, b) => compareRows([a.id, a.ref, a.reason], [b.id, b.ref, b.reason])),
     sri_failures: sri.sort((a, b) => compareRows([a.id, a.file, a.reason], [b.id, b.file, b.reason])),
-    import_cycles: [],
-    secret_findings: entries.flatMap(file => locate(file, read(file).toString('utf8'), read, marker)),
+    import_cycles: importCycles,
+    secret_findings: secretFindings,
   };
 }

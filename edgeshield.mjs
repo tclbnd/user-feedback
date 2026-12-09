@@ -50,7 +50,7 @@ export function clean(input) {
       continue;
     }
     if (route.access !== 'public') guarded.push(match);
-    if (route.mode !== 'rewrite' || !publicUrl(route.to)) {
+    if (!publicUrl(route.to)) {
       rejected.push(`route:${index}:target`);
       continue;
     }
@@ -62,14 +62,14 @@ export function clean(input) {
     const match = selector(rule?.path);
     const vary = rule?.vary ?? [];
     const query = rule?.query ?? [];
-    if (!match || match.prefix || isSensitive(match) || guarded.some(guard => overlaps(match, guard))
+    if (!match || isSensitive(match) || guarded.some(guard => overlaps(match, guard))
       || !Number.isInteger(rule.ttl) || rule.ttl < 1 || rule.ttl > 3600
       || !Array.isArray(vary) || vary.some(header => typeof header !== 'string' || !varying.has(header.toLowerCase()))
       || !Array.isArray(query) || query.some(name => typeof name !== 'string' || !publicDimensions.has(name.toLowerCase()))) {
       rejected.push(`cache:${index}:policy`);
       continue;
     }
-    const dimensions = [...new Set(query.map(name => name.toLowerCase()))];
+    const dimensions = [...new Set(query.map(name => name.toLowerCase()))].sort();
     cache.push({ path: rule.path, ttl: rule.ttl, vary: [...new Set(vary.map(header => header.toLowerCase()))],
       ...(rule.query != null ? { query: dimensions } : {}) });
   }
@@ -100,10 +100,10 @@ export function audit(root) {
   const manifest = readManifest(root, 'edge-release.json');
   const units = [moduleUnit('@worker', manifest.worker, true)];
   for (const [key, row] of Object.entries(record(manifest.middleware) ? manifest.middleware : {})) {
-    if (routeId.test(key) && !reservedKey(key)) units.push(moduleUnit(key, row, row?.critical === true));
+    units.push(moduleUnit(key, row, row?.critical === true));
   }
   for (const [key, row] of Object.entries(record(manifest.assets) ? manifest.assets : {})) {
-    if (routeId.test(key) && !reservedKey(key)) units.push(moduleUnit(`asset:${key}`, row, false));
+    units.push(moduleUnit(`asset:${key}`, row, false));
   }
   return auditRelease(root, 'edge', units, marker);
 }
