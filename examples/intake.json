@@ -1,0 +1,28 @@
+{
+  "policies": [
+    {
+      "id": "photos",
+      "uploadUrl": "https://upload.example.test/claims/photos",
+      "callbackUrl": "https://receipts.example.test/received",
+      "maxBytes": 8388608,
+      "expiresSeconds": 480,
+      "mime": ["image/jpeg", "image/png"],
+      "extensions": [".jpg", ".png"],
+      "publicBucket": false,
+      "cors": ["https://claims.example.test"],
+      "headers": {"Content-Disposition": "attachment"},
+      "filenameNote": "<strong>Receipt photo</strong>",
+      "description": "<p style=\"color:blue\">Keep the original document.</p>"
+    },
+    {
+      "id": "unapproved",
+      "uploadUrl": "http://upload.example.test/claims/raw",
+      "maxBytes": 8388608,
+      "expiresSeconds": 480,
+      "mime": ["image/png"],
+      "extensions": [".png"],
+      "publicBucket": false,
+      "cors": []
+    }
+  ]
+}
