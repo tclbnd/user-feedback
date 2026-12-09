@@ -22,7 +22,7 @@ function benchmark(clean, audit, plan) {
     entries[plan.assetGroup] = assets;
     const sourceMap = Buffer.from(JSON.stringify({
       version: 3, sourceRoot: "fixture", sources: ["sample.ts"],
-      sourcesContent: ['const apiKey = "fixture_value_000";'], mappings: "AAAA",
+      sourcesContent: ['const api_key = "fixture_value_000";'], mappings: "AAAA",
     })).toString("base64");
     for (let i = 0; i < 191; i++) {
       const filename = "publish/part" + i + ".mjs";
