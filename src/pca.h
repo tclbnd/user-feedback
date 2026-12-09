@@ -24,5 +24,7 @@ typedef struct {
 
 int pca_audit_buffer(const double *rows, size_t n, size_t p, size_t k, pca_result_t *out);
 int pca_audit_file(const char *path, size_t k, pca_result_t *out);
+/* Streaming file audit; chunk_rows is a hint (0 selects the default). */
+int pca_audit_file_ex(const char *path, size_t k, size_t chunk_rows, pca_result_t *out);
 
 #endif
