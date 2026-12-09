@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp/
+.bench_tmp.bin
+tlsrec
+tlsrec_asan
+*.dSYM/
