@@ -6,6 +6,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "chunkstream_asan"
 
+# Keep temp files inside the workspace so restricted sandboxes that block
+# the system temp directory still work.
+_WORK_TMP = ROOT.parent / "tmp"
+_WORK_TMP.mkdir(parents=True, exist_ok=True)
+tempfile.tempdir = str(_WORK_TMP)
+
 
 def make_chunked(parts, ext=False):
     out = bytearray()
