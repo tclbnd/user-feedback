@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "main": {
+      "file": "checkout.mjs",
+      "integrity": "sha256-aAKlBB2w5NU6XFtx1vlXvNGfdkeV+8x3rGeWLCs1Hxc=",
+      "imports": []
+    }
+  }
+}

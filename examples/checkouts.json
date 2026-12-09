@@ -1,0 +1,26 @@
+{
+  "checkouts": [
+    {
+      "id": "co-main",
+      "merchant": "shop-global",
+      "notifyUrl": "https://pay.example.com/webhook/v2",
+      "returnUrl": "/orders/done",
+      "cancelUrl": "/orders/cancel",
+      "signatureAlg": "hmac-sha256",
+      "allowedCurrencies": [
+        "USD",
+        "EUR"
+      ],
+      "merchantHeaders": {
+        "X-Merchant": "shop-global"
+      },
+      "checkoutNoticeHtml": "<p>Order protected</p>",
+      "themeCss": "color: #111827; font-weight: 600",
+      "items": [
+        {
+          "skuCode": "BAG-2026"
+        }
+      ]
+    }
+  ]
+}

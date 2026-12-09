@@ -1,0 +1,39 @@
+# payguard
+
+面向跨境电商收银台结账配置的安全净化器与收银台 SDK 静态分包审计工具。需要 Node.js 20+，无第三方依赖。
+
+```sh
+node --test tests/test_basic.mjs
+node payguard.mjs clean examples/checkouts.json
+node payguard.mjs audit examples/checkout-dist
+node payguard.mjs bench examples/checkouts.json examples/checkout-dist
+```
+
+## 1. 收银台配置净化与商户拓扑核查（`clean` / `cleanCheckouts`）
+
+输入为 JSON 对象（含 `checkouts` 数组），递归净化并统计 `removed: { addresses, currencies, headers, keys, policies }`：
+- **原型链键剥离**：递归删除 `__proto__`、`constructor`、`prototype` 并计入 `removed.keys`，不得污染对象原型。
+- **差异化端点校验**：
+  - `notifyUrl`（服务端异步支付通知）：仅允许安全公网 `https://` 地址，拒绝相对路径；
+  - `returnUrl`、`cancelUrl`（结账回跳地址）：允许安全站内相对路径（单 `/` 开头、不含 `//`、反斜杠、控制/零宽字符及多层 URL 编码后的 `.`/`..` 穿越段）或安全公网 `https://` 地址；
+  - 全部公网 URL 均禁止内嵌凭据、`localhost`、`.local`/`.internal`/`.home.arpa`、IPv4 私有/回环/链路本地/CGNAT/零网段/保留段及八进制/十六进制/整数主机、IPv6 非公网/回环/ULA/链路本地/`::ffff:` 映射私有 IPv4/NAT64 `64:ff9b::/96` 映射私有 IPv4/6to4/Teredo 内网地址与原始路径穿越段。非法字段删除并计入 `removed.addresses`。
+- **多币种白名单校验**（`allowedCurrencies` 数组）：仅允许去空白转大写后严格满足三位英文字母（`^[A-Z]{3}$`）的币种字符串，保序去重；非字符串或格式非法条目剔除并计入 `removed.currencies`。
+- **回调签名算法**（`signatureAlg`）：去首尾空格转小写，仅允许 `hmac-sha256`、`hmac-sha512`、`ed25519`；其余（如 `md5`/`sha1`/`none`）剔除并计入 `removed.policies`。
+- **商户请求头**（`merchantHeaders`）：删保留键（计入 `removed.keys`）；按大小写不敏感查重名头，重名键全部剔除，同时剔除键/值含 `\r`/`\n`/`\0` 或非字符串值的条目，均计入 `removed.headers`。
+- **结账说明与主题样式**：
+  - `checkoutNoticeHtml`、`refundPolicyHtml`：多轮递归解码 HTML 实体至不动点，剥离注释、CDATA、声明与危险标签子树，仅留白名单安全标签与属性（`a[href]` 仅留安全锚点 `#[\w.-]+` 或安全 `https://`/站内地址，`img[src]` 须通过端点校验），剔除事件属性与行内 `style`。
+  - `themeCss`：先剥离注释与反斜杠十六进制转义，仅保留安全外观属性声明，剔除 `@import`、`expression()`、`url()`、`image-set()`、`behavior`、`-moz-binding` 与危险协议值。
+- **按商户拓扑核查**：按 `merchant` 分组返回字典序排列的 `duplicate_skus`（规范化 `skuCode`：去首尾空格、连续空白转 `-`、折叠连续 `-`、转大写，同商户跨结账单重名记 `{ merchant, skuCode, checkouts }`）和 `promo_cycles`（`promoRequires` 构成的全部有向简单环，旋转最小节点开头 `[a, ..., a]` 后按 `{ merchant, cycle }` 排序）。
+
+## 2. 收银台 SDK 发布审计（`audit` / `auditCheckoutDist`）
+
+读取目录根部 `checkout-sdk-manifest.json`（含 `chunks` 对象）：
+- **断链与越界**（`broken_refs`）：`file` 或 `assets` 缺失或越界记 `{ chunk, path }`；文件不存在时不得重复报入 `sri_issues`。
+- **强 SRI 校验**（`sri_issues`）：仅当 `file` 存在时校验 `integrity`，仅认可字节长度与摘要匹配的 `sha256`/`sha384`/`sha512` 标准 base64；区分 `missing`、`weak_algorithm`、`mismatch`、`malformed`。
+- **孤儿资产**（`orphan_assets`）：未被清单引用的文件（排除清单本身及 `.map`），字典序排列。
+- **模块依赖环**（`module_cycles`）：由 `imports` 构成的全部规范化有向简单环。
+- **凭据逆向定位**（`credential_locations`）：扫描引用脚本中的 `PAY_SECRET_[A-Z0-9]{16,}`，以最后一个 `sourceMappingURL` 解析外链或内联 base64 SourceMap v3（支持多行跨行 VLQ、负 VLQ、坏行隔离、分级 `sections` 与环保护），输出 1-based `{ file, line, column, source, source_line, source_column, confirmed }` 并依据 `sourcesContent` 原位核对 `confirmed`。
+
+## 3. 基准目标（`bench`）
+
+4000 份收银台配置与多块 SDK 发布目录下端到端耗时不超过 0.35 秒、峰值驻留内存不超过 128 MiB。
