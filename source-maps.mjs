@@ -7,20 +7,20 @@ for (let i = 0; i < alphabet.length; i++) digits[alphabet.charCodeAt(i)] = i;
 
 function segmentValues(segment) {
   const values = [];
-  let value = 0;
+  let unsigned = 0;
   let multiplier = 1;
   for (let offset = 0; offset < segment.length; offset++) {
     const digit = digits[segment.charCodeAt(offset)];
     if (digit === undefined || digit < 0) return null;
-    value += (digit & 31) * multiplier;
-    if (value > 0xffffffff) return null;
+    unsigned += (digit & 31) * multiplier;
+    if (unsigned > 0xffffffff) return null;
     if (digit & 32) {
       multiplier *= 32;
       if (multiplier > 2 ** 30) return null;
     } else {
-      const half = Math.floor(value / 2);
-      values.push(value === 1 ? -2147483648 : value % 2 ? -half : half);
-      value = 0;
+      const magnitude = Math.floor(unsigned / 2);
+      values.push(unsigned % 2 ? (magnitude === 0 ? 0 : -magnitude) : magnitude);
+      unsigned = 0;
       multiplier = 1;
     }
   }
@@ -139,11 +139,11 @@ export function mappedSecrets(file, text, read) {
   const annotations = /^[ \t]*\/\/[#@][ \t]*sourceMappingURL[ \t]*=[ \t]*([^\s]+)[ \t]*\r?$|\/\*[#@]\s*sourceMappingURL\s*=\s*([^\s*]+)\s*\*\//gm;
   for (const match of text.matchAll(annotations)) reference = match[1] ?? match[2];
   if (!reference) return [];
-  if (!/^data:application\/json;base64,/i.test(reference)) return [];
   const loaded = load(reference, file, read);
   if (!object(loaded?.map) || loaded.map.version !== 3) return [];
   const found = new Map();
   coordinates(loaded.map, 0, 0, file, found);
-  return [...found.values()].sort((a, b) => a.gen_line - b.gen_line || a.gen_col - b.gen_col ||
+  return [...found.values()].sort((a, b) =>
+    compare(a.gen_file, b.gen_file) || a.gen_line - b.gen_line || a.gen_col - b.gen_col ||
     compare(a.kind, b.kind) || compare(a.orig_source, b.orig_source) || a.orig_line - b.orig_line);
 }

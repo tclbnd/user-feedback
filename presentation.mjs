@@ -5,7 +5,7 @@ export const object = (item) => item !== null && typeof item === "object" && !Ar
 export const list = (item) => Array.isArray(item) ? item : [];
 const reserved = new Set(["__proto__", "constructor", "prototype"]);
 export const identifier = (value) =>
-  typeof value === "string" && /^[a-z][a-z0-9_-]{0,47}$/.test(value) && !reserved.has(value);
+  typeof value === "string" && /^[a-z][a-z0-9_-]{0,47}$/.test(value);
 
 export function copyConfig(input, report) {
   if (!object(input)) throw new Error("configuration must be an object");
@@ -89,6 +89,24 @@ export function httpsUrl(value) {
   }
 }
 
+// Message origins are exact HTTPS origins.  Unlike thumbnail/action targets,
+// the host policy is itself the trust boundary, so private/local origins are
+// syntactically valid when the host explicitly grants them.
+export function httpsOrigin(value) {
+  if (typeof value !== "string" || !/^https:\/\//i.test(value) ||
+      /[\s\\\p{Cc}\p{Cf}]/u.test(value)) return null;
+  if (!/^https:\/\/[^/?#]+\/?$/i.test(value)) return null;
+  const authority = /^https:\/\/([^/?#]+)\/?$/i.exec(value)?.[1];
+  if (!authority || authority.includes("@")) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 const entities = new Map(Object.entries({
   amp: "&", AMP: "&", lt: "<", LT: "<", gt: ">", GT: ">", quot: '"', QUOT: '"', apos: "'",
   colon: ":", semi: ";", sol: "/", bsol: "\\", period: ".", commat: "@",
@@ -165,7 +183,7 @@ export function cleanStyle(input) {
 }
 
 const sharedTags = "a b blockquote br code div em h1 h2 h3 hr i img li ol p pre small span strong u ul";
-const suppress = new Set("applet audio button canvas embed form frame frameset iframe noembed noframes noscript object plaintext script select style svg math template textarea title video xmp".split(" "));
+const suppress = new Set("applet audio button canvas details dialog embed form frame frameset iframe marquee noembed noframes noscript object plaintext script select style svg math template textarea title video xmp".split(" "));
 const rawText = new Set("iframe noembed noframes noscript script style textarea title xmp".split(" "));
 const voidTags = new Set(["br", "hr", "img", "embed", "frame"]);
 export const mailTags = new Set((sharedTags + " center table tbody td th thead tr").split(" "));

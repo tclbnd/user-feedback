@@ -21,8 +21,10 @@ export function diskCatalog(root, base, manifest) {
   const plan = JSON.parse(readFileSync(descriptor, "utf8"));
   if (!object(plan)) throw new Error("manifest must be an object");
   const files = new Set();
+  const symlinks = new Set();
   const directories = [base];
   const baseStat = lstatSync(path.join(root, base), { throwIfNoEntry: false });
+  if (baseStat?.isSymbolicLink()) symlinks.add(base);
   if (baseStat?.isDirectory()) {
     while (directories.length) {
       const directory = directories.pop();
@@ -30,10 +32,11 @@ export function diskCatalog(root, base, manifest) {
         const relative = directory + "/" + entry.name;
         if (entry.isDirectory()) directories.push(relative);
         else if (entry.isFile()) files.add(relative);
+        else if (entry.isSymbolicLink()) symlinks.add(relative);
       }
     }
   }
-  return { plan, files, read: (file) => readFileSync(path.join(root, file)) };
+  return { plan, files, symlinks, read: (file) => readFileSync(path.join(root, file)) };
 }
 
 const weight = new Map([["sha256", 1], ["sha384", 2], ["sha512", 3]]);
@@ -59,13 +62,62 @@ function checkIntegrity(value, required, bytes) {
   return "";
 }
 
+function compareCycle(a, b) {
+  const length = Math.min(a.length, b.length);
+  for (let index = 0; index < length; index++) {
+    const order = compare(a[index], b[index]);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
+// Enumerate every simple directed cycle.  Starting a DFS only at the
+// lexicographically smallest node of each cycle gives the required rotation
+// and prevents the same cycle from being reported from each of its nodes.
 function cycles(nodes) {
-  return [...nodes.keys()].filter((key) => nodes.get(key).has(key)).sort(compare)
-    .map((key) => [key, key]);
+  const result = [];
+  const reported = new Set();
+  const starts = [...nodes.keys()].sort(compare);
+
+  for (const start of starts) {
+    const path = [start];
+    const visited = new Set(path);
+
+    const visit = (node) => {
+      for (const next of nodes.get(node) ?? []) {
+        if (next === start) {
+          const cycle = [...path, start];
+          const signature = JSON.stringify(cycle);
+          if (!reported.has(signature)) {
+            reported.add(signature);
+            result.push(cycle);
+          }
+        } else if (!visited.has(next) && compare(next, start) >= 0) {
+          visited.add(next);
+          path.push(next);
+          visit(next);
+          path.pop();
+          visited.delete(next);
+        }
+      }
+    };
+
+    visit(start);
+  }
+
+  return result.sort(compareCycle);
 }
 
 export function inspect(catalog, entries) {
   const { files, read } = catalog;
+  const symlinks = new Set(catalog.symlinks ?? []);
+  const isSymlinkReference = (file) => {
+    const parts = file.split("/");
+    for (let length = 1; length <= parts.length; length++) {
+      if (symlinks.has(parts.slice(0, length).join("/"))) return true;
+    }
+    return false;
+  };
   const registered = new Set();
   const graph = new Map([...entries.keys()].map((key) => [key, new Set()]));
   const broken = new Map();
@@ -77,6 +129,8 @@ export function inspect(catalog, entries) {
     const file = spec.file;
     if (!safeFile(file) || !file.startsWith(prefix)) {
       problem(key, typeof file === "string" ? file : "", "invalid_path");
+    } else if (isSymlinkReference(file)) {
+      problem(key, file, "invalid_path");
     } else if (!files.has(file)) {
       problem(key, file, "missing_file");
     } else {
@@ -99,6 +153,7 @@ export function inspect(catalog, entries) {
       for (const finding of fromFile) findings.push(finding);
     }
   }
+  findings.sort(compareRows(["gen_file", "gen_line", "gen_col", "kind", "orig_source", "orig_line"]));
   return {
     ok: true,
     orphan_assets: orphan,

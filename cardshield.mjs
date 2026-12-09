@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
-import { compare, identifier, list, object, copyConfig, httpsUrl,
+import { compare, identifier, list, object, copyConfig, httpsUrl, httpsOrigin,
   cleanMarkup, cleanStyle, cardTags } from "./presentation.mjs";
 import { diskCatalog, inspect, digest, fixtureBundle } from "./publication.mjs";
 
@@ -9,9 +9,7 @@ const needsRead = "document.write";
 const readDocument = "document.read";
 
 function origin(value) {
-  const url = httpsUrl(value);
-  if (!url || !/^https:\/\/[^/?#]+\/?$/i.test(value)) return null;
-  return url.origin;
+  return httpsOrigin(value);
 }
 function target(value) {
   const url = httpsUrl(value);
@@ -24,7 +22,6 @@ function clean(input) {
   const config = copyConfig(input, result);
   const policy = object(config.hostPolicy) ? config.hostPolicy : {};
   const granted = new Set(list(policy.capabilities).filter((item) => known.has(item)));
-  granted.delete(needsRead);
   const trusted = new Set(list(policy.origins).map(origin).filter(Boolean));
   config.hostPolicy = { capabilities: [...granted].sort(compare), origins: [...trusted].sort(compare) };
   const ids = new Set();
