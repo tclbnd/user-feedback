@@ -1,0 +1,10 @@
+{
+  "plugins": {
+    "app": {
+      "script": "app.mjs",
+      "hash": "sha256-PZ2xMIZZfeBBEZt5VvW9zsSmnGowQog4T9Wy078qbH8=",
+      "requires": [],
+      "assets": []
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "spaces": [
+    {
+      "spaceId": "sp-1001",
+      "org": "acme",
+      "pathKey": "eng-handbook",
+      "auditWebhookUrl": "https://audit.example.com/callbacks/wiki",
+      "embedPreviewUrl": "/preview/sp-1001",
+      "exportAssetUrl": "https://docs.example.com/exports/sp-1001.zip",
+      "exportSigAlg": "ecdsa-sha256",
+      "allowedRoles": [
+        "EDITOR",
+        "VIEWER"
+      ],
+      "syncHeaders": {
+        "X-Org": "acme"
+      },
+      "pageCommentHtml": "<p class=\"note\">Review <b>approved</b></p>",
+      "calloutHtml": "<p>Updated</p>",
+      "themeCss": "color: #111827; font-size: 14px",
+      "inheritFrom": []
+    }
+  ]
+}
