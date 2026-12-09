@@ -1,0 +1,38 @@
+{
+  "templates": [
+    {
+      "id": "lease-2026",
+      "tenant": "north",
+      "callbackUrl": "/callback/sign/lease",
+      "archiveUrl": "https://archive.example.com/vault/lease",
+      "annotationHtml": "<p>请确认租期，<strong>逐页签章</strong></p>",
+      "summaryHtml": "<p>租赁合同，一式两份</p>",
+      "sealStyle": "color:navy;font-weight:700;text-align:center",
+      "callbackHeaders": {
+        "X-Sign-Channel": "workbench"
+      },
+      "policy": {
+        "hashAlgorithm": "SHA384"
+      },
+      "fields": [
+        {
+          "code": "LEASE-START"
+        }
+      ]
+    },
+    {
+      "id": "supply-2026",
+      "tenant": "north",
+      "callbackUrl": "/callback/sign/supply",
+      "annotationHtml": "<p>供货批次见附件</p>",
+      "fields": [
+        {
+          "code": "SUPPLY-LOT"
+        }
+      ],
+      "blocks": [
+        "lease-2026"
+      ]
+    }
+  ]
+}

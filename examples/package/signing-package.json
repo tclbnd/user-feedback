@@ -1,0 +1,27 @@
+{
+  "entries": {
+    "workbench": {
+      "file": "pages/sign.html",
+      "integrity": "sha384-7Lc24wpZJKXA/oU0e30Ipsd+yB8Ra/FRSLy7wPJ/EsXBo0PzJk1b5gEqlARt4Z9x",
+      "imports": [
+        "panel"
+      ]
+    }
+  },
+  "flows": {
+    "contract": {
+      "entry": "workbench",
+      "components": {
+        "annotation": "panel"
+      },
+      "assets": [
+        "media/seal.txt"
+      ]
+    }
+  },
+  "modules": {
+    "panel": {
+      "file": "chunks/panel.mjs"
+    }
+  }
+}
