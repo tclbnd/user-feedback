@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp/
+lockmgr
+lockmgr_asan
+lockmgr_asan.dSYM/

@@ -2,13 +2,20 @@ CXX ?= clang++
 CXXFLAGS ?= -std=c++17 -O2 -pthread -Wall -Wextra -Werror
 ASANFLAGS ?= -std=c++17 -O1 -g -pthread -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra
 
+# Keep all compiler temporary artifacts inside the workspace so the build
+# works in sandboxed environments without a writable system temp directory.
+export TMPDIR := $(abspath .tmp)
+
 all: lockmgr
 
-lockmgr: src/lockmgr.cpp
+lockmgr: src/lockmgr.cpp .tmp
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
-lockmgr_asan: src/lockmgr.cpp
+lockmgr_asan: src/lockmgr.cpp .tmp
 	$(CXX) $(ASANFLAGS) -o $@ $<
+
+.tmp:
+	mkdir -p .tmp
 
 test: lockmgr
 	python3 -B tests/test_basic.py
