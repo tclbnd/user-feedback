@@ -1,0 +1,6 @@
+{
+  "name": "shop-front",
+  "version": "2.4.0",
+  "type": "module",
+  "sideEffects": ["./runtime/init.mjs", "./runtime/polyfill-*.mjs"]
+}
