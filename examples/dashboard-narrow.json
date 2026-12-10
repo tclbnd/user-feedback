@@ -1,0 +1,47 @@
+{
+  "id": "panel",
+  "type": "grid",
+  "width": 127,
+  "columns": [
+    "minmax(0, 1fr)"
+  ],
+  "rows": [
+    "auto",
+    "auto"
+  ],
+  "rowGap": 6,
+  "children": [
+    {
+      "id": "readings",
+      "type": "flex",
+      "wrap": true,
+      "alignItems": "baseline",
+      "columnGap": 5,
+      "rowGap": 4,
+      "children": [
+        {
+          "id": "inbound",
+          "flexBasis": 51,
+          "height": 16,
+          "baseline": 12
+        },
+        {
+          "id": "waiting",
+          "flexBasis": 58,
+          "height": 21,
+          "baseline": 9
+        },
+        {
+          "id": "service",
+          "flexBasis": 44,
+          "height": 12,
+          "baseline": 7
+        }
+      ]
+    },
+    {
+      "id": "annotation",
+      "height": 8
+    }
+  ]
+}

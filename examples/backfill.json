@@ -1,0 +1,36 @@
+{
+  "id": "overview",
+  "type": "grid",
+  "width": 217,
+  "columns": [
+    "repeat(auto-fit, minmax(38, .2fr))"
+  ],
+  "rows": [
+    12
+  ],
+  "autoRows": 12,
+  "gap": 5,
+  "gridAutoFlow": "dense",
+  "children": [
+    {
+      "id": "notice",
+      "row": 1,
+      "col": 2,
+      "rowSpan": 2
+    },
+    {
+      "id": "traffic",
+      "colSpan": 2,
+      "order": -1
+    },
+    {
+      "id": "events",
+      "colSpan": 2,
+      "rowSpan": 2
+    },
+    {
+      "id": "badge",
+      "order": 2
+    }
+  ]
+}

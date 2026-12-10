@@ -1,0 +1,10 @@
+{
+  "name": "cssgrid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "exports": "./src/index.mjs",
+  "bin": { "cssgrid": "./bin/cssgrid.mjs" },
+  "scripts": { "test": "node --test tests/test_basic.mjs" }
+}
