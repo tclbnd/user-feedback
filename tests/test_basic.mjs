@@ -46,3 +46,79 @@ test('a registered renderer and its strong file digest are recognized', (t) => {
   assert.deepEqual(result.broken_refs, []);
   assert.deepEqual(result.sri_failures, []);
 });
+
+test('ipc actions may contain dots while privileged domains stay blocked', (t) => {
+  const directory = withPackage(t);
+  const file = path.join(directory, 'desktop.json');
+  fs.writeFileSync(file, JSON.stringify({ windows: { board: {
+    webPreferences: { preload: 'preload/board.cjs' },
+    exposedIpc: ['notice:read.v2', 'shell:open'],
+  } } }));
+  const result = cli('clean', file);
+  assert.deepEqual(result.config.windows.board.exposedIpc, ['notice:read.v2']);
+  assert.equal(result.blocked_ipc, 1);
+});
+
+test('static notice styles are kept and external-fetching styles are dropped', (t) => {
+  const directory = withPackage(t);
+  const file = path.join(directory, 'desktop.json');
+  fs.writeFileSync(file, JSON.stringify({ windows: { board: {
+    notice: '<span style="color:red;background-color:blue;font-weight:bold;text-decoration:underline">x</span>' +
+      '<span style="background-image:url(https://evil.example/x.png)">y</span>',
+  } } }));
+  const result = cli('clean', file);
+  assert.equal(result.config.windows.board.notice,
+    '<span style="color:red;background-color:blue;font-weight:bold;text-decoration:underline">x</span><span>y</span>');
+  assert.equal(result.blocked_markup, 1);
+});
+
+test('unreferenced source maps are not reported as orphan assets', (t) => {
+  const directory = withPackage(t);
+  fs.mkdirSync(path.join(directory, 'render'));
+  fs.writeFileSync(path.join(directory, 'render/a.js'), 'export const a = 1;\n');
+  fs.writeFileSync(path.join(directory, 'render/a.js.map'), '{"version":3}\n');
+  fs.writeFileSync(path.join(directory, 'desktop-layout.json'), JSON.stringify({
+    rendererModules: [{ key: 'a', path: 'render/a.js' }],
+  }));
+  const result = cli('audit', directory);
+  assert.deepEqual(result.orphan_assets, []);
+  assert.deepEqual(result.broken_refs, []);
+});
+
+test('sha384 content mismatches are reported, not only sha256', (t) => {
+  const directory = withPackage(t);
+  fs.mkdirSync(path.join(directory, 'render'));
+  fs.writeFileSync(path.join(directory, 'render/x.js'), 'export const x = 1;\n');
+  const foreign = createHash('sha384').update('export const x = 2;\n').digest('base64');
+  fs.writeFileSync(path.join(directory, 'desktop-layout.json'), JSON.stringify({
+    rendererModules: [{ key: 'x', path: 'render/x.js', eager: true, seal: 'sha384-' + foreign }],
+  }));
+  const result = cli('audit', directory);
+  assert.deepEqual(result.sri_failures, [{ entry: 'x', file: 'render/x.js', reason: 'mismatch' }]);
+});
+
+test('sectioned source maps report offset generated coordinates', (t) => {
+  const directory = withPackage(t);
+  fs.mkdirSync(path.join(directory, 'render'));
+  const section = (line) => ({
+    offset: { line, column: 0 },
+    map: {
+      version: 3,
+      sources: ['src/b.ts'],
+      mappings: 'AAAA',
+      sourcesContent: ["const t = 'desk_demo_0123456789abcdef';"],
+    },
+  });
+  const index = { version: 3, sections: [section(0), section(1)] };
+  fs.writeFileSync(path.join(directory, 'render/b.js'),
+    'console.log(1);\n//# sourceMappingURL=data:application/json;base64,' +
+    Buffer.from(JSON.stringify(index)).toString('base64') + '\n');
+  fs.writeFileSync(path.join(directory, 'desktop-layout.json'), JSON.stringify({
+    rendererModules: [{ key: 'b', path: 'render/b.js' }],
+  }));
+  const result = cli('audit', directory);
+  assert.deepEqual(result.secret_findings, [
+    { gen_file: 'render/b.js', gen_line: 1, gen_col: 1, orig_source: 'src/b.ts', orig_line: 1, kind: 'desktop_ticket' },
+    { gen_file: 'render/b.js', gen_line: 2, gen_col: 1, orig_source: 'src/b.ts', orig_line: 1, kind: 'desktop_ticket' },
+  ]);
+});

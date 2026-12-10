@@ -123,9 +123,13 @@ function safeStyle(value, drop) {
   const safe = [];
   for (const declaration of value.split(';')) {
     if (!declaration.trim()) continue;
-    const color = /^\s*color\s*:\s*([a-z]+)\s*$/i.exec(declaration);
-    if (color) safe.push('color:' + color[1].toLowerCase());
-    else drop();
+    const color = /^\s*(color|background-color)\s*:\s*([a-z]+)\s*$/i.exec(declaration);
+    if (color) { safe.push(color[1].toLowerCase() + ':' + color[2].toLowerCase()); continue; }
+    const weight = /^\s*font-weight\s*:\s*(\w+)\s*$/i.exec(declaration);
+    if (weight) { safe.push('font-weight:' + weight[1].toLowerCase()); continue; }
+    const line = /^\s*text-decoration\s*:\s*(underline|line-through)\s*$/i.exec(declaration);
+    if (line) { safe.push('text-decoration:' + line[1].toLowerCase()); continue; }
+    drop();
   }
   return safe.join(';');
 }
@@ -330,6 +334,17 @@ const offsetBy = (base, offset) => ({
 
 function mapPositions(map, origin, end, report) {
   if (map?.version !== 3) return;
+  if (Array.isArray(map.sections)) {
+    for (const section of map.sections) {
+      const offset = record(record(section).offset);
+      const start = offsetBy(origin, {
+        line: Number.isFinite(offset.line) ? offset.line : 0,
+        column: Number.isFinite(offset.column) ? offset.column : 0,
+      });
+      mapPositions(record(section).map, start, end, report);
+    }
+    return;
+  }
   const sources = list(map.sources);
   const credentials = list(map.sourcesContent).map((content) => {
     const matches = new Map();
@@ -428,7 +443,7 @@ function auditBuild(root) {
         const [_, algorithm, expected] = digest;
         const key = JSON.stringify([file, algorithm]);
         if (!digests.has(key)) digests.set(key, createHash(algorithm).update(body).digest('base64'));
-        if (algorithm === 'sha256' && digests.get(key) !== expected) sri.push({ entry, file, reason: 'mismatch' });
+        if (digests.get(key) !== expected) sri.push({ entry, file, reason: 'mismatch' });
       }
     }
     for (const dep of list(deps)) {
@@ -462,11 +477,11 @@ function auditBuild(root) {
 
 const secretPatterns = [...commonSecrets, ['desktop_ticket', /\bdesk_demo_[a-z0-9]{16,}\b/]];
 const manifestName = 'desktop-layout.json';
-const isAsset = (file) => /^(?:render|preload|artwork)\//.test(file) && /\.(?:[cm]?js|html|css|json|svg|png|ico|webp|woff2|map)$/i.test(file);
+const isAsset = (file) => /^(?:render|preload|artwork)\//.test(file) && /\.(?:[cm]?js|html|css|json|svg|png|ico|webp|woff2)$/i.test(file);
 const preferences = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
 const privileged = new Set(['fs', 'shell', 'child_process']);
 const channelAllowed = (channel) => typeof channel === 'string' &&
-  /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_]*$/i.test(channel) &&
+  /^[a-z][a-z0-9_-]*:[a-z][a-z0-9_.-]*$/i.test(channel) &&
   !privileged.has(channel.split(':')[0].toLowerCase()) &&
   !channel.toLowerCase().split(/[:.]/).some((part) => reserved.has(part));
 const preloadAllowed = (file) => relativeFile(file) && /^preload\/[\w./-]+\.[cm]?js$/.test(file);
