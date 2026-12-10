@@ -1,0 +1,26 @@
+{
+  "policies": [
+    {
+      "id": "pol-leo-01",
+      "constellationId": "xingtu-leo",
+      "downlinkNotifyUrl": "https://downlink.orbital-hub.example/v1/notify",
+      "quicklookUrl": "/quicklooks/xt01-2026a",
+      "orbitCatalogUrl": "/catalog/tracks/leo-01",
+      "sensorMode": "pan-05m",
+      "licenseTiers": [
+        "OPEN_EDU",
+        "COMMERCIAL"
+      ],
+      "groundHeaders": {
+        "X-Ground-Station": "kashi-01"
+      },
+      "metadataNoteHtml": "<p>Level-1B radiometric calibration verified</p>",
+      "viewerHudCss": "color: #0f172a; font-weight: 600",
+      "scenes": [
+        {
+          "sceneId": "XT01-PAN-20261210"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "shell": {
+      "file": "viewer-shell.mjs",
+      "integrity": "sha256-IWb0N6+kjvk+AuiB06wCHtI5pWG2EqNatU4bXkYK0HI=",
+      "imports": []
+    }
+  }
+}
