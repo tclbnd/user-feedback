@@ -1,0 +1,10 @@
+# Two logs share 00 ff. The pattern 62 00 exists only across a document boundary.
+DOC 6100ff62
+DOC 00ff63
+DOC -
+COUNT 00ff
+COUNT 6200
+LOCATE 00 4
+LCS_K 2
+LCS_K 3
+UNIQUE_SUBSTRINGS
