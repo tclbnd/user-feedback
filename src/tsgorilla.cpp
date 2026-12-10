@@ -37,6 +37,8 @@ constexpr U64 sign_bit = U64{1} << 63;
 constexpr I64 min_time = std::numeric_limits<I64>::min();
 constexpr unsigned header_size = 32;
 constexpr unsigned max_sid = 1024;
+constexpr unsigned max_block_points = 4096;
+constexpr U64 max_block_gap = (U64{1} << 31) - 1;  // 过大时间差在新块重新起始
 
 static_assert(sizeof(double) == sizeof(U64) && std::numeric_limits<double>::is_iec559);
 
@@ -57,6 +59,12 @@ U64 bits_of(double value) {
 
 double value_of(U64 bits) {
     double value;
+    std::memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+I64 as_signed(U64 bits) {
+    I64 value;
     std::memcpy(&value, &bits, sizeof value);
     return value;
 }
@@ -190,22 +198,284 @@ void write_header(Bytes& bytes, std::size_t start, const std::string& sid,
     put_le(header + 28, crc(header, size), 4);
 }
 
-void start_block(Bytes& bytes, const std::string& sid) {
-    bytes.resize(bytes.size() + header_size);
-    bytes.insert(bytes.end(), sid.begin(), sid.end());
+// MSB-first bitstream writer; finish() pads with zero bits to the byte boundary.
+class BitWriter {
+public:
+    explicit BitWriter(Bytes& out) : out_(out) {}
+
+    void write(U64 value, unsigned count) {
+        if (!count) return;
+        if (count < 64) value &= (U64{1} << count) - 1;
+        while (count) {
+            unsigned space = 64 - used_;
+            unsigned take = count < space ? count : space;
+            acc_ |= (value >> (count - take)) << (space - take);
+            used_ += take;
+            count -= take;
+            if (count) value &= (U64{1} << count) - 1;
+            while (used_ >= 8) {
+                out_.push_back(static_cast<std::uint8_t>(acc_ >> 56));
+                acc_ <<= 8;
+                used_ -= 8;
+            }
+        }
+    }
+
+    void finish() {
+        if (used_) {
+            out_.push_back(static_cast<std::uint8_t>(acc_ >> 56));
+            acc_ = 0;
+            used_ = 0;
+        }
+    }
+
+private:
+    Bytes& out_;
+    U64 acc_ = 0;
+    unsigned used_ = 0;
+};
+
+struct DecodeError : std::exception {};
+
+class BitReader {
+public:
+    BitReader(const std::uint8_t* data, std::size_t size) : data_(data), bits_(size * 8) {}
+
+    U64 read(unsigned count) {
+        if (count > bits_) throw DecodeError{};
+        bits_ -= count;
+        U64 result = 0;
+        while (count) {
+            unsigned take = std::min(count, 8 - off_);
+            result = (result << take) |
+                     ((data_[pos_] >> (8 - off_ - take)) & ((1u << take) - 1));
+            off_ += take;
+            if (off_ == 8) {
+                off_ = 0;
+                ++pos_;
+            }
+            count -= take;
+        }
+        return result;
+    }
+
+private:
+    const std::uint8_t* data_;
+    std::size_t bits_;
+    std::size_t pos_ = 0;
+    unsigned off_ = 0;
+};
+
+U64 zigzag(U64 delta) { return (delta << 1) ^ (U64{0} - (delta >> 63)); }
+U64 unzigzag(U64 coded) { return (coded >> 1) ^ (U64{0} - (coded & 1)); }
+
+void write_varint(BitWriter& writer, U64 value) {
+    while (true) {
+        U64 byte = value & 0x7f;
+        value >>= 7;
+        writer.write(byte | (value ? 0x80 : 0), 8);
+        if (!value) return;
+    }
 }
 
+U64 read_varint(BitReader& reader) {
+    U64 result = 0;
+    unsigned shift = 0;
+    while (true) {
+        U64 byte = reader.read(8);
+        U64 payload = byte & 0x7f;
+        if (shift == 63 && payload > 1) throw DecodeError{};
+        result |= payload << shift;
+        if (!(byte & 0x80)) return result;
+        shift += 7;
+        if (shift > 63) throw DecodeError{};
+    }
+}
 
-void encode_point(Bytes& bytes, DiskState& disk, const std::string& sid, Point point) {
+// Gorilla value-XOR window, restarted per block.
+struct ValueWindow {
+    unsigned leading = 0;
+    unsigned significant = 0;
+};
+
+void write_value(BitWriter& writer, U64 previous, U64 current, ValueWindow& window) {
+    U64 xored = current ^ previous;
+    if (!xored) {
+        writer.write(0, 1);
+        return;
+    }
+    unsigned leading = static_cast<unsigned>(__builtin_clzll(xored));
+    unsigned trailing = static_cast<unsigned>(__builtin_ctzll(xored));
+    unsigned window_trailing = 64 - window.leading - window.significant;
+    if (window.significant && leading >= window.leading && trailing >= window_trailing) {
+        writer.write(2, 2);  // 10: reuse previous window
+        writer.write(xored >> window_trailing, window.significant);
+        return;
+    }
+    unsigned capped = leading > 31 ? 31 : leading;
+    unsigned length = 64 - capped - trailing;
+    writer.write(3, 2);  // 11: new window
+    writer.write(capped, 5);
+    writer.write(length - 1, 6);
+    writer.write(xored >> trailing, length);
+    window.leading = capped;
+    window.significant = length;
+}
+
+U64 read_value(BitReader& reader, U64 previous, ValueWindow& window) {
+    if (!reader.read(1)) return previous;
+    U64 xored;
+    if (!reader.read(1)) {
+        if (!window.significant || window.leading + window.significant > 64)
+            throw DecodeError{};
+        xored = reader.read(window.significant) << (64 - window.leading - window.significant);
+    } else {
+        unsigned leading = static_cast<unsigned>(reader.read(5));
+        unsigned length = static_cast<unsigned>(reader.read(6)) + 1;
+        if (leading + length > 64) throw DecodeError{};
+        xored = reader.read(length) << (64 - leading - length);
+        window.leading = leading;
+        window.significant = length;
+    }
+    return previous ^ xored;
+}
+
+// Delta-of-delta buckets; the positive half boundary is included, payloads wrap by width.
+void write_dod(BitWriter& writer, U64 dod) {
+    I64 value = as_signed(dod);
+    if (value == 0) {
+        writer.write(0, 1);
+    } else if (value >= -63 && value <= 64) {
+        writer.write(2, 2);
+        writer.write(dod & 0x7f, 7);
+    } else if (value >= -255 && value <= 256) {
+        writer.write(6, 3);
+        writer.write(dod & 0x1ff, 9);
+    } else if (value >= -2047 && value <= 2048) {
+        writer.write(14, 4);
+        writer.write(dod & 0xfff, 12);
+    } else {
+        writer.write(15, 4);
+        writer.write(dod, 64);
+    }
+}
+
+U64 unwrap(U64 payload, U64 half, U64 width) {
+    return payload <= half ? payload : payload - width;
+}
+
+void encode_block(Bytes& bytes, DiskState& disk, const std::string& sid,
+                  const Point* points, std::size_t count) {
     std::size_t start = bytes.size();
     disk.last = disk.bytes + start;
     ++disk.blocks;
-    start_block(bytes, sid);
-    for (U64 word : {static_cast<U64>(point.time), point.bits}) {
-        for (int shift = 56; shift >= 0; shift -= 8)
-            bytes.push_back(static_cast<std::uint8_t>(word >> shift));
+    bytes.resize(bytes.size() + header_size);
+    bytes.insert(bytes.end(), sid.begin(), sid.end());
+    BitWriter writer(bytes);
+    writer.write(static_cast<U64>(points[0].time), 64);
+    writer.write(points[0].bits, 64);
+    ValueWindow window;
+    if (count > 1) {
+        U64 previous_time = static_cast<U64>(points[0].time);
+        U64 previous_delta = static_cast<U64>(points[1].time) - previous_time;
+        write_varint(writer, zigzag(previous_delta));
+        write_value(writer, points[0].bits, points[1].bits, window);
+        previous_time = static_cast<U64>(points[1].time);
+        U64 previous_value = points[1].bits;
+        for (std::size_t k = 2; k < count; ++k) {
+            U64 time = static_cast<U64>(points[k].time);
+            U64 delta = time - previous_time;
+            write_dod(writer, delta - previous_delta);
+            write_value(writer, previous_value, points[k].bits, window);
+            previous_time = time;
+            previous_delta = delta;
+            previous_value = points[k].bits;
+        }
     }
-    write_header(bytes, start, sid, &point, 1);
+    writer.finish();
+    write_header(bytes, start, sid, points, count);
+}
+
+// Split strictly increasing points into blocks of at most 4096 points; a gap
+// beyond max_block_gap restarts at a fresh block.
+void encode_points(Bytes& bytes, DiskState& disk, const std::string& sid,
+                   const Point* points, std::size_t count) {
+    std::size_t i = 0;
+    while (i < count) {
+        std::size_t j = i + 1;
+        while (j < count && j - i < max_block_points &&
+               static_cast<U64>(points[j].time) - static_cast<U64>(points[j - 1].time) <=
+                   max_block_gap)
+            ++j;
+        encode_block(bytes, disk, sid, points + i, j - i);
+        i = j;
+    }
+}
+
+bool decode_block(const Bytes& block, std::string& sid, Points& out) {
+    try {
+        unsigned sid_size = static_cast<unsigned>(get_le(block.data() + 8, 2));
+        unsigned count = static_cast<unsigned>(get_le(block.data() + 10, 2));
+        if (!count) return false;
+        sid.assign(reinterpret_cast<const char*>(block.data() + header_size), sid_size);
+        BitReader reader(block.data() + header_size + sid_size,
+                         block.size() - header_size - sid_size);
+        out.clear();
+        out.reserve(count);
+        U64 time = reader.read(64);
+        U64 value = reader.read(64);
+        out.push_back({as_signed(time), value});
+        ValueWindow window;
+        U64 previous_time = time, previous_value = value, previous_delta = 0;
+        for (unsigned k = 1; k < count; ++k) {
+            U64 delta;
+            if (k == 1) {
+                delta = unzigzag(read_varint(reader));
+            } else {
+                U64 dod;
+                if (!reader.read(1)) dod = 0;
+                else if (!reader.read(1)) dod = unwrap(reader.read(7), 64, 128);
+                else if (!reader.read(1)) dod = unwrap(reader.read(9), 256, 512);
+                else if (!reader.read(1)) dod = unwrap(reader.read(12), 2048, 4096);
+                else dod = reader.read(64);
+                delta = previous_delta + dod;
+            }
+            time = previous_time + delta;
+            value = read_value(reader, previous_value, window);
+            if (as_signed(time) <= as_signed(previous_time)) return false;
+            out.push_back({as_signed(time), value});
+            previous_time = time;
+            previous_value = value;
+            previous_delta = delta;
+        }
+        if (get_le(block.data() + 12, 8) != static_cast<U64>(out.front().time)) return false;
+        if (get_le(block.data() + 20, 8) != static_cast<U64>(out.back().time)) return false;
+        return true;
+    } catch (const DecodeError&) {
+        return false;
+    }
+}
+
+void dedup_last(Points& points) {
+    auto out = points.begin();
+    for (auto it = points.begin(); it != points.end();) {
+        auto next = it + 1;
+        while (next != points.end() && next->time == it->time) ++next;
+        *out++ = *(next - 1);  // 同一时戳以最后一次写入为准
+        it = next;
+    }
+    points.erase(out, points.end());
+}
+
+void merge_into(Points& base, const Point* begin, const Point* end) {
+    Points add(begin, end);
+    std::stable_sort(add.begin(), add.end(),
+                     [](const Point& a, const Point& b) { return a.time < b.time; });
+    dedup_last(add);
+    base.insert(base.end(), add.begin(), add.end());
+    std::inplace_merge(base.begin(), base.end() - add.size(), base.end(),
+                       [](const Point& a, const Point& b) { return a.time < b.time; });
+    dedup_last(base);
 }
 
 class Store {
@@ -220,28 +490,36 @@ public:
     void append(const std::string& sid, Point point) { append(sid, &point, &point + 1); }
 
     void append(const std::string& sid, const Point* begin, const Point* end) {
+        if (begin == end) return;
+        std::lock_guard<std::mutex> lock(mutex_);
         auto& series = series_[sid];
-        series.points->insert(series.points->end(), begin, end);
+        if (series.all.use_count() != 1) series.all = std::make_shared<Points>(*series.all);
+        merge_into(*series.all, begin, end);
+        merge_into(series.dirty, begin, end);
     }
 
-    View view(const std::string& sid) {
+    View view(const std::string& sid) const {
+        std::lock_guard<std::mutex> lock(mutex_);
         auto it = series_.find(sid);
-        return it == series_.end() ? empty_view : it->second.points;
+        return it == series_.end() ? empty_view : it->second.all;
     }
 
-    Snapshot snapshot() {
+    Snapshot snapshot() const {
+        std::lock_guard<std::mutex> lock(mutex_);
         Snapshot copy;
-        for (auto& [sid, series] : series_)
-            copy.emplace(sid, std::make_shared<Points>(*series.points));
+        for (auto& [sid, series] : series_) copy.emplace(sid, series.all);
         return copy;
     }
 
     void flush() {
+        std::lock_guard<std::mutex> lock(mutex_);
         auto durable = disk_;
         Bytes bytes;
+        std::vector<Points*> pending;
         for (auto& [sid, series] : series_) {
-            for (std::size_t i = series.saved; i < series.points->size(); ++i)
-                encode_point(bytes, durable, sid, (*series.points)[i]);
+            if (series.dirty.empty()) continue;
+            encode_points(bytes, durable, sid, series.dirty.data(), series.dirty.size());
+            pending.push_back(&series.dirty);
         }
         if (bytes.empty()) return;
         File file(path_, O_WRONLY | O_APPEND);
@@ -249,32 +527,43 @@ public:
         file.sync();
         durable.bytes += bytes.size();
         disk_ = durable;
-        for (auto& entry : series_) entry.second.saved = entry.second.points->size();
+        for (auto* dirty : pending) dirty->clear();
     }
 
     void compact() {
+        std::lock_guard<std::mutex> lock(mutex_);
         const fs::path temporary = directory_ / "series.tsb.compact";
-        File file(temporary, O_WRONLY | O_CREAT | O_TRUNC);
         DiskState durable;
-        Bytes bytes;
-        for (auto& [sid, series] : series_) {
-            for (Point point : *series.points) encode_point(bytes, durable, sid, point);
-            file.write(bytes);
-            durable.bytes += bytes.size();
-            bytes.clear();
+        {
+            File file(temporary, O_WRONLY | O_CREAT | O_TRUNC);
+            Bytes bytes;
+            for (auto& [sid, series] : series_) {
+                encode_points(bytes, durable, sid, series.all->data(), series.all->size());
+                if (bytes.size() >= (std::size_t{1} << 20)) {
+                    file.write(bytes);
+                    durable.bytes += bytes.size();
+                    bytes.clear();
+                }
+            }
+            if (!bytes.empty()) {
+                file.write(bytes);
+                durable.bytes += bytes.size();
+            }
+            file.sync();
         }
-        file.sync();
         fs::rename(temporary, path_);
         disk_ = durable;
-        for (auto& entry : series_) entry.second.saved = entry.second.points->size();
+        for (auto& entry : series_) entry.second.dirty.clear();
     }
 
     void crash_truncate(U64 bytes) {
+        std::lock_guard<std::mutex> lock(mutex_);
         clip(path_, disk_.bytes - std::min(bytes, disk_.bytes));
         recover();
     }
 
     void crash_corrupt() {
+        std::lock_guard<std::mutex> lock(mutex_);
         if (disk_.blocks) {
             File file(path_, O_RDWR);
             file.flip(disk_.last + 28);
@@ -283,12 +572,15 @@ public:
         recover();
     }
 
-    DiskState disk() const { return disk_; }
+    DiskState disk() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return disk_;
+    }
 
 private:
     struct Series {
-        std::shared_ptr<Points> points = std::make_shared<Points>();
-        std::size_t saved = 0;
+        std::shared_ptr<Points> all = std::make_shared<Points>();
+        Points dirty;
     };
 
     void recover() {
@@ -297,56 +589,52 @@ private:
         auto size = fs::file_size(path_);
         std::ifstream in(path_, std::ios::binary);
         if (!in) throw std::runtime_error("open series file for reading");
+        std::map<std::string, Points> loaded;
         Bytes block;
         while (size - disk_.bytes >= header_size) {
             block.resize(header_size);
             if (!in.read(reinterpret_cast<char*>(block.data()), header_size)) break;
             unsigned sid_size = static_cast<unsigned>(get_le(block.data() + 8, 2));
+            unsigned count = static_cast<unsigned>(get_le(block.data() + 10, 2));
             auto length = get_le(block.data() + 4, 4);
-            if (std::memcmp(block.data(), "TSG1", 4) != 0 || sid_size == 0 || sid_size > max_sid ||
-                get_le(block.data() + 10, 2) != 1 || length != header_size + sid_size + 16 ||
-                length > size - disk_.bytes) break;
+            if (std::memcmp(block.data(), "TSG1", 4) != 0 || sid_size == 0 ||
+                sid_size > max_sid || count == 0 || count > max_block_points ||
+                length < header_size + sid_size + 16 || length > size - disk_.bytes)
+                break;
             block.resize(length);
-            if (!in.read(reinterpret_cast<char*>(block.data() + header_size), length - header_size)) break;
+            if (!in.read(reinterpret_cast<char*>(block.data() + header_size),
+                         length - header_size))
+                break;
             if (crc(block.data(), block.size()) != get_le(block.data() + 28, 4)) break;
-            std::string sid(block.begin() + header_size, block.begin() + header_size + sid_size);
-            auto* payload = block.data() + header_size + sid_size;
-            U64 time = 0, value = 0;
-            for (unsigned i = 0; i < 8; ++i) {
-                time = (time << 8) | payload[i];
-                value = (value << 8) | payload[i + 8];
-            }
-            series_[sid].points->push_back({signed_bits(time), value});
+            std::string sid;
+            Points points;
+            if (!decode_block(block, sid, points)) break;
+            auto& dst = loaded[sid];
+            dst.insert(dst.end(), points.begin(), points.end());
             disk_.last = disk_.bytes;
             disk_.bytes += length;
             ++disk_.blocks;
         }
-        if (disk_.bytes != size) {
-            clip(path_, 0);
-            disk_ = {};
-            series_.clear();
+        if (disk_.bytes != size) clip(path_, disk_.bytes);  // 截净从第一个坏块开始的尾部
+        for (auto& [sid, points] : loaded) {
+            std::stable_sort(points.begin(), points.end(),
+                             [](const Point& a, const Point& b) { return a.time < b.time; });
+            dedup_last(points);
+            series_[sid].all = std::make_shared<Points>(std::move(points));
         }
-        for (auto& entry : series_) entry.second.saved = entry.second.points->size();
     }
 
     fs::path directory_;
     fs::path path_;
     std::map<std::string, Series> series_;
     DiskState disk_;
+    mutable std::mutex mutex_;
 };
 
 struct Window {
     I64 lo;
     std::optional<I64> hi;
 };
-
-Points select(const Points& points, const Window& window) {
-    Points rows;
-    for (Point point : points) {
-        if (point.time >= window.lo && (!window.hi || point.time < *window.hi)) rows.push_back(point);
-    }
-    return rows;
-}
 
 struct Bucket {
     I64 start;
@@ -357,23 +645,60 @@ struct Bucket {
     double avg;
 };
 
+struct Accumulator {
+    U64 count = 0;
+    double low = 0;
+    double high = 0;
+    double sum = 0;
+    double correction = 0;
+};
+
+void accumulate(Accumulator& acc, double value) {
+    if (!acc.count) {
+        acc.low = acc.high = value;
+    } else {
+        // 零的最小值优先为负零，最大值优先为正零
+        if (value < acc.low || (value == 0 && acc.low == 0 && std::signbit(value)))
+            acc.low = value;
+        if (value > acc.high || (value == 0 && acc.high == 0 && !std::signbit(value)))
+            acc.high = value;
+    }
+    ++acc.count;
+    // Neumaier 补偿累加
+    double total = acc.sum + value;
+    if (std::fabs(acc.sum) >= std::fabs(value))
+        acc.correction += (acc.sum - total) + value;
+    else
+        acc.correction += (value - total) + acc.sum;
+    acc.sum = total;
+}
+
 std::vector<Bucket> downsample(const Points& points, const Window& window, U64 width) {
-    std::map<I64, Bucket> by_start;
-    for (Point point : select(points, window)) {
-        U64 offset = ordered(point.time) - ordered(window.lo);
-        I64 start = timestamp(ordered(window.lo) + (offset / width) * width);
-        double value = value_of(point.bits);
-        auto& bucket = by_start.try_emplace(start, Bucket{start, 0, value, value, 0, 0}).first->second;
-        ++bucket.count;
-        bucket.min = std::min(bucket.min, value);
-        bucket.max = std::max(bucket.max, value);
-        bucket.sum += value;
-    }
     std::vector<Bucket> buckets;
-    for (auto& entry : by_start) {
-        entry.second.avg = entry.second.sum / static_cast<double>(entry.second.count);
-        buckets.push_back(entry.second);
+    U64 base = ordered(window.lo);
+    auto it = std::lower_bound(points.begin(), points.end(), window.lo,
+                               [](const Point& point, I64 time) { return point.time < time; });
+    Accumulator acc;
+    I64 start = 0;
+    bool open = false;
+    auto seal = [&] {
+        if (!open) return;
+        double total = acc.sum + acc.correction;
+        buckets.push_back(Bucket{start, acc.count, acc.low, acc.high, total,
+                                 total / static_cast<double>(acc.count)});
+    };
+    for (; it != points.end(); ++it) {
+        if (window.hi && it->time >= *window.hi) break;
+        I64 bucket_start = timestamp(base + ((ordered(it->time) - base) / width) * width);
+        if (!open || bucket_start != start) {
+            seal();
+            open = true;
+            start = bucket_start;
+            acc = Accumulator{};
+        }
+        accumulate(acc, value_of(it->bits));
     }
+    seal();
     return buckets;
 }
 
@@ -418,19 +743,22 @@ void json_double(double value) {
 
 void query(Store& store, const std::string& sid, const Window& window) {
     auto points = store.view(sid);
-    auto points_in_range = select(*points, window);
+    auto begin = std::lower_bound(points->begin(), points->end(), window.lo,
+                                  [](const Point& point, I64 time) { return point.time < time; });
+    auto end = begin;
+    while (end != points->end() && (!window.hi || end->time < *window.hi)) ++end;
     std::cout << "{\"op\":\"query\",\"sid\":";
     json_string(sid);
-    std::cout << ",\"count\":" << points_in_range.size() << ",\"points\":[";
+    std::cout << ",\"count\":" << (end - begin) << ",\"points\":[";
     Digest digest;
     bool first = true;
-    for (Point point : points_in_range) {
+    for (auto it = begin; it != end; ++it) {
         if (!first) std::cout << ',';
         first = false;
-        std::cout << '[' << point.time << ',';
-        json_double(value_of(point.bits));
+        std::cout << '[' << it->time << ',';
+        json_double(value_of(it->bits));
         std::cout << ']';
-        digest.add(point);
+        digest.add(*it);
     }
     std::cout << "],\"digest\":\"" << digest.hex() << "\"}\n";
 }
@@ -528,7 +856,7 @@ void script(const fs::path& db, const fs::path& operations) {
     std::ifstream script_input(operations);
     if (!script_input) throw std::runtime_error("cannot open script");
     Store store(db);
-    std::map<std::string, bool> snapshots;
+    std::map<std::string, Snapshot> snapshots;
     std::string line;
     unsigned number = 0;
     while (std::getline(script_input, line)) {
@@ -564,8 +892,10 @@ void script(const fs::path& db, const fs::path& operations) {
                 if (snap.empty()) {
                     points = store.view(sid);
                 } else {
-                    if (!snapshots.count(snap)) throw std::runtime_error("unknown snapshot");
-                    points = store.view(sid);
+                    auto it = snapshots.find(snap);
+                    if (it == snapshots.end()) throw std::runtime_error("unknown snapshot");
+                    auto found = it->second.find(sid);
+                    points = found == it->second.end() ? empty_view : found->second;
                 }
                 print_buckets(snap.empty() ? "downsample" : "snap_downsample", snap, sid, *points, window, width);
             } else if (command == "SNAP_OPEN" || command == "SNAP_CLOSE") {
@@ -573,7 +903,7 @@ void script(const fs::path& db, const fs::path& operations) {
                 end_args(args);
                 if (command == "SNAP_OPEN") {
                     if (snapshots.count(snap)) throw std::runtime_error("snapshot already open");
-                    snapshots.emplace(snap, true);
+                    snapshots.emplace(snap, store.snapshot());
                 } else if (!snapshots.erase(snap)) {
                     throw std::runtime_error("unknown snapshot");
                 }
