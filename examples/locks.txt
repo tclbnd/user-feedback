@@ -1,0 +1,12 @@
+# The first round contains a real cycle. The second sees the issued release.
+NODES 2
+LINK 0 1 8
+LINK 1 0 1
+0 LOCK 0 1 10
+0 LOCK 1 0 20
+9 LOCK 0 0 20
+9 LOCK 1 1 10
+10 INIT_SNAP blocked 1
+20 UNLOCK 0 1 10
+21 INIT_SNAP released 1
+22 LOCK 0 1 10
