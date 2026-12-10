@@ -12,6 +12,8 @@ make asan
 ./mincostflow bench
 ```
 
+> 注：`make` 在部分受限沙箱中需要可写的 `TMPDIR`，请确保 `TMPDIR` 指向有写权限的目录。
+
 ## 核心规范
 
 1. **初始势能与正容量负费用环拦截**：
@@ -35,5 +37,13 @@ make asan
 
 ## 性能门槛
 
-- `./mincostflow bench`：5,000 节点、25,000 条含负费率补贴通道与平行链路的有向骨干图最小费用流压测（含流守恒与残量势能最优性校验），须达成 `ok == true`、`nodes >= 5000`、`edges >= 25000`、`conserved == true`、`optimal == true`、`seconds <= 0.55`、峰值 RSS `<= 48 MiB`；
-- `make test` 与 `make asan` 全部零错误、零告警通过。
+- `./mincostflow bench`：5,000 节点、25,000 条含负费率补贴通道与平行链路的有向骨干图最小费用流压测，输出 `{"ok":..,"nodes":5000,"edges":25000,"flow":..,"cost":..,"conserved":true,"optimal":true,"seconds":..,"rss_mib":..}`，须达成 `ok == true`、`nodes >= 5000`、`edges >= 25000`、`conserved == true`、`optimal == true`、`seconds <= 0.55`、峰值 RSS `<= 48 MiB`；
+  - `conserved`：按原始边反推流量后逐点校验基尔霍夫守恒；
+  - `optimal`：对最终残量图做全图负环检测（环权与势能无关，不受不可达点陈旧势能影响），无负环即当前流量为最小费用流。
+- `make test` 与 `make asan` 全部零错误、零告警通过（ASAN/UBSAN 版因插桩开销只做正确性与内存安全校验，性能门槛以 release 版为准）。
+
+## 实现要点
+
+- 初始势能由超级源 SPFA 一次算出，同时以“最短路径松弛边数达到 n”这一严格判据识别负环，存在即立刻报错，绝不循环；
+- 每个势能阶段在零缩减成本残量图上求阻塞流（Dinic 层图 + 迭代式增广，避免深路径递归爆栈），单次 Dijkstra 可推送多条同费用路径，显著减少增广轮数；
+- 残量弧按 `2i / 2i+1` 配对存放于扁平数组，构造与遍历均为均摊 O(1)，无逐边独立对象开销。
