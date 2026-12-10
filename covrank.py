@@ -45,6 +45,24 @@ def _load_lib():
         ctypes.POINTER(ctypes.c_double),
     ]
     lib.cv_mahalanobis_sq.restype = ctypes.c_int
+    lib.cv_file_cov.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_double),
+    ]
+    lib.cv_file_cov.restype = ctypes.c_int
+    lib.cv_file_spearman.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.POINTER(ctypes.c_double),
+        ctypes.POINTER(ctypes.c_int64),
+        ctypes.POINTER(ctypes.c_int64),
+    ]
+    lib.cv_file_spearman.restype = ctypes.c_int
     return lib
 
 
@@ -88,84 +106,15 @@ def generate_matrix(path: Path, rows: int, cols: int, seed: int, offset: float =
     return {"path": str(path), "rows": rows, "cols": cols}
 
 
-def read_matrix(path: Path):
+def read_header(path: Path):
     with open(path, "rb") as fh:
         hdr = fh.read(24)
-        if len(hdr) != 24 or hdr[:8] != MAGIC:
-            raise ValueError("BAD_HEADER")
-        rows, cols = struct.unpack("<qq", hdr[8:24])
-        if rows <= 0 or cols <= 0:
-            raise ValueError("BAD_SHAPE")
-        stride = (cols + 1) * 8
-        raw = fh.read()
-        if len(raw) != rows * stride:
-            raise ValueError("TRUNCATED")
-    unpack = struct.Struct("<" + "d" * (cols + 1)).unpack_from
-    weights = []
-    data = []
-    for i in range(rows):
-        rec = unpack(raw, i * stride)
-        weights.append(rec[0])
-        data.append(list(rec[1:]))
-    return rows, cols, weights, data
-
-
-def compute_part_cov(lib, cols, weights, data):
-    acc = lib.cv_acc_create(cols)
-    if not acc:
-        raise RuntimeError("ALLOC_FAIL")
-    try:
-        arr = (ctypes.c_double * cols)()
-        for w, row in zip(weights, data):
-            for c in range(cols):
-                arr[c] = row[c]
-            lib.cv_acc_push(acc, float(w), arr)
-        wsum = ctypes.c_double(0.0)
-        neff = ctypes.c_double(0.0)
-        mean = (ctypes.c_double * cols)()
-        cov = (ctypes.c_double * (cols * cols))()
-        rc = lib.cv_acc_finalize(acc, ctypes.byref(wsum), ctypes.byref(neff), mean, cov)
-        if rc != 0:
-            return None
-        return (
-            wsum.value,
-            neff.value,
-            [mean[i] for i in range(cols)],
-            [[cov[i * cols + j] for j in range(cols)] for i in range(cols)],
-        )
-    finally:
-        lib.cv_acc_destroy(acc)
-
-
-def reduce_cov_shards(lib, cols, weights, data, shards):
-    n = len(weights)
-    if shards <= 1:
-        res = compute_part_cov(lib, cols, weights, data)
-        if res is None:
-            return None
-        return res
-    parts = []
-    for s in range(shards):
-        lo = (s * n) // shards
-        hi = ((s + 1) * n) // shards
-        pw = weights[lo:hi]
-        pd = data[lo:hi]
-        res = compute_part_cov(lib, cols, pw, pd)
-        if res is None:
-            return None
-        parts.append(res)
-    total_w = sum(p[0] for p in parts)
-    mean = [0.0] * cols
-    cov = [[0.0] * cols for _ in range(cols)]
-    for pw, _pneff, pm, pc in parts:
-        frac = pw / total_w
-        for i in range(cols):
-            mean[i] += frac * pm[i]
-            for j in range(cols):
-                cov[i][j] += frac * pc[i][j]
-    w2 = sum(w * w for w in weights)
-    neff = (total_w * total_w) / w2 if w2 > 0 else 0.0
-    return total_w, neff, mean, cov
+    if len(hdr) != 24 or hdr[:8] != MAGIC:
+        raise ValueError("BAD_HEADER")
+    rows, cols = struct.unpack("<qq", hdr[8:24])
+    if rows <= 0 or cols <= 0:
+        raise ValueError("BAD_SHAPE")
+    return rows, cols
 
 
 def cov_to_corr(cols, cov):
@@ -187,15 +136,20 @@ def cov_to_corr(cols, cov):
 def task_cov(lib, base: Path, task: dict):
     path = base / task["path"]
     shards = int(task.get("shards", 1))
-    rows, cols, weights, data = read_matrix(path)
-    res = reduce_cov_shards(lib, cols, weights, data, shards)
-    if res is None:
+    rows, cols = read_header(path)
+    wsum = ctypes.c_double(0.0)
+    neff = ctypes.c_double(0.0)
+    c_mean = (ctypes.c_double * cols)()
+    c_cov = (ctypes.c_double * (cols * cols))()
+    rc = lib.cv_file_cov(os.fsencode(str(path)), shards,
+                         ctypes.byref(wsum), ctypes.byref(neff), c_mean, c_cov)
+    if rc != 0:
         return {"ok": False, "error": "DEGENERATE_WEIGHTS"}
-    wsum, neff, mean, cov = res
-    flat = (ctypes.c_double * (cols * cols))(*[cov[i][j] for i in range(cols) for j in range(cols)])
+    mean = [c_mean[i] for i in range(cols)]
+    cov = [[c_cov[i * cols + j] for j in range(cols)] for i in range(cols)]
     mn = ctypes.c_double(0.0)
     mx = ctypes.c_double(0.0)
-    rc = lib.cv_symmetric_eigs(cols, flat, ctypes.byref(mn), ctypes.byref(mx))
+    rc = lib.cv_symmetric_eigs(cols, c_cov, ctypes.byref(mn), ctypes.byref(mx))
     if rc != 0 or not math.isfinite(mn.value) or not math.isfinite(mx.value):
         return {"ok": False, "error": "EIG_FAIL"}
     corr = cov_to_corr(cols, cov)
@@ -203,8 +157,8 @@ def task_cov(lib, base: Path, task: dict):
         "ok": True,
         "rows": rows,
         "cols": cols,
-        "wsum": wsum,
-        "neff": neff,
+        "wsum": wsum.value,
+        "neff": neff.value,
         "mean": mean,
         "cov": cov,
         "corr": corr,
@@ -213,57 +167,28 @@ def task_cov(lib, base: Path, task: dict):
     }
 
 
-def compute_rank(rows, data, col_a, col_b):
-    xs = [data[i][col_a] for i in range(rows)]
-    ys = [data[i][col_b] for i in range(rows)]
-    ord_x = sorted(range(rows), key=lambda idx: xs[idx])
-    ord_y = sorted(range(rows), key=lambda idx: ys[idx])
-    rx = [0.0] * rows
-    ry = [0.0] * rows
-    for rank, idx in enumerate(ord_x):
-        rx[idx] = float(rank)
-    for rank, idx in enumerate(ord_y):
-        ry[idx] = float(rank)
-    ties_a = 0
-    ties_b = 0
-    i = 0
-    while i < rows:
-        j = i + 1
-        while j < rows and xs[ord_x[j]] == xs[ord_x[i]]:
-            j += 1
-        if j - i >= 2:
-            ties_a += 1
-        i = j
-    i = 0
-    while i < rows:
-        j = i + 1
-        while j < rows and ys[ord_y[j]] == ys[ord_y[i]]:
-            j += 1
-        if j - i >= 2:
-            ties_b += 1
-        i = j
-    d2 = sum((rx[k] - ry[k]) ** 2 for k in range(rows))
-    denom = float(rows) * (float(rows) * float(rows) - 1.0)
-    rho = 1.0 - (6.0 * d2 / denom) if denom > 0 else 0.0
-    return rho, ties_a, ties_b
-
-
-def task_rank(base: Path, task: dict):
+def task_rank(lib, base: Path, task: dict):
     path = base / task["path"]
     col_a = int(task["col_a"])
     col_b = int(task["col_b"])
-    rows, cols, _weights, data = read_matrix(path)
+    rows, cols = read_header(path)
     if col_a < 0 or col_a >= cols or col_b < 0 or col_b >= cols:
         return {"ok": False, "error": "BAD_COL"}
-    rho, ta, tb = compute_rank(rows, data, col_a, col_b)
+    rho = ctypes.c_double(0.0)
+    ta = ctypes.c_int64(0)
+    tb = ctypes.c_int64(0)
+    rc = lib.cv_file_spearman(os.fsencode(str(path)), col_a, col_b,
+                              ctypes.byref(rho), ctypes.byref(ta), ctypes.byref(tb))
+    if rc != 0 or not math.isfinite(rho.value):
+        return {"ok": False, "error": "RANK_FAIL"}
     return {
         "ok": True,
         "rows": rows,
         "col_a": col_a,
         "col_b": col_b,
-        "spearman": rho,
-        "ties_a": ta,
-        "ties_b": tb,
+        "spearman": rho.value,
+        "ties_a": ta.value,
+        "ties_b": tb.value,
     }
 
 
@@ -271,14 +196,18 @@ def task_maha(lib, base: Path, task: dict):
     path = base / task["path"]
     shards = int(task.get("shards", 1))
     queries = task["queries"]
-    rows, cols, weights, data = read_matrix(path)
-    res = reduce_cov_shards(lib, cols, weights, data, shards)
-    if res is None:
+    rows, cols = read_header(path)
+    wsum = ctypes.c_double(0.0)
+    neff = ctypes.c_double(0.0)
+    c_mean = (ctypes.c_double * cols)()
+    c_cov = (ctypes.c_double * (cols * cols))()
+    rc = lib.cv_file_cov(os.fsencode(str(path)), shards,
+                         ctypes.byref(wsum), ctypes.byref(neff), c_mean, c_cov)
+    if rc != 0:
         return {"ok": False, "error": "DEGENERATE_WEIGHTS"}
-    _wsum, _neff, mean, cov = res
     nq = len(queries)
-    c_mean = (ctypes.c_double * cols)(*mean)
-    c_cov = (ctypes.c_double * (cols * cols))(*[cov[i][j] for i in range(cols) for j in range(cols)])
+    if nq == 0:
+        return {"ok": True, "d2": []}
     c_q = (ctypes.c_double * (nq * cols))(*[float(queries[k][j]) for k in range(nq) for j in range(cols)])
     c_out = (ctypes.c_double * nq)()
     rc = lib.cv_mahalanobis_sq(cols, c_mean, c_cov, nq, c_q, c_out)
@@ -302,7 +231,7 @@ def run_audit(spec_path: Path):
             if op == "cov":
                 r = task_cov(lib, base, task)
             elif op == "rank":
-                r = task_rank(base, task)
+                r = task_rank(lib, base, task)
             elif op == "maha":
                 r = task_maha(lib, base, task)
             else:
@@ -342,7 +271,7 @@ def run_bench(rows: int, cols: int):
         if op == "cov":
             results.append(task_cov(lib, spec_path.parent, task))
         elif op == "rank":
-            results.append(task_rank(spec_path.parent, task))
+            results.append(task_rank(lib, spec_path.parent, task))
         else:
             results.append(task_maha(lib, spec_path.parent, task))
     dt = time.perf_counter() - t0
