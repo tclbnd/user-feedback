@@ -1,0 +1,14 @@
+cost mul 9
+cost add 4
+rule (mul ?v 2) -> (add ?v ?v)
+rule (mul ?v 2) <-> (shl ?v 1)
+rule (add ?v 0) <-> ?v
+rule (xor ?v ?v) -> 0
+rule (or ?a ?b) <-> (or ?b ?a)
+rule (udiv ?v ?v) -> 1 when (nonzero ?v)
+expr (mul data 2)
+expr (xor (outer (inner (add data data))) (outer (inner (shl data 1))))
+expr (add data 0)
+expr (or z a)
+expr (udiv 9 9)
+expr (udiv 0 0)

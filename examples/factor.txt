@@ -1,0 +1,7 @@
+cost add 2
+cost mul 9
+rule (add ?a ?b) <-> (add ?b ?a)
+rule (mul ?a ?b) <-> (mul ?b ?a)
+rule (mul ?a (add ?b ?c)) <-> (add (mul ?a ?b) (mul ?a ?c))
+rule (mul ?a 2) <-> (shl ?a 1)
+expr (add (mul right 2) (mul left 2))
