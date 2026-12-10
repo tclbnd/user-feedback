@@ -1,0 +1,29 @@
+{
+  "policies": [
+    {
+      "id": "lock-01",
+      "hubCode": "three-gorges-north",
+      "lockageCallbackUrl": "https://dispatch.river-lock.example/chambers/v1",
+      "transitNoticeUrl": "/notices/low-water-2026-12",
+      "chamberChartUrl": "/charts/three-gorges-chamber",
+      "releasePriority": "Priority-Convoy",
+      "vesselClasses": [" bulk_carrier ", "CONTAINER_BARGE", "BULK_CARRIER", "skiff"],
+      "transitNoticeHtml": "<p>北线船闸错峰放行排档通告</p><script>alert(1)</script>",
+      "chamberSignalCss": "color: #0b5394; behavior: url(signal.htc)",
+      "berths": [{ "berthCode": "TG-UPPER-01" }],
+      "cascadeLocks": ["lock-02"]
+    },
+    {
+      "id": "lock-02",
+      "hubCode": "three-gorges-north",
+      "lockageCallbackUrl": "https://dispatch.river-lock.example/chambers/v2",
+      "transitNoticeUrl": "/notices/low-water-2026-13",
+      "releasePriority": "standard-queue",
+      "vesselClasses": ["HAZMAT_TANKER"],
+      "waterLevelAlertHtml": "<p>下游引航道枯水警戒水位提示</p>",
+      "chamberSignalCss": "color: #16537e; padding: 6px",
+      "berths": [{ "berthCode": "TG-LOWER-02" }],
+      "cascadeLocks": []
+    }
+  ]
+}

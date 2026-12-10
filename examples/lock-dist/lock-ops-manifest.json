@@ -1,0 +1,10 @@
+{
+  "chunks": {
+    "chamber-board": {
+      "file": "chamber-board.mjs",
+      "integrity": "sha256-hdNqoZJwg/lsyCWGwhCX422ucJHg9mJ8jhyiU+1eerY=",
+      "imports": [],
+      "assets": []
+    }
+  }
+}
