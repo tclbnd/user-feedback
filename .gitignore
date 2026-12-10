@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+colscan
+colscan_asan
+*.dSYM/
+*.o
+colscan_bench_tmp.colbin
