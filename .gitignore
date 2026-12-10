@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp/
+*.o
+/cholldl
+/cholldl_asan
+cholldl.dSYM/
+cholldl_asan.dSYM/
