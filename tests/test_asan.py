@@ -5,6 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "domtree_asan"
+TMP_DIR = ROOT / ".tmp"
+TMP_DIR.mkdir(exist_ok=True)
+tempfile.tempdir = str(TMP_DIR)
 
 
 def main():
