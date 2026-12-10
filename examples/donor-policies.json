@@ -1,0 +1,27 @@
+{
+  "policies": [
+    {
+      "id": "pol-east-01",
+      "centerCode": "BC-SH01",
+      "dispatchSyncUrl": "https://dispatch.hemocenter.example/v2/allocate",
+      "donorGuideUrl": "/guides/apheresis-screening",
+      "stationMapUrl": "/stations/pudong-hub",
+      "screenTier": "nat-dual",
+      "bloodComponents": [
+        "PLASMA",
+        "PLATELET"
+      ],
+      "centerHeaders": {
+        "X-Blood-Center": "BC-SH01"
+      },
+      "donorNoticeHtml": "<p>Fasting is not required before plasma collection</p>",
+      "deferralNoteHtml": "<p>Please rest 14 days after minor illness</p>",
+      "clinicBoardCss": "color: #0f172a; font-weight: 600",
+      "bags": [
+        {
+          "bagSerial": "SH01-2026-8801"
+        }
+      ]
+    }
+  ]
+}

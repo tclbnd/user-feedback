@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "portal": {
+      "file": "donor-portal.mjs",
+      "integrity": "sha256-4jFL289UFqtJMdIPsU2t3ecDLkt3CQJJoKpYtCqGPsg=",
+      "imports": []
+    }
+  }
+}
