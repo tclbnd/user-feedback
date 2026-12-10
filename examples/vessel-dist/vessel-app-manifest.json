@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "bridge": {
+      "file": "bridge-console.mjs",
+      "integrity": "sha256-edD3zF9Me8XaU18StNemar4zstikwJpgo4hETkzCDqc=",
+      "imports": []
+    }
+  }
+}

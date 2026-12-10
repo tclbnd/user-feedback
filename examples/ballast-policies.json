@@ -1,0 +1,26 @@
+{
+  "policies": [
+    {
+      "id": "bw-rotterdam",
+      "fleetCode": "fleet-atlantic",
+      "pscReportUrl": "https://psc.maritime-port.example/v2/report",
+      "ballastLogUrl": "/ballast/logs/current",
+      "portRuleUrl": "/ports/nlrtm/bwms-rules",
+      "imoStandard": "d2-discharge",
+      "treatmentModes": [
+        "UV_FILTER",
+        "ELECTRO_CHLOR"
+      ],
+      "maritimeHeaders": {
+        "X-Fleet-Region": "north-atlantic"
+      },
+      "pscHintHtml": "<p>BWMS D-2 log verified</p>",
+      "bridgeSheetCss": "color: #0f172a; font-weight: 600",
+      "vessels": [
+        {
+          "imoNumber": "IMO-9812345"
+        }
+      ]
+    }
+  ]
+}
