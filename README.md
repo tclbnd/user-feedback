@@ -3,7 +3,7 @@
 面向跨境海运船舶压载水合规策略的安全净化工具与船务端前端静态分包审计工具。需要 Node.js 20+，无第三方依赖。
 
 ```sh
-node --test tests/test_basic.mjs
+node --test tests/test_basic.mjs tests/test_extended.mjs
 node shipguard.mjs clean examples/ballast-policies.json
 node shipguard.mjs audit examples/vessel-dist
 node shipguard.mjs bench examples/ballast-policies.json examples/vessel-dist
@@ -28,11 +28,12 @@ node shipguard.mjs bench examples/ballast-policies.json examples/vessel-dist
 ## 2. 船务端静态分包审计（`audit` / `auditVesselDist`）
 
 读取目录根部 `vessel-app-manifest.json`（含 `chunks` 对象），递归遍历全部子目录：
-- **断链与越界**（`broken_refs`）：`file` 或 `assets` 缺失或越界记 `{ chunk, path }`；缺失或越界文件仅报 `broken_refs`，不得重复报入 `sri_issues`。
+- **断链与越界**（`broken_refs`）：`file` 或 `assets` 缺失或越界记 `{ chunk, path }`（`path` 保留清单中原始写法）；缺失或越界文件仅报 `broken_refs`，不得重复报入 `sri_issues`。
+- **递归子目录与嵌套清单**：从根 `vessel-app-manifest.json` 出发递归遍历全部子目录，并合并各子目录内 `vessel-app-manifest.json` 的 `chunks`（相对路径以该清单所在目录为基准解析）。
 - **强 SRI 校验**（`sri_issues`）：仅当 `file` 存在时校验 `integrity`，支持空白分隔多摘要；仅认可标准 base64 且字节长度与摘要严格匹配的 `sha256`（32B）/`sha384`（48B）/`sha512`（64B）；区分 `missing`、`mismatch`、`weak_algorithm`、`malformed`。
-- **孤儿资源**（`orphan_assets`）：未被清单引用的常规文件（排除 `vessel-app-manifest.json` 与 `.map` 文件），字典序排列。
-- **模块依赖环**（`module_cycles`）：由 `imports` 构成的全部规范化有向简单环。
-- **凭据逆向溯源**（`credential_locations`）：扫描引用脚本中的 `SHIP_PASS_[A-Z0-9]{16,}`，依据最末条有效 `sourceMappingURL` 解析外链或含可选 charset 的内联 base64 SourceMap v3（支持多行跨行 VLQ、负 VLQ、坏行隔离、含外部 `url` 与内联 `map` 的分级 `sections`、`sourceRoot` 路径拼接归并与环保护），输出 1-based `{ file, line, column, source, source_line, source_column, confirmed }` 并对照 `sourcesContent` 原位核实 `confirmed`。
+- **孤儿资源**（`orphan_assets`）：未被任何清单引用的常规文件（排除各级 `vessel-app-manifest.json` 与 `.map` 文件），字典序排列。
+- **模块依赖环**（`module_cycles`）：由 `imports`（可为 chunk id、相对文件路径或 `{ id, file }`）构成的全部规范化有向简单环，含闭合尾节点并按最小字典序旋转归一后字典序排列。
+- **凭据逆向溯源**（`credential_locations`）：扫描存在且通过完整性/断链检查的引用脚本中的 `SHIP_PASS_[A-Z0-9]{16,}`，依据最末条有效 `sourceMappingURL` 解析外链或含可选 charset 的内联 base64 SourceMap v3（支持多行跨行 VLQ、负 VLQ、坏行隔离、含外部 `url` 与内联 `map` 的分级 `sections`、`sourceRoot` 路径拼接归并与环保护），输出 1-based `{ file, line, column, source, source_line, source_column, confirmed }`（`file` 为相对审计根目录的脚本路径）并对照 `sourcesContent` 原位核实 `confirmed`。
 
 ## 3. 性能与内存基准（`bench`）
 
