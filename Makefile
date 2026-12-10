@@ -12,11 +12,18 @@ compactgc_asan: src/compactgc.cpp
 
 test: compactgc
 	python3 -B tests/test_basic.py
+	python3 -B tests/test_regression.py
 
 asan: compactgc_asan
 	python3 -B tests/test_asan.py
 
+fuzz: compactgc
+	python3 -B tests/test_fuzz.py
+
+fuzz-asan: compactgc_asan
+	GC_BIN=$(CURDIR)/compactgc_asan python3 -B tests/test_fuzz.py
+
 clean:
 	rm -rf compactgc compactgc_asan *.dSYM __pycache__ tests/__pycache__ .demo_*.ops
 
-.PHONY: all test asan clean
+.PHONY: all test asan fuzz fuzz-asan clean
