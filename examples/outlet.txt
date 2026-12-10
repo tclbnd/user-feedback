@@ -1,0 +1,3 @@
+scenario open_outflow
+grid 32 17
+steps 85

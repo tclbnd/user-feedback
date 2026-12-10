@@ -1,0 +1,5 @@
+# The basin includes an underwater island and a bank above the waterline.
+scenario lake_at_rest
+grid 41 35
+spacing 0.1 0.12
+steps 320

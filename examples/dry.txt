@@ -1,0 +1,5 @@
+# A reservoir drains onto a dry channel with a raised sill.
+scenario dam_break_dry
+grid 54 28
+spacing 0.08 0.11
+steps 95
