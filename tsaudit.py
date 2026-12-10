@@ -5,8 +5,6 @@ import json
 import math
 import os
 import resource
-import stat
-import struct
 import sys
 import tempfile
 import time
@@ -19,6 +17,7 @@ ERROR_CODES = (None, "ERR_IO", "ERR_FORMAT", "ERR_ARGUMENT", "ERR_LAG_CAP",
 
 INT = ctypes.c_int
 INT64 = ctypes.c_int64
+UINT64 = ctypes.c_uint64
 DOUBLE = ctypes.c_double
 PATH = ctypes.c_char_p
 
@@ -43,7 +42,8 @@ class TaskError(Exception):
 
 def check(status):
     if status:
-        raise TaskError(ERROR_CODES[status])
+        raise TaskError(ERROR_CODES[status] if status < len(ERROR_CODES)
+                        and ERROR_CODES[status] else "ERR_RANGE")
 
 
 def bind(library, name, *argtypes, result=INT):
@@ -54,84 +54,32 @@ def bind(library, name, *argtypes, result=INT):
 
 
 class Core:
+    """Thin ctypes facade over the streaming native core.
+
+    The native functions read and validate the file themselves in fixed
+    tiles, so the Python process never holds the series in memory.  This keeps
+    the resident footprint flat regardless of the row count.
+    """
+
     def __init__(self):
         library = ctypes.CDLL(str(Path(__file__).resolve().with_name("libtscore.dylib")))
-        self.generate = bind(library, "ts_generate", PATH, INT64, INT64, ctypes.c_uint64,
+        self.generate = bind(library, "ts_generate", PATH, INT64, INT64, UINT64,
                              DOUBLE, DOUBLE, DOUBLE, DOUBLE)
-        pointer = ctypes.c_void_p
-        self.row_check = bind(library, "ts_row_check", DOUBLE, DOUBLE)
-        self.open = bind(library, "ts_acc_open", INT, INT, INT64, INT64, DOUBLE,
-                         ctypes.POINTER(pointer))
-        self.push = bind(library, "ts_acc_push", pointer, DOUBLE, DOUBLE)
-        self.lag = bind(library, "ts_acc_lag", pointer, INT)
-        self.pair = bind(library, "ts_acc_pair", pointer, DOUBLE, DOUBLE, DOUBLE, DOUBLE,
-                         result=None)
-        self.read = bind(library, "ts_acc_read", pointer, pointer)
-        self.close = bind(library, "ts_acc_close", pointer, result=None)
+        self.acf = bind(library, "ts_acf", PATH, INT, INT64, ctypes.POINTER(Acf))
+        self.ewma = bind(library, "ts_ewma", PATH, DOUBLE, INT64, ctypes.POINTER(Ewma))
+        self.season = bind(library, "ts_season", PATH, INT64, ctypes.POINTER(Season))
 
-    def load(self, path):
-        try:
-            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-            with os.fdopen(fd, "rb") as stream:
-                info = os.fstat(stream.fileno())
-                if not stat.S_ISREG(info.st_mode):
-                    raise TaskError("ERR_FORMAT")
-                header = stream.read(24)
-                if len(header) != 24:
-                    raise TaskError("ERR_FORMAT")
-                magic, rows, period = struct.unpack("<8sqq", header)
-                if magic != b"TSER0001" or rows <= 0 or period <= 0 or info.st_size != 24 + 16 * rows:
-                    raise TaskError("ERR_FORMAT")
-                payload = stream.read()
-        except OSError as exc:
-            raise TaskError("ERR_IO") from exc
-        except MemoryError as exc:
-            raise TaskError("ERR_MEMORY") from exc
-        if len(payload) != 16 * rows:
-            raise TaskError("ERR_FORMAT")
-        try:
-            data = []
-            for weight, value in struct.iter_unpack("<dd", payload):
-                check(self.row_check(weight, value))
-                data.append((weight, value))
-        except MemoryError as exc:
-            raise TaskError("ERR_MEMORY") from exc
-        return data
-
-    def run(self, op, rows, first, second):
-        context = ctypes.c_void_p()
+    def run(self, op, path, first, second):
         if op == "acf":
             out = Acf()
-            check(self.open(0, 0, len(rows), second, 0.0, ctypes.byref(context)))
+            check(self.acf(path, first, second, ctypes.byref(out)))
         elif op == "ewma":
             out = Ewma()
-            check(self.open(1, 0, len(rows), second, first, ctypes.byref(context)))
+            check(self.ewma(path, first, second, ctypes.byref(out)))
         else:
             out = Season()
-            check(self.open(2, 0, len(rows), first, 0.0, ctypes.byref(context)))
-        try:
-            for weight, value in rows:
-                check(self.push(context, weight, value))
-            if op == "acf":
-                self.scan_lags(context, rows, first, second)
-            check(self.read(context, ctypes.byref(out)))
-            return out
-        finally:
-            self.close(context)
-
-
-    def scan_lags(self, context, rows, max_lag, shards):
-        base, remainder = divmod(len(rows), shards)
-        for lag in range(1, max_lag + 1):
-            check(self.lag(context, lag))
-            start = 0
-            for shard in range(shards):
-                end = start + base + (shard < remainder)
-                for i in range(start, end - lag):
-                    lw, lx = rows[i]
-                    rw, rx = rows[i + lag]
-                    self.pair(context, lw, lx, rw, rx)
-                start = end
+            check(self.season(path, first, ctypes.byref(out)))
+        return out
 
 
 def integer(value, minimum=1, maximum=INT64_MAX):
@@ -194,29 +142,18 @@ def failure(task, exc):
 
 
 def run_jobs(core, tasks, directory):
-    prepared = []
+    results = []
+    durations = []
     for task in tasks:
         start = time.perf_counter()
         try:
             path, first, second = arguments(task, directory)
-            data = core.load(path)
-            entry = (task, first, second, data, None)
+            out = core.run(task["op"], path, first, second)
+            result = result_json(task["op"], first, out)
         except TaskError as exc:
-            entry = (task, None, None, None, failure(task, exc))
-        prepared.append((entry, time.perf_counter() - start))
-
-    results = []
-    durations = []
-    for (task, first, second, rows, result), load_time in prepared:
-        start = time.perf_counter()
-        if result is None:
-            try:
-                out = core.run(task["op"], rows, first, second)
-                result = result_json(task["op"], first, out)
-            except TaskError as exc:
-                result = failure(task, exc)
+            result = failure(task, exc)
         results.append(result)
-        durations.append(load_time + time.perf_counter() - start)
+        durations.append(time.perf_counter() - start)
     return results, durations
 
 
