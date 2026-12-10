@@ -58,8 +58,11 @@ struct Link {
 struct Channel {
     Link link;
     Word last_due = 0;
-    std::optional<std::size_t> recording;
-    std::optional<Message> queued_payment;
+    // Every snapshot whose marker has left this channel's sender but has not
+    // yet arrived at the receiver is recording it concurrently. A single slot
+    // here would let overlapping audits overwrite each other, losing messages
+    // from one cut and re-recording settled messages in another.
+    std::vector<std::size_t> recording;
 };
 
 struct Delivery {
@@ -82,13 +85,31 @@ struct Snapshot {
 
 using Graph = std::vector<std::vector<int>>;
 
+// Builds the wait-for graph exactly as it stands at the recorded cut:
+// a queued claimant waits on a holder only while *both* generations are still
+// live claims of their respective nodes. A release already sent (but still in
+// transit) erases the sender's claim immediately, so the dependency disappears
+// even though the resource home still displays its stale queue. Matching only
+// live, same-cut state prevents historical holds and later waits from being
+// stitched into ghost cycles.
 Graph waits(const Snapshot& snapshot) {
-    Graph graph(snapshot.nodes.size());
-    for (int home = 0; home < static_cast<int>(snapshot.nodes.size()); ++home) {
+    const std::size_t count = snapshot.nodes.size();
+    Graph graph(count);
+    auto live = [&](int node, int home, Resource resource, Word generation) {
+        const auto& claims = snapshot.nodes[node]->claims;
+        const auto it = claims.find(std::make_pair(home, resource));
+        return it != claims.end() && it->second == generation;
+    };
+    for (int home = 0; home < static_cast<int>(count); ++home) {
         for (const auto& [resource, queue] : snapshot.nodes[home]->locks) {
             const Claim owner = queue.front();
+            if (!live(owner.node, home, resource, owner.generation)) {
+                continue;
+            }
             for (auto it = std::next(queue.begin()); it != queue.end(); ++it) {
-                graph[it->node].push_back(owner.node);
+                if (live(it->node, home, resource, it->generation)) {
+                    graph[it->node].push_back(owner.node);
+                }
             }
         }
     }
@@ -99,53 +120,56 @@ Graph waits(const Snapshot& snapshot) {
     return graph;
 }
 
-std::vector<bool> can_return(const Graph& reverse, const std::vector<bool>& used, int start) {
-    std::vector<bool> reachable(reverse.size());
-    std::vector<int> work{start};
-    reachable[start] = true;
-    for (std::size_t i = 0; i < work.size(); ++i) {
-        for (int previous : reverse[work[i]]) {
-            if (previous >= start && !used[previous] && !reachable[previous]) {
-                reachable[previous] = true;
-                work.push_back(previous);
-            }
-        }
-    }
-    return reachable;
-}
-
+// Returns the numerically lexicographically smallest simple directed cycle,
+// with its smallest node repeated at the end (empty when the cut is acyclic).
+// Enumerating start nodes ascending and doing an ordered DFS visits every
+// cycle in lexicographic order, so the first closure found is the answer.
 std::vector<int> smallest_cycle(const Graph& graph) {
-    Graph reverse(graph.size());
-    for (int from = 0; from < static_cast<int>(graph.size()); ++from) {
-        for (int to : graph[from]) {
-            reverse[to].push_back(from);
-        }
-    }
-    for (int start = 0; start < static_cast<int>(graph.size()); ++start) {
-        if (graph[start].empty() || reverse[start].empty()) {
+    const int count = static_cast<int>(graph.size());
+    std::vector<int> best;
+    std::vector<int> path;
+    std::vector<int> position(count, -1);
+    for (int start = 0; start < count; ++start) {
+        if (graph[start].empty()) {
             continue;
         }
-        std::vector<bool> used(graph.size());
-        std::vector<int> path{start};
-        int current = start;
-        // A candidate is viable if a path back avoids the chosen interior.
-        for (;;) {
-            used[current] = true;
-            const auto reachable = can_return(reverse, used, start);
-            const auto& neighbors = graph[current];
-            const auto next = std::find_if(neighbors.begin(), neighbors.end(),
-                                           [&](int node) { return reachable[node]; });
-            if (next == neighbors.end()) {
-                break;
+        path.clear();
+        path.push_back(start);
+        position[start] = 0;
+        const auto dfs = [&](auto&& self, int node) -> bool {
+            for (int next : graph[node]) {
+                if (next < start) {
+                    continue;  // A cycle's smallest node owns the enumeration.
+                }
+                if (next == start) {
+                    path.push_back(start);
+                    if (best.empty() || path < best) {
+                        best = path;
+                    }
+                    path.pop_back();
+                    return true;
+                }
+                if (position[next] != -1) {
+                    continue;  // Chord into an interior node of this path.
+                }
+                position[next] = static_cast<int>(path.size());
+                path.push_back(next);
+                const bool closed = self(self, next);
+                path.pop_back();
+                position[next] = -1;
+                if (closed && best.size() == 2) {
+                    return true;  // [start, start] cannot be beaten later.
+                }
             }
-            path.push_back(*next);
-            if (*next == start) {
-                return path;
-            }
-            current = *next;
+            return false;
+        };
+        dfs(dfs, start);
+        position[start] = -1;
+        if (best.size() == 2) {
+            break;  // Self-loop at the smallest possible start node.
         }
     }
-    return {};
+    return best;
 }
 
 class Cluster {
@@ -162,7 +186,7 @@ public:
             }
             const int id = static_cast<int>(channels.size());
             channel_id[link.from][link.to] = id;
-            channels.push_back({link, 0, {}, {}});
+            channels.push_back({link, 0, {}});
             outgoing[link.from].push_back(id);
             incoming[link.to].push_back(id);
         }
@@ -282,9 +306,6 @@ private:
         Channel& channel = channels[id];
         const Word due = now + (delay ? delay : channel.link.delay);
         channel.last_due = std::max(channel.last_due, due);
-        if (message.kind == Kind::transfer) {
-            channel.queued_payment = message;
-        }
         mail.push({channel.last_due, ++send_order, id, message});
     }
 
@@ -293,11 +314,11 @@ private:
         snapshot.nodes[node] = nodes[node];
         for (int id : incoming[node]) {
             if (id != first) {
-                Channel& channel = channels[id];
-                channel.recording = index;
-                if (channel.queued_payment) {
-                    snapshot.in_transit[id].push_back(*channel.queued_payment);
-                }
+                // The cut opens here. FIFO delivery guarantees every message
+                // already in flight on this channel reaches the receiver
+                // before the marker and is logged on receipt; the marker then
+                // closes the cut again, so nothing is missed or double counted.
+                channels[id].recording.push_back(index);
             }
         }
         for (int id : outgoing[node]) {
@@ -316,18 +337,22 @@ private:
             if (!snapshot.nodes[to]) {
                 record(index, to, delivery.channel);
             } else {
-                channel.recording.reset();
+                // Marker reaching an already recorded receiver closes this
+                // channel's cut; each (snapshot, channel) opens at most once.
+                auto& open = channel.recording;
+                open.erase(std::remove(open.begin(), open.end(), index), open.end());
             }
             if (--snapshot.remaining == 0) {
                 --active;
             }
             return;
         }
-        if (channel.recording) {
-            snapshots[*channel.recording].in_transit[delivery.channel].push_back(message);
-        }
-        if (channel.queued_payment && channel.queued_payment->event == message.event) {
-            channel.queued_payment.reset();
+        // Exactly-once placement: a message is in-transit for precisely the
+        // cuts currently spanning this channel. Overlapping audits therefore
+        // each keep their own undelivered set and settled funds never reappear
+        // in a later round's undelivered list.
+        for (std::size_t index : channel.recording) {
+            snapshots[index].in_transit[delivery.channel].push_back(message);
         }
         apply(from, to, message);
     }

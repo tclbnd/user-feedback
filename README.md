@@ -61,3 +61,32 @@ first node repeated at the end, or an empty array. A cycle starts at its smalles
 It reports conservation, true and ghost cycles, peak overlap, contention and channel counts,
 a deterministic digest, elapsed seconds and peak resident bytes. Targets are 60 preserved
 totals, zero ghost cycles, at most 0.65 seconds and at most 64 MiB peak RSS.
+
+## Correctness model
+Each audit is a Chandy–Lamport cut of one shared, append-only event stream, so re-checking
+the same stream always yields identical reports and overlapping rounds never share mutable
+state.
+
+- **Exactly-once placement.** A channel records a cut from the moment its receiver is
+  recorded until the round's marker arrives. FIFO delivery (each channel's due times are
+  monotonic, markers included) guarantees every message sent before the marker is logged
+  on receipt and nothing later is. A message lands in every cut currently spanning its
+  channel and nowhere else, so an in-flight payment is never omitted (missing funds) nor
+  listed again after it has settled (double counting). Recorded balances plus recorded
+  in-transit transfers equal the opening total for every round.
+- **Cut-local deadlock detection.** The wait-for graph uses only the frozen per-node claim
+  generations at that cut. A release already issued but still in transit has already erased
+  the sender's claim, so its dependency is dropped even while the resource home still shows
+  the stale queue; historical holds can never be stitched to later waits. The reported cycle
+  is the numerically lexicographically smallest simple directed cycle, with its smallest
+  node repeated at the end, or an empty array when the cut is acyclic.
+
+## Tests
+- `tests/test_basic.py` — smoke test from the public contract.
+- `tests/test_settlement.py` — conservation, exactly-once in-transit placement, independent
+  overlapping cuts, determinism, ghost-cycle suppression and lexicographic cycle selection.
+- `tests/test_property.py` — 60 randomized streams checked against an independent Python
+  reference simulator (its own delivery queue, frozen cuts and wait-for graph) for balances,
+  in-transit totals, conservation and deadlock cycles.
+- `tests/test_asan.py` — the examples, the lifetime suite and the full benchmark under
+  AddressSanitizer/UBSan.
