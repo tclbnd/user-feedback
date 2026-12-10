@@ -1,0 +1,7 @@
+START Sum
+Sum -> Num + Num
+Sum -> Num
+Num -> n
+FEED n +
+FEED n
+END

@@ -1,0 +1,10 @@
+# Split chained expressions in the middle of an operator sequence.
+START E
+E -> E + E
+E -> E * E
+E -> name
+FEED name +
+FEED
+FEED name * name +
+FEED name
+END
