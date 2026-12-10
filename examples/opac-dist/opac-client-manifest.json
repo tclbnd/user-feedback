@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "desk": {
+      "file": "opac-desk.mjs",
+      "integrity": "sha256-tMHjiVEIWZX96SvIH01yzX9ss7eqdIF1gCUuzDJJ60E=",
+      "imports": []
+    }
+  }
+}

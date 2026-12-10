@@ -1,0 +1,27 @@
+{
+  "policies": [
+    {
+      "id": "ill-central-01",
+      "branchId": "branch-central",
+      "illRelayUrl": "https://ill.metrolib.org/relay/v1",
+      "catalogLinkUrl": "/catalog/browse",
+      "readingRoomUrl": "/reading-room/digital",
+      "copyPolicy": "home-14d",
+      "loanTiers": [
+        "GENERAL",
+        "INTERLIBRARY"
+      ],
+      "opacHeaders": {
+        "X-Branch-Code": "branch-central"
+      },
+      "readerNoticeHtml": "<p>凭本人读者证办理馆际互借</p>",
+      "copyrightTipHtml": "<p>仅供学术研究与个人阅读</p>",
+      "kioskNoticeCss": "color: #1f2937; font-weight: 600",
+      "holdings": [
+        {
+          "callNumber": "K204-2026"
+        }
+      ]
+    }
+  ]
+}
