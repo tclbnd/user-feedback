@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+/rtreeknn
+/rtreeknn_asan
+/rtreeknn_asan.dSYM/
+/.build-tmp/
