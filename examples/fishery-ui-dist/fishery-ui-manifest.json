@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "console": {
+      "file": "harbor-console.mjs",
+      "integrity": "sha256-HvvHWBfnP10gS7xQkdrpGbZQTRObyaDHq2D+eR96JUo=",
+      "imports": []
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "quotas": [
+    {
+      "id": "qt-main",
+      "harborCode": "ZS-PT",
+      "vmsReportUrl": "https://vms.oceanfishery.example/v2/report",
+      "quotaTableUrl": "/quotas/2026/pelagic",
+      "portNoticeUrl": "/notices/harbor-open",
+      "gearType": "longline",
+      "catchZones": [
+        "EEZ_NORTH",
+        "HIGH_SEAS"
+      ],
+      "harborHeaders": {
+        "X-Harbor-Code": "ZS-PT"
+      },
+      "maritimeNoticeHtml": "<p>Vessel departure cleared</p>",
+      "dockBoardCss": "color: #0f172a; font-weight: 600",
+      "vessels": [
+        {
+          "vesselRegNo": "ZJ-YU-8021"
+        }
+      ]
+    }
+  ]
+}
