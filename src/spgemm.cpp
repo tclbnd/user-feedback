@@ -154,40 +154,112 @@ void run_workers(int workers, const Work& work) {
 
 // Kernel implementation.
 
+// Exact-enough accumulation: a product of two binary64 words is split into
+// its rounded high part and its exact error with fma.  The correction terms
+// are then folded into a second double, giving roughly twice the working
+// precision.  This keeps a weak contribution alive next to huge neighbours
+// and keeps a genuine cancellation exactly at zero.
+inline void add_product(double& hi, double& lo, double a, double b) {
+    const double product = a * b;
+    const double error = std::fma(a, b, -product);
+    const double sum = hi + product;
+    const double tail = std::fabs(hi) >= std::fabs(product) ? (hi - sum) + product
+                                                           : (product - sum) + hi;
+    hi = sum;
+    lo += error + tail;
+}
+
+inline void add_value(double& hi, double& lo, double value) {
+    const double sum = hi + value;
+    const double tail = std::fabs(hi) >= std::fabs(value) ? (hi - sum) + value
+                                                          : (value - sum) + hi;
+    hi = sum;
+    lo += tail;
+}
+
+struct RowWorkspace {
+    std::vector<double> high;
+    std::vector<double> low;
+    std::vector<int> seen;
+    std::vector<int> touched;
+    std::vector<std::pair<int, double>> entries;
+    int generation = 0;
+
+    explicit RowWorkspace(int cols)
+        : high(static_cast<std::size_t>(cols)), low(static_cast<std::size_t>(cols)),
+          seen(static_cast<std::size_t>(cols), -1) {}
+};
+
+// Accumulate one output row into workspace.entries, dropping results that
+// round to zero.  Columns are unique but not yet ordered.
+void evaluate_row(const Matrix& a, const Matrix& b, int row, RowWorkspace& work) {
+    const int generation = ++work.generation;
+    work.touched.clear();
+    work.entries.clear();
+    for (auto p = a.ptr[row]; p < a.ptr[row + 1]; ++p) {
+        const int k = a.col[p];
+        const double left = a.val[p];
+        for (auto q = b.ptr[k]; q < b.ptr[k + 1]; ++q) {
+            const int col = b.col[q];
+            if (work.seen[col] != generation) {
+                work.seen[col] = generation;
+                work.high[col] = 0;
+                work.low[col] = 0;
+                work.touched.push_back(col);
+            }
+            add_product(work.high[col], work.low[col], left, b.val[q]);
+        }
+    }
+    for (const int col : work.touched) {
+        const double total = work.high[col] + work.low[col];
+        if (total != 0) work.entries.emplace_back(col, total);
+    }
+}
+
 Matrix multiply(const Matrix& a, const Matrix& b, int threads) {
     check_product(a, b);
     Matrix out(a.rows, b.cols);
-    struct Row {
-        std::vector<int> columns;
-        std::vector<double> values;
-    };
-    std::vector<Row> rows(a.rows);
-    const int workers = std::max(1, std::min(threads, a.rows));
+    const int workers = std::max(1, std::min(threads, std::max(1, a.rows)));
+    std::vector<RowWorkspace> workspaces;
+    workspaces.reserve(static_cast<std::size_t>(workers));
+    for (int worker = 0; worker < workers; ++worker)
+        workspaces.emplace_back(b.cols);
+
+    // First pass: count the canonical (nonzero, deduplicated) entries per row
+    // so the output can be filled directly instead of through per-row vectors.
+    std::vector<std::size_t> counts(static_cast<std::size_t>(a.rows));
     run_workers(workers, [&](int worker) {
+        auto& work = workspaces[worker];
         const auto begin = static_cast<int>(static_cast<int64_t>(a.rows) * worker / workers);
         const auto end = static_cast<int>(static_cast<int64_t>(a.rows) * (worker + 1) / workers);
         for (int row = begin; row < end; ++row) {
-            std::vector<double> totals(b.cols);
-            std::vector<unsigned char> seen(b.cols);
-            for (auto p = a.ptr[row]; p < a.ptr[row + 1]; ++p) {
-                const int k = a.col[p];
-                for (auto q = b.ptr[k]; q < b.ptr[k + 1]; ++q) {
-                    const int col = b.col[q];
-                    if (!seen[col]) {
-                        rows[row].columns.push_back(col);
-                        seen[col] = 1;
-                    }
-                    totals[col] += a.val[p] * b.val[q];
-                }
-            }
-            for (const int col : rows[row].columns) rows[row].values.push_back(totals[col]);
+            evaluate_row(a, b, row, work);
+            counts[row] = work.entries.size();
         }
     });
-    for (const auto& row : rows) {
-        out.col.insert(out.col.end(), row.columns.begin(), row.columns.end());
-        out.val.insert(out.val.end(), row.values.begin(), row.values.end());
-        out.ptr.push_back(out.col.size());
-    }
+    out.ptr.assign(static_cast<std::size_t>(a.rows) + 1, 0);
+    for (int row = 0; row < a.rows; ++row) out.ptr[row + 1] = out.ptr[row] + counts[row];
+    out.col.resize(out.ptr.back());
+    out.val.resize(out.ptr.back());
+
+    // Second pass: recompute the row and write it in ascending column order.
+    run_workers(workers, [&](int worker) {
+        auto& work = workspaces[worker];
+        const auto begin = static_cast<int>(static_cast<int64_t>(a.rows) * worker / workers);
+        const auto end = static_cast<int>(static_cast<int64_t>(a.rows) * (worker + 1) / workers);
+        for (int row = begin; row < end; ++row) {
+            evaluate_row(a, b, row, work);
+            auto& entries = work.entries;
+            std::sort(entries.begin(), entries.end(),
+                      [](const auto& x, const auto& y) { return x.first < y.first; });
+            auto at = out.ptr[row];
+            for (const auto& entry : entries) {
+                out.col[at] = entry.first;
+                out.val[at] = entry.second;
+                ++at;
+            }
+        }
+    });
     return out;
 }
 
@@ -206,11 +278,55 @@ Matrix transpose(const Matrix& a) {
             out.val[to] = a.val[p];
         }
     }
+    // Each output row collects one entry per input coordinate, in whatever
+    // order that coordinate appeared inside its source row.  Sort the row by
+    // column, merge equal columns with compensated addition and drop results
+    // that round to zero, then compact in place.  Keep the original offsets
+    // because the compacted pointers overwrite them as we go.
+    const std::vector<std::size_t> offsets = out.ptr;
+    std::vector<std::pair<int, double>> row_entries;
+    std::size_t written = 0;
+    for (int row = 0; row < out.rows; ++row) {
+        row_entries.clear();
+        for (auto p = offsets[row]; p < offsets[row + 1]; ++p)
+            row_entries.emplace_back(out.col[p], out.val[p]);
+        std::sort(row_entries.begin(), row_entries.end(),
+                  [](const auto& x, const auto& y) { return x.first < y.first; });
+        auto p = row_entries.begin();
+        const auto end = row_entries.end();
+        while (p != end) {
+            const int col = p->first;
+            double high = 0;
+            double low = 0;
+            while (p != end && p->first == col) {
+                add_value(high, low, p->second);
+                ++p;
+            }
+            const double total = high + low;
+            if (total != 0) {
+                out.col[written] = col;
+                out.val[written] = total;
+                ++written;
+            }
+        }
+        out.ptr[row + 1] = written;
+    }
+    out.col.resize(written);
+    out.val.resize(written);
     return out;
 }
 
-bool right_first(const Matrix&, const Matrix&, const Matrix&) {
-    return false;
+bool right_first(const Matrix& a, const Matrix& b, const Matrix& d) {
+    const auto m = static_cast<unsigned __int128>(a.rows);
+    const auto k = static_cast<unsigned __int128>(a.cols);
+    const auto l = static_cast<unsigned __int128>(b.cols);
+    const auto n = static_cast<unsigned __int128>(d.cols);
+    const auto left_cost = m * k * l + m * l * n;
+    const auto right_cost = k * l * n + m * k * n;
+    if (left_cost != right_cost) return right_cost < left_cost;
+    const auto left_middle = m * l;
+    const auto right_middle = k * n;
+    return right_middle < left_middle;
 }
 
 // Command line and benchmark.
@@ -273,6 +389,9 @@ void run(const char* path) {
             if (right) return multiply(a, multiply(b, *d, threads), threads);
             return multiply(multiply(a, b, threads), *d, threads);
         }();
+        for (const double value : result.val) {
+            if (!std::isfinite(value)) throw std::runtime_error("result outside finite binary64 range");
+        }
         emit(op, dest, result, order);
         matrices.insert_or_assign(dest, std::move(result));
     }
