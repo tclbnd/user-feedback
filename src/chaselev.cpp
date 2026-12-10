@@ -95,6 +95,26 @@ struct Builder {
             }
         }
 
+        // Every edge class is a gate, so a cycle anywhere in the complete gate
+        // graph (including self-loops and ordering edges) can never settle.
+        // Validate before scheduling and report the dedicated cycle error.
+        {
+            std::vector<Index> indegree = graph.incoming;
+            std::vector<Index> ready;
+            ready.reserve(n);
+            for (Index id = 0; id < n; ++id) {
+                if (indegree[id] == 0) ready.push_back(id);
+            }
+            for (size_t head = 0; head < ready.size(); ++head) {
+                const Index from = ready[head];
+                for (Index i = graph.offsets[from]; i < graph.offsets[from + 1]; ++i) {
+                    const Index to = graph.edges[i].to;
+                    if (--indegree[to] == 0) ready.push_back(to);
+                }
+            }
+            if (ready.size() != n) throw Rejected("cycle");
+        }
+
         return std::move(graph);
     }
 };
@@ -178,68 +198,55 @@ uint64_t contribute(const Task& task) {
     return value;
 }
 
+// Growable work-stealing deque. The owner pushes and pops at the newest end
+// (LIFO); idle workers steal the oldest item from the front. Every operation is
+// atomic with respect to the queue mutex, so the last item can never be claimed
+// by both the owner pop and a concurrent steal. Growth copies the live ring into
+// a larger power-of-two storage and counts the growth.
 class Deque {
-    using Position = int64_t;
-    struct Ring {
-        Position capacity;
-        std::unique_ptr<Index[]> slots;
+    std::mutex mutex_;
+    std::unique_ptr<Index[]> slots_ = std::make_unique<Index[]>(8);
+    Index capacity_ = 8;
+    Index head_ = 0;  // physical slot of the oldest live item
+    Index count_ = 0; // number of live items
 
-        explicit Ring(Position count) : capacity(count), slots(new Index[count]{}) {}
-        Index& at(Position pos) { return slots[pos & (capacity - 1)]; }
-    };
-
-    static std::mutex queue_mutex_;
-    Position top_ = 0;
-    Position bottom_ = 0;
-    std::unique_ptr<Ring> current_ = std::make_unique<Ring>(8);
+    void grow_locked() {
+        const Index next_capacity = capacity_ * 2;
+        auto next = std::make_unique<Index[]>(next_capacity);
+        const Index mask = capacity_ - 1;
+        for (Index i = 0; i < count_; ++i) next[i] = slots_[(head_ + i) & mask];
+        slots_ = std::move(next);
+        capacity_ = next_capacity;
+        head_ = 0;
+        ++grows;
+    }
 
 public:
     unsigned grows = 0;
 
     void push(Index job) {
-        std::lock_guard<std::mutex> lock(queue_mutex_);
-        if (bottom_ - top_ >= current_->capacity - 1) {
-            auto next = std::make_unique<Ring>(current_->capacity * 2);
-            const auto mask = current_->capacity - 1;
-            const auto begin = top_ & mask;
-            const auto end = bottom_ & mask;
-            if (end < begin) {
-                for (Position i = begin; i <= current_->capacity; ++i) {
-                    next->at(top_ + i - begin) = current_->slots[i];
-                }
-                for (Position i = 0; i < end; ++i) {
-                    next->at(bottom_ - end + i) = current_->slots[i];
-                }
-            } else {
-                for (Position i = top_; i < bottom_; ++i) next->at(i) = current_->at(i);
-            }
-            current_ = std::move(next);
-            ++grows;
-        }
-        current_->at(bottom_++) = job;
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (count_ == capacity_) grow_locked();
+        slots_[(head_ + count_) & (capacity_ - 1)] = job;
+        ++count_;
     }
 
     Index pop() {
-        std::unique_lock<std::mutex> lock(queue_mutex_);
-        if (top_ == bottom_) return empty;
-        if (top_ + 1 < bottom_) return current_->at(--bottom_);
-        const auto position = top_;
-        const auto job = current_->at(position);
-        lock.unlock();
-        std::this_thread::yield();
-        lock.lock();
-        if (top_ == position) ++top_;
-        bottom_ = top_;
-        return job;
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (count_ == 0) return empty;
+        --count_;
+        return slots_[(head_ + count_) & (capacity_ - 1)];
     }
 
     Index steal() {
-        std::lock_guard<std::mutex> lock(queue_mutex_);
-        return top_ < bottom_ ? current_->at(top_++) : empty;
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (count_ == 0) return empty;
+        const Index job = slots_[head_];
+        head_ = (head_ + 1) & (capacity_ - 1);
+        --count_;
+        return job;
     }
 };
-
-std::mutex Deque::queue_mutex_;
 
 enum State : uint8_t { pending, running, succeeded, cancelled };
 
@@ -292,7 +299,11 @@ class Scheduler {
     std::exception_ptr failure_;
 
     void wake(bool force = false) {
-        if (!force && sleepers_.load() == 0) return;
+        // A sleeper registers itself before rescanning, so skipping the broadcast
+        // when nobody is parked cannot lose a wakeup: the registering worker
+        // rescans the queues under wait_mutex_ and the publisher's push is already
+        // visible by the time its notification path runs.
+        if (!force && sleepers_.load(std::memory_order_seq_cst) == 0) return;
         {
             std::lock_guard<std::mutex> lock(wait_mutex_);
             ++generation_;
@@ -301,68 +312,110 @@ class Scheduler {
     }
 
     bool finished() const {
-        return remaining_.load() == 0 || stopping_.load();
+        return remaining_.load(std::memory_order_acquire) == 0 ||
+               stopping_.load(std::memory_order_acquire);
     }
 
-    bool release(Index id, Worker& worker, bool initial) {
+    // Claim the pending -> cancelled transition exactly once. The terminal
+    // remaining count is decremented here, at the single transition point.
+    bool request_cancel(Index id, Worker& worker) {
         Entry& entry = entries_[id];
-        if (entry.waiting.fetch_sub(1, std::memory_order_acq_rel) == 1 &&
-            !initial && entry.state.load(std::memory_order_acquire) == pending) {
-            worker.deque.push(id);
+        State expected = State::pending;
+        if (!entry.state.compare_exchange_strong(expected, State::cancelled,
+                                                std::memory_order_acq_rel,
+                                                std::memory_order_acquire)) {
+            return false;
+        }
+        remaining_.fetch_sub(1, std::memory_order_acq_rel);
+        worker.cancellations.push_back(id);
+        return true;
+    }
+
+    // Release one incoming gate. The decrement that clears the last gate publishes
+    // a still-pending task into the releasing worker's own deque.
+    bool release_gate(Index id, unsigned self, bool publish = true) {
+        Entry& entry = entries_[id];
+        if (entry.waiting.fetch_sub(1, std::memory_order_acq_rel) != 1) return false;
+        if (publish && entry.state.load(std::memory_order_acquire) == State::pending) {
+            workers_[self].deque.push(id);
             return true;
         }
         return false;
     }
 
-    void cancel(Index id, Worker& worker) {
-        auto state = pending;
-        if (entries_[id].state.compare_exchange_strong(state, cancelled)) {
-            worker.cancellations.push_back(id);
-        }
-    }
-
-    Index propagate(Worker& worker, bool initial, bool& queued) {
+    // Drain the cancellation worklist affined to one worker. Each cancelled task
+    // settles its outgoing edges exactly once:
+    //  - hard gates are crossed by cancellation: the successor is cancelled first
+    //    and the gate is released afterwards, so a final gate release can never
+    //    enqueue an already-cancelled task;
+    //  - ordering gates of a cancelled controller are merely released (the
+    //    controller skips its cancel action).
+    bool drain_cancellations(unsigned self, bool publish) {
+        Worker& worker = workers_[self];
         auto& jobs = worker.cancellations;
+        bool queued = false;
         for (size_t i = 0; i < jobs.size(); ++i) {
             const Index id = jobs[i];
             for (Index e = graph_.offsets[id]; e < graph_.offsets[id + 1]; ++e) {
                 const Edge edge = graph_.edges[e];
-                if (edge.kind == Kind::control) queued |= release(edge.to, worker, initial);
+                if (edge.kind == Kind::control) {
+                    queued |= release_gate(edge.to, self, publish);
+                } else {
+                    request_cancel(edge.to, worker);
+                    queued |= release_gate(edge.to, self, publish);
+                }
             }
         }
-        const Index count = jobs.size();
         jobs.clear();
-        return count;
+        return queued;
     }
 
     void execute(Index id, unsigned self) {
-        auto& worker = workers_[self];
+        Worker& worker = workers_[self];
         Entry& entry = entries_[id];
         entry.claims.fetch_add(1, std::memory_order_relaxed);
-        worker.digest += contribute(graph_.tasks[id]);
-        auto state = pending;
-        if (!entry.state.compare_exchange_strong(state, running)) return;
+
+        // The state CAS is the single execution claim. Only its winner does the
+        // work and contributes to the digest, so duplicate deliveries and stale
+        // cancelled jobs can never duplicate a contribution.
+        State expected = State::pending;
+        if (!entry.state.compare_exchange_strong(expected, State::running,
+                                                std::memory_order_acq_rel,
+                                                std::memory_order_acquire)) {
+            return;
+        }
+
         if (graph_.trace) {
             traces_[id].start = tick_.fetch_add(1, std::memory_order_relaxed);
             traces_[id].worker = self;
         }
-        if (graph_.trace) traces_[id].finish = tick_.fetch_add(1, std::memory_order_relaxed);
+        worker.digest += contribute(graph_.tasks[id]);
         ++worker.executed;
 
+        const Index begin = graph_.offsets[id];
         const Index end = graph_.offsets[id + 1];
-        for (Index i = graph_.offsets[id]; i < end; ++i) {
-            const Edge edge = graph_.edges[i];
-            if (edge.kind == Kind::control) cancel(edge.to, worker);
+
+        // A successful controller performs its cancel actions before any of its
+        // gates are released.
+        for (Index i = begin; i < end; ++i) {
+            const Edge& edge = graph_.edges[i];
+            if (edge.kind == Kind::control) request_cancel(edge.to, worker);
         }
-        bool queued = false;
-        const Index settled = propagate(worker, false, queued) + 1;
-        entry.state.store(succeeded, std::memory_order_release);
-        for (Index i = graph_.offsets[id]; i < end; ++i) {
-            const Edge edge = graph_.edges[i];
-            if (edge.kind != Kind::control) queued |= release(edge.to, worker, false);
+
+        // Settle the whole cancellation closure, crossing every hard gate.
+        bool queued = drain_cancellations(self, true);
+
+        if (graph_.trace) traces_[id].finish = tick_.fetch_add(1, std::memory_order_relaxed);
+        entry.state.store(State::succeeded, std::memory_order_release);
+        if (remaining_.fetch_sub(1, std::memory_order_acq_rel) == 1) wake(true);
+
+        // A successful task releases all of its own gates afterwards: ordering
+        // gates follow the cancel action; hard gates issue their children.
+        for (Index i = begin; i < end; ++i) {
+            const Edge& edge = graph_.edges[i];
+            queued |= release_gate(edge.to, self);
         }
-        if (remaining_.fetch_sub(settled) == settled) wake(true);
-        else if (queued) wake();
+        if (queued) wake();
     }
 
     Index find(unsigned self) {
@@ -380,15 +433,17 @@ class Scheduler {
 
     Index park(unsigned self) {
         std::unique_lock<std::mutex> lock(wait_mutex_);
-        ++sleepers_;
+        sleepers_.fetch_add(1, std::memory_order_seq_cst);
         // Register before scanning so a concurrent publisher either wakes us
         // after we release the mutex or has already made its work visible.
         const auto job = find(self);
         const auto generation = generation_;
         if (job == empty) {
-            work_available_.wait(lock, [&] { return finished() || generation != generation_; });
+            work_available_.wait(lock, [&] {
+                return finished() || generation_ != generation;
+            });
         }
-        --sleepers_;
+        sleepers_.fetch_sub(1, std::memory_order_seq_cst);
         return job;
     }
 
@@ -413,12 +468,18 @@ public:
     template <typename Expected>
     Result run(Expected should_cancel) {
         auto& first = workers_[0];
-        for (Index id : graph_.initial_cancels) cancel(id, first);
-        bool queued = false;
-        remaining_.fetch_sub(propagate(first, true, queued));
+
+        // Pre-start cancellations and their full closure settle on worker zero
+        // before the pool is launched; gate releases only count down here, the
+        // declaration-order scan below publishes the initial ready set.
+        for (Index id : graph_.initial_cancels) request_cancel(id, first);
+        drain_cancellations(0, false);
+
         for (Index id = 0; id < graph_.tasks.size(); ++id) {
             if (entries_[id].waiting.load(std::memory_order_relaxed) == 0 &&
-                entries_[id].state.load(std::memory_order_relaxed) == pending) first.deque.push(id);
+                entries_[id].state.load(std::memory_order_relaxed) == State::pending) {
+                first.deque.push(id);
+            }
         }
 
         std::vector<std::thread> threads;
@@ -439,13 +500,13 @@ public:
                             std::lock_guard<std::mutex> lock(wait_mutex_);
                             if (!failure_) failure_ = std::current_exception();
                         }
-                        stopping_.store(true);
+                        stopping_.store(true, std::memory_order_release);
                         wake(true);
                     }
                 });
             }
         } catch (...) {
-            stopping_.store(true);
+            stopping_.store(true, std::memory_order_release);
             wake(true);
             for (auto& thread : threads) thread.join();
             throw;
@@ -463,21 +524,24 @@ public:
         for (Index id = 0; id < graph_.tasks.size(); ++id) {
             const auto state = entries_[id].state.load(std::memory_order_relaxed);
             const auto claims = entries_[id].claims.load(std::memory_order_relaxed);
-            result.executed += state == succeeded;
-            result.cancelled += state == cancelled;
-            result.missing += state != succeeded && state != cancelled;
-            if (state == succeeded && claims == 0) ++result.missing;
+            result.executed += state == State::succeeded;
+            result.cancelled += state == State::cancelled;
+            result.missing += state != State::succeeded && state != State::cancelled;
+            if (state == State::succeeded && claims == 0) ++result.missing;
             if (claims > 1) result.duplicate += claims - 1;
             const int expected = should_cancel(id);
             if (expected >= 0 &&
-                (state != (expected ? cancelled : succeeded) || claims != (expected ? 0u : 1u))) {
+                (state != (expected ? State::cancelled : State::succeeded) ||
+                 claims != (expected ? 0u : 1u))) {
                 ++result.mismatched;
             }
-            if (state == succeeded) {
+            if (state == State::succeeded) {
                 for (Index e = graph_.offsets[id]; e < graph_.offsets[id + 1]; ++e) {
                     const Edge edge = graph_.edges[e];
                     if (edge.kind == Kind::fork &&
-                        entries_[edge.to].state.load(std::memory_order_relaxed) == succeeded) ++result.forked;
+                        entries_[edge.to].state.load(std::memory_order_relaxed) == State::succeeded) {
+                        ++result.forked;
+                    }
                 }
             }
         }
