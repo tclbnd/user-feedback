@@ -3,10 +3,12 @@
 面向血液中心献血浆筛查与用血调拨策略的安全净化器，以及血站端前端静态分包清单与 SourceMap v3 逆向审计工具。需要 Node.js 20+，无第三方依赖。
 
 ```sh
-node --test tests/test_basic.mjs
+node --test tests/
 node bloodguard.mjs clean examples/donor-policies.json
 node bloodguard.mjs audit examples/donor-web-dist
 node bloodguard.mjs bench examples/donor-policies.json examples/donor-web-dist
+# 4000 策略 + 40 分片压测（夹具由 tests/fixtures/bench-dist 提供）
+node bloodguard.mjs bench tests/fixtures/bench-dist/policies.json tests/fixtures/bench-dist
 ```
 
 ## 1. 采供血策略净化与血站拓扑核查（`clean` / `cleanPolicies`）

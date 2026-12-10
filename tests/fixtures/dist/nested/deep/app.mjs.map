@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "sourceRoot": "",
+  "sources": [
+    "src/app.js"
+  ],
+  "sourcesContent": [
+    "const ORIGINAL = 'BLD_KEY_ABCDEF0123456789XY';\nexport default ORIGINAL;\n"
+  ],
+  "mappings": ";aAAmB"
+}

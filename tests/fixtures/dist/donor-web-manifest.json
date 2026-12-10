@@ -1,0 +1,44 @@
+{
+  "chunks": {
+    "app": {
+      "file": "nested/deep/app.mjs",
+      "integrity": "sha256-pbqcK6aTC0llQYrO4nfWsbJYr2ha6Wvw3DGsBZZjuDM=",
+      "imports": [],
+      "assets": ["nested/deep/app.mjs.map"]
+    },
+    "inline": {
+      "file": "inline.js",
+      "integrity": "sha256-+cBNmwHszaD7EG/TCnvMOErKabEav7gl8J+KUJJlbFs= sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "imports": []
+    },
+    "cycA": {
+      "file": "cyc-a.mjs",
+      "integrity": "sha256-/UweCjcohn98LgeIMlvtJ2e3eH/FrbCCZ+YuH1BRCZQ=",
+      "imports": ["cycB"]
+    },
+    "cycB": {
+      "file": "cyc-b.mjs",
+      "integrity": "sha1-sha1notsupported12345678901234=",
+      "imports": ["cycA"]
+    },
+    "missingChunk": {
+      "file": "nested/gone.mjs",
+      "integrity": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "imports": []
+    },
+    "noIntegrity": {
+      "file": "orphan.txt"
+    },
+    "malformedSri": {
+      "file": "inline.js",
+      "integrity": "sha256-not-base64!!!"
+    },
+    "weakAndMismatch": {
+      "file": "inline.js",
+      "integrity": "md5-AAAAAAAAAAAAAAAAAAAAAAAAAAA= sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    "escapedAsset": {
+      "assets": ["../outside.txt"]
+    }
+  }
+}
