@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "viewer": {
+      "file": "portal-viewer.mjs",
+      "integrity": "sha256-kMXb50UCx66njpNXneFnztSngP7AL3cWyeWc/J2mJmE=",
+      "imports": []
+    }
+  }
+}

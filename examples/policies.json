@@ -1,0 +1,26 @@
+{
+  "policies": [
+    {
+      "id": "rp-macro-01",
+      "deskCode": "macro-hk",
+      "complianceFeedUrl": "https://compliance.finhub.example/feed/v2",
+      "reportPdfUrl": "/portal/reports/macro-2026-q4.pdf",
+      "analystBioUrl": "/portal/analysts/lin-chen",
+      "ratingScale": "conviction-5",
+      "clientTiers": [
+        "INSTITUTIONAL",
+        "PRO_INVESTOR"
+      ],
+      "portalHeaders": {
+        "X-Desk-Region": "APAC"
+      },
+      "disclaimerHtml": "<p>For qualified institutional investors only.</p>",
+      "watermarkCss": "color: #1e293b; opacity: 0.85",
+      "reports": [
+        {
+          "reportCode": "MAC-2026-01"
+        }
+      ]
+    }
+  ]
+}
