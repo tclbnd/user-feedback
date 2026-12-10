@@ -35,6 +35,14 @@ typedef struct {
     uint64_t docs, active, postings, returned, scored, pruned;
 } Stats;
 
+typedef struct {
+    uint32_t *doc_ids;
+    double *scores;
+    size_t *offsets;
+    size_t query_count, slot_count;
+    Stats stats;
+} CosResult;
+
 int cos_open(const char *, const char *, Mapping *, Cursor *, Header *);
 void cos_close(Mapping *);
 const Row *cos_row(Cursor *, size_t, int);
@@ -42,4 +50,6 @@ const Query *cos_query(Cursor *, size_t);
 int cos_shape(const char *, uint64_t *, uint64_t *);
 int cos_gen(const char *, const char *, const char *, unsigned, unsigned, unsigned, unsigned,
             unsigned, unsigned);
+int cos_search(const char *corpus, const char *updates, const char *queries, CosResult **out);
+void cos_result_free(CosResult *result);
 #endif
