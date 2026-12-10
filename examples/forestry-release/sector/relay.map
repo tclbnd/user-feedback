@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "sourceRoot": "../survey",
+  "sources": [
+    "dispatch.ts"
+  ],
+  "mappings": "YAAA",
+  "sourcesContent": [
+    "FIRE_KEY_5H8L1P4S7V2Y6B9E"
+  ]
+}

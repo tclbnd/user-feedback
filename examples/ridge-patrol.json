@@ -1,0 +1,32 @@
+{
+  "patrolPolicies": [
+    {
+      "sectorId": "ridge-west",
+      "forestZone": "云杉岭",
+      "towerCode": " fir -- 07 ",
+      "handoffSectors": [
+        "ridge-east"
+      ],
+      "hotspotPushUrl": "HTTPS://relay.firwatch.example/alerts",
+      "patrolTrackUrl": "/ridges/west/trail",
+      "firebreakMapUrl": "/ridges/firebreaks",
+      "dangerGrades": [
+        " grade2 ",
+        "GRADE2",
+        "GRADE4",
+        "低"
+      ],
+      "sensorBand": " VIIRS-375M ",
+      "fireNoticeHtml": "<p class=\"ridge-warning\">风速 &gt; 6 <strong>停止用火</strong></p>"
+    },
+    {
+      "sectorId": "ridge-east",
+      "forestZone": "云杉岭",
+      "towerCode": "FIR 07",
+      "handoffSectors": [
+        "ridge-west"
+      ],
+      "sensorBand": "modis-1km"
+    }
+  ]
+}

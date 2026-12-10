@@ -1,0 +1,17 @@
+{
+  "canopyModules": {
+    "radio-panel": {
+      "bundle": "sector/radio.mjs",
+      "seal": "sha384-2+C5uT5QI8aOfy/20hthG50r0kQkU3ZaAl7Zy/iSwZ6Yjie0moVeFarPHECK/qMB",
+      "requires": [
+        "spare-panel"
+      ]
+    },
+    "spare-panel": {
+      "bundle": "sector/spare.mjs",
+      "requires": [
+        "radio-panel"
+      ]
+    }
+  }
+}

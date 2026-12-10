@@ -1,0 +1,18 @@
+{
+  "patrolPolicies": [
+    {
+      "sectorId": "pine-gap",
+      "forestZone": "松隘",
+      "hotspotPushUrl": "/ops/hotspots",
+      "patrolTrackUrl": "/ridges/%252e%252e/closed",
+      "firebreakMapUrl": "https://[2606:4700::1111]/zones",
+      "uplinkHeaders": {
+        "X-Forest-Region": "north",
+        "x-forest-region": "west",
+        "X-Patrol-Mode": "standby"
+      },
+      "evacRouteHtml": "<p title=\"A &amp; B\">上山口 &lt; 风口<a href=\"data&amp;#58;text/plain,旧线\">旧线</a><template><b>未发布</b></template></p>",
+      "patrolOverlayCss": "color: #183923; width: u/**/\\72l(overlay); opacity: 0.8"
+    }
+  ]
+}
