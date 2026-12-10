@@ -181,7 +181,7 @@ std::vector<Edge> prepare(Mesh& mesh) {
         require(std::isfinite(det) && det != 0, "degenerate triangle");
         if (det < 0) std::swap(t.nodes[1], t.nodes[2]);
         const double twice_area = std::abs(det);
-        t.area = 0.5 * det;
+        t.area = 0.5 * twice_area;
         require(t.area != 0, "degenerate triangle");
         for (int j = 0; j < 3; ++j) {
             const int next = (j + 1) % 3, last = (j + 2) % 3;
@@ -239,20 +239,41 @@ std::vector<Edge> prepare(Mesh& mesh) {
 
 struct Graph {
     std::vector<int> offset, node;
-    explicit Graph(const Mesh& mesh) : offset(mesh.points.size() + 1) {
-        node.reserve(mesh.points.size() + 6 * mesh.triangles.size());
-        for (int vertex = 0; vertex < static_cast<int>(mesh.points.size()); ++vertex) {
-            const auto begin = offset[vertex];
-            for (const auto& triangle : mesh.triangles) {
-                const auto& corners = triangle.nodes;
-                if (std::find(corners.begin(), corners.end(), vertex) != corners.end()) {
-                    node.insert(node.end(), corners.begin(), corners.end());
-                }
-            }
-            std::sort(node.begin() + begin, node.end());
-            node.erase(std::unique(node.begin() + begin, node.end()), node.end());
-            offset[vertex + 1] = static_cast<int>(node.size());
+    explicit Graph(const Mesh& mesh) {
+        const int n = static_cast<int>(mesh.points.size());
+        offset.assign(n + 1, 0);
+        for (const auto& triangle : mesh.triangles) {
+            for (int vertex : triangle.nodes) offset[vertex + 1] += 3;
         }
+        for (int vertex = 1; vertex <= n; ++vertex) offset[vertex] += offset[vertex - 1];
+
+        node.resize(offset[n]);
+        std::vector<int> cursor(offset.begin(), offset.end());
+        for (const auto& triangle : mesh.triangles) {
+            for (int vertex : triangle.nodes) {
+                int at = cursor[vertex];
+                for (int neighbor : triangle.nodes) node[at++] = neighbor;
+                cursor[vertex] = at;
+            }
+        }
+
+        std::vector<int> compact;
+        compact.reserve(node.size());
+        std::vector<int> compact_offset(n + 1);
+        for (int vertex = 0; vertex < n; ++vertex) {
+            const auto first = node.begin() + offset[vertex];
+            const auto last = node.begin() + offset[vertex + 1];
+            std::sort(first, last);
+            compact_offset[vertex] = static_cast<int>(compact.size());
+            for (auto it = first; it != last;) {
+                const int neighbor = *it;
+                compact.push_back(neighbor);
+                do { ++it; } while (it != last && *it == neighbor);
+            }
+        }
+        compact_offset[n] = static_cast<int>(compact.size());
+        offset.swap(compact_offset);
+        node.swap(compact);
     }
     int slot(int a, int b) const {
         return static_cast<int>(std::lower_bound(node.begin() + offset[a],
@@ -401,7 +422,7 @@ void assemble(const Mesh& mesh, const Graph& graph, Matrix& a, Vector& rhs,
         if (heat != (b.component == 0)) continue;
         const int c = heat ? 0 : b.component - 1;
         const int i = b.a * width + c, j = b.b * width + c;
-        const double w = b.robin ? edge_weight(mesh, b) : 1.0 / 6;
+        const double w = edge_weight(mesh, b);
         const double h = b.coefficient;
         rhs[i] += w * (2 * b.end_a + b.end_b) * (b.robin ? h : 1);
         rhs[j] += w * (b.end_a + 2 * b.end_b) * (b.robin ? h : 1);
@@ -417,6 +438,19 @@ void assemble(const Mesh& mesh, const Graph& graph, Matrix& a, Vector& rhs,
 }
 
 void eliminate(Matrix& a, Vector& rhs, const Conditions& boundary) {
+    // Apply Dirichlet values by reducing the free equations and turning the
+    // constrained block into identity rows.  Zeroing both sides of each
+    // constrained column keeps the operator symmetric for CG.
+    for (int row = 0; row < a.size(); ++row) {
+        for (int k = a.row[row]; k < a.row[row + 1]; ++k) {
+            const int column = a.column(row, k);
+            if (!boundary.prescribed[column]) continue;
+            if (!boundary.prescribed[row]) {
+                rhs[row] -= a.value[k] * boundary.values[column];
+            }
+            a.value[k] = 0.0;
+        }
+    }
     for (int i = 0; i < a.size(); ++i) {
         if (!boundary.prescribed[i]) continue;
         std::fill(a.value.begin() + a.row[i], a.value.begin() + a.row[i + 1], 0);
@@ -429,37 +463,317 @@ double dot(const Vector& a, const Vector& b) {
     return std::inner_product(a.begin(), a.end(), b.begin(), 0.0);
 }
 
+struct BlockIncompleteCholesky {
+    int width = 1;
+    int vertices = 0;
+    std::vector<int> row_start, column;
+    std::vector<double> factor_value;
+    std::vector<std::array<double, 4>> diagonal_block;
+    std::vector<int> transpose_start, transpose_row;
+    std::vector<double> transpose_value;
+    std::vector<double> work;
+
+    static void multiply_transpose(const std::array<double, 4>& left,
+                                  const std::array<double, 4>& right, int w,
+                                  std::array<double, 4>& out) {
+        out.fill(0.0);
+        for (int c = 0; c < w; ++c) {
+            for (int d = 0; d < w; ++d) {
+                double sum = 0.0;
+                for (int k = 0; k < w; ++k) {
+                    sum += left[c * w + k] * right[d * w + k]; // right^T[k,d] = right[d,k]
+                }
+                out[c * w + d] = sum;
+            }
+        }
+    }
+
+    static void subtract_product(std::array<double, 4>& target,
+                                 const std::array<double, 4>& left,
+                                 const std::array<double, 4>& right_transpose, int w) {
+        std::array<double, 4> product{};
+        multiply_transpose(left, right_transpose, w, product);
+        for (int i = 0; i < w * w; ++i) target[i] -= product[i];
+    }
+
+    // Solve X * L^T = rhs, where L is the lower triangular Cholesky block.
+    static std::array<double, 4> solve_right_lt(const std::array<double, 4>& l,
+                                                const std::array<double, 4>& rhs, int w) {
+        std::array<double, 4> x = rhs;
+        for (int c = 0; c < w; ++c) {
+            for (int d = 0; d < w; ++d) {
+                double value = x[c * w + d];
+                for (int k = 0; k < d; ++k) {
+                    value -= x[c * w + k] * l[d * w + k]; // (L^T)[k,d] = L[d,k]
+                }
+                x[c * w + d] = value / l[d * w + d];
+            }
+        }
+        return x;
+    }
+
+    static bool cholesky_block(std::array<double, 4>& matrix, int w) {
+        for (int c = 0; c < w; ++c) {
+            for (int d = 0; d <= c; ++d) {
+                double sum = matrix[c * w + d];
+                for (int k = 0; k < d; ++k) sum -= matrix[c * w + k] * matrix[d * w + k];
+                if (c == d) {
+                    if (!std::isfinite(sum) || !(sum > 1e-14)) return false;
+                    matrix[c * w + c] = std::sqrt(sum);
+                } else {
+                    matrix[c * w + d] = sum / matrix[d * w + d];
+                }
+            }
+        }
+        return true;
+    }
+
+    bool build(const Matrix& matrix, double shift, int max_level) {
+        width = matrix.width;
+        vertices = matrix.size() / width;
+        const int w = width;
+        std::vector<std::vector<std::pair<int, std::array<double, 4>>>> lower(vertices);
+        std::vector<std::array<double, 4>> diagonal_a(vertices);
+        for (int v = 0; v < vertices; ++v) {
+            diagonal_a[v].fill(0.0);
+            for (int c = 0; c < w; ++c) {
+                const int row = v * w + c;
+                for (int k = matrix.row[row]; k < matrix.row[row + 1]; ++k) {
+                    const int column = matrix.column(row, k);
+                    const int u = column / w;
+                    const int component = column % w;
+                    const double value = matrix.value[k];
+                    if (u == v) {
+                        diagonal_a[v][c * w + component] = value;
+                    } else if (u < v) {
+                        auto& blocks = lower[v];
+                        auto found = std::lower_bound(blocks.begin(), blocks.end(), u,
+                            [](const auto& entry, int value_id) { return entry.first < value_id; });
+                        if (found == blocks.end() || found->first != u) {
+                            std::array<double, 4> zero{};
+                            found = blocks.insert(found, {u, zero});
+                        }
+                        found->second[c * w + component] = value;
+                    }
+                }
+            }
+            std::sort(lower[v].begin(), lower[v].end(),
+                      [](const auto& a, const auto& b) { return a.first < b.first; });
+        }
+
+        std::vector<std::vector<std::pair<int, int>>> level_adjacency(vertices);
+        for (int v = 0; v < vertices; ++v) {
+            for (const auto& entry : lower[v]) {
+                level_adjacency[v].push_back({entry.first, 0});
+                level_adjacency[entry.first].push_back({v, 0});
+            }
+        }
+        auto compact_levels = [](std::vector<std::pair<int, int>>& entries) {
+            std::sort(entries.begin(), entries.end(),
+                      [](const auto& a, const auto& b) {
+                          return a.first != b.first ? a.first < b.first : a.second < b.second;
+                      });
+            size_t write = 0;
+            for (size_t read = 0; read < entries.size();) {
+                const int neighbor = entries[read].first;
+                int best = entries[read].second;
+                size_t next = read + 1;
+                while (next < entries.size() && entries[next].first == neighbor) {
+                    best = std::min(best, entries[next].second);
+                    ++next;
+                }
+                entries[write++] = {neighbor, best};
+                read = next;
+            }
+            entries.resize(write);
+        };
+        for (auto& entries : level_adjacency) compact_levels(entries);
+
+        for (int pivot = 0; pivot < vertices; ++pivot) {
+            std::vector<std::pair<int, int>> later;
+            for (const auto& entry : level_adjacency[pivot]) {
+                if (entry.first > pivot) later.push_back(entry);
+            }
+            for (size_t i = 0; i < later.size(); ++i) {
+                for (size_t j = i + 1; j < later.size(); ++j) {
+                    const int level = later[i].second + later[j].second + 1;
+                    if (level > max_level) continue;
+                    level_adjacency[later[i].first].push_back({later[j].first, level});
+                    level_adjacency[later[j].first].push_back({later[i].first, level});
+                }
+            }
+            for (const auto& entry : later) compact_levels(level_adjacency[entry.first]);
+        }
+        std::vector<std::vector<int>> pattern(vertices);
+        for (int v = 0; v < vertices; ++v) {
+            for (const auto& entry : level_adjacency[v]) {
+                if (entry.first < v) pattern[v].push_back(entry.first);
+            }
+        }
+
+        row_start.assign(vertices + 1, 0);
+        column.clear();
+        factor_value.clear();
+        diagonal_block.assign(vertices, {});
+        std::vector<std::array<double, 4>> current_row;
+        for (int v = 0; v < vertices; ++v) {
+            row_start[v] = static_cast<int>(column.size());
+            current_row.resize(pattern[v].size());
+            for (int q = 0; q < static_cast<int>(pattern[v].size()); ++q) {
+                const int u = pattern[v][q];
+                std::array<double, 4> rhs{};
+                const auto& originals = lower[v];
+                const auto original = std::lower_bound(originals.begin(), originals.end(), u,
+                    [](const auto& entry, int value_id) { return entry.first < value_id; });
+                if (original != originals.end() && original->first == u) rhs = original->second;
+                for (int p = 0; p < q; ++p) {
+                    const int k = pattern[v][p];
+                    const auto begin = column.begin() + row_start[u];
+                    const auto end = column.begin() + row_start[u + 1];
+                    const auto found = std::lower_bound(begin, end, k);
+                    if (found != end && *found == k) {
+                        const int position = static_cast<int>(found - column.begin());
+                        std::array<double, 4> parent_block{};
+                        for (int i = 0; i < w * w; ++i) {
+                            parent_block[i] = factor_value[position * w * w + i];
+                        }
+                        subtract_product(rhs, current_row[p], parent_block, w);
+                    }
+                }
+                current_row[q] = solve_right_lt(diagonal_block[u], rhs, w);
+            }
+
+            auto pivot = diagonal_a[v];
+            for (int c = 0; c < w; ++c) pivot[c * w + c] += shift * std::max(1.0, std::abs(diagonal_a[v][c * w + c]));
+            for (const auto& block : current_row) {
+                std::array<double, 4> product{};
+                multiply_transpose(block, block, w, product);
+                for (int i = 0; i < w * w; ++i) pivot[i] -= product[i];
+            }
+            if (!cholesky_block(pivot, w)) return false;
+            diagonal_block[v] = pivot;
+            for (int q = 0; q < static_cast<int>(pattern[v].size()); ++q) {
+                column.push_back(pattern[v][q]);
+                for (int i = 0; i < w * w; ++i) {
+                    factor_value.push_back(current_row[q][i]);
+                }
+            }
+            row_start[v + 1] = static_cast<int>(column.size());
+        }
+
+        std::vector<int> count(vertices, 0);
+        for (int u : column) ++count[u];
+        transpose_start.assign(vertices + 1, 0);
+        for (int v = 0; v < vertices; ++v) transpose_start[v + 1] = transpose_start[v] + count[v];
+        std::vector<int> cursor = transpose_start;
+        transpose_row.resize(column.size());
+        transpose_value.resize(column.size() * w * w);
+        for (int v = 0; v < vertices; ++v) {
+            for (int position = row_start[v]; position < row_start[v + 1]; ++position) {
+                const int u = column[position];
+                const int at = cursor[u]++;
+                transpose_row[at] = v;
+                std::array<double, 4> transposed{};
+                for (int c = 0; c < w; ++c)
+                    for (int d = 0; d < w; ++d)
+                        transposed[c * w + d] =
+                            factor_value[position * w * w + d * w + c];
+                for (int i = 0; i < w * w; ++i) {
+                    transpose_value[at * w * w + i] = transposed[i];
+                }
+            }
+        }
+        work.assign(vertices * w, 0.0);
+        return true;
+    }
+
+    void apply(const Vector& rhs, Vector& solution) {
+        const int w = width;
+        Vector& forward = work;
+        for (int v = 0; v < vertices; ++v) {
+            for (int c = 0; c < w; ++c) {
+                double value = rhs[v * w + c];
+                for (int position = row_start[v]; position < row_start[v + 1]; ++position) {
+                    const int u = column[position];
+                    const double* block = factor_value.data() + position * w * w;
+                    for (int d = 0; d < w; ++d) {
+                        value -= block[c * w + d] * forward[u * w + d];
+                    }
+                }
+                for (int d = 0; d < c; ++d) {
+                    value -= diagonal_block[v][c * w + d] * forward[v * w + d];
+                }
+                forward[v * w + c] = value / diagonal_block[v][c * w + c];
+            }
+        }
+        for (int v = vertices - 1; v >= 0; --v) {
+            for (int c = w - 1; c >= 0; --c) {
+                double value = forward[v * w + c];
+                for (int position = transpose_start[v];
+                     position < transpose_start[v + 1]; ++position) {
+                    const int u = transpose_row[position];
+                    const double* block_t =
+                        transpose_value.data() + position * w * w;
+                    for (int d = 0; d < w; ++d) {
+                        value -= block_t[c * w + d] * solution[u * w + d];
+                    }
+                }
+                for (int d = c + 1; d < w; ++d) {
+                    value -= diagonal_block[v][d * w + c] * solution[v * w + d];
+                }
+                solution[v * w + c] = value / diagonal_block[v][c * w + c];
+            }
+        }
+    }
+};
+
 Result iterate(const Matrix& a, const Vector& rhs) {
     Result solution;
     const int n = a.size();
     auto& x = solution.values;
     x.resize(n);
-    Vector r(rhs), z(n), p(n), ap(n), inverse(n);
-    const double norm = dot(rhs, rhs);
-    if (norm == 0) return solution;
+    Vector r(rhs), z(n), p(n), ap(n);
+    const double rhs_norm_squared = dot(rhs, rhs);
+    if (rhs_norm_squared == 0.0) return solution;
+
     for (int i = 0; i < n; ++i) {
         const double diagonal = a.value[a.diag[i]];
         require(std::isfinite(diagonal) && diagonal > 0, "nonpositive stiffness");
-        inverse[i] = 1 / diagonal;
-        p[i] = z[i] = inverse[i] * r[i];
     }
+
+    BlockIncompleteCholesky preconditioner;
+    bool preconditioned = false;
+    const double shifts[] = {0.0, 1e-12, 1e-10, 1e-8, 1e-6, 1e-4, 1e-2};
+    for (int level = 2; level >= 0 && !preconditioned; --level) {
+        for (double shift : shifts) {
+            if (preconditioner.build(a, shift, level)) {
+                preconditioned = true;
+                break;
+            }
+        }
+    }
+    require(preconditioned, "block incomplete Cholesky factorization broke down");
+
+    preconditioner.apply(r, z);
+    p = z;
     double rho = dot(r, z);
-    for (int it = 1; it <= 120; ++it) {
+    for (int it = 1; it <= 5000; ++it) {
         a.multiply(p, ap);
         const double curvature = dot(p, ap);
-        require(curvature > 0, "nonpositive search curvature");
+        require(std::isfinite(curvature) && curvature > 0, "nonpositive search curvature");
         const double step = rho / curvature;
         for (int i = 0; i < n; ++i) {
             x[i] += step * p[i];
             r[i] -= step * ap[i];
-            z[i] = inverse[i] * r[i];
         }
-        solution.residual = std::sqrt(dot(r, r) / norm);
-        if (solution.residual <= 1e-11) {
+        preconditioner.apply(r, z);
+        solution.residual = std::sqrt(dot(r, r) / rhs_norm_squared);
+        if (solution.residual <= 1e-12) {
             solution.iterations = it;
             return solution;
         }
         const double next = dot(r, z);
+        require(std::isfinite(next) && next >= 0.0, "CG preconditioned residual broke down");
         const double beta = next / rho;
         for (int i = 0; i < n; ++i) p[i] = z[i] + beta * p[i];
         rho = next;
@@ -584,14 +898,98 @@ struct Fields {
 };
 
 Fields simulate(Mesh& mesh) {
-    auto edges = prepare(mesh);
-    const Graph graph(mesh);
-    Fields result;
-    if (mesh.mode != Elastic) result.heat = solve(mesh, edges, graph, true);
-    if (mesh.mode != Heat) {
-        const auto* temp = mesh.mode == Thermo ? &result.heat.values : nullptr;
-        result.elastic = solve(mesh, edges, graph, false, temp);
+    const int node_count = static_cast<int>(mesh.points.size());
+    std::vector<std::vector<int>> adjacency(node_count);
+    for (const auto& triangle : mesh.triangles) {
+        for (int i = 0; i < 3; ++i) {
+            for (int j = i + 1; j < 3; ++j) {
+                adjacency[triangle.nodes[i]].push_back(triangle.nodes[j]);
+                adjacency[triangle.nodes[j]].push_back(triangle.nodes[i]);
+            }
+        }
     }
+    for (auto& neighbors : adjacency) {
+        std::sort(neighbors.begin(), neighbors.end());
+        neighbors.erase(std::unique(neighbors.begin(), neighbors.end()), neighbors.end());
+    }
+
+    std::vector<int> order;
+    order.reserve(node_count);
+    std::vector<unsigned char> seen(node_count, 0);
+    for (int start = 0; start < node_count; ++start) {
+        if (seen[start]) continue;
+        std::vector<int> cm_order, queue;
+        queue.push_back(start);
+        seen[start] = 1;
+        for (size_t head = 0; head < queue.size(); ++head) {
+            const int vertex = queue[head];
+            cm_order.push_back(vertex);
+            std::vector<int> neighbors;
+            for (int neighbor : adjacency[vertex]) {
+                if (!seen[neighbor]) neighbors.push_back(neighbor);
+            }
+            std::sort(neighbors.begin(), neighbors.end(), [&](int a, int b) {
+                if (adjacency[a].size() != adjacency[b].size())
+                    return adjacency[a].size() < adjacency[b].size();
+                return a < b;
+            });
+            for (int neighbor : neighbors) {
+                if (!seen[neighbor]) {
+                    seen[neighbor] = 1;
+                    queue.push_back(neighbor);
+                }
+            }
+        }
+        std::reverse(cm_order.begin(), cm_order.end());
+        order.insert(order.end(), cm_order.begin(), cm_order.end());
+    }
+
+    std::vector<int> new_id(node_count);
+    for (int position = 0; position < node_count; ++position) {
+        new_id[order[position]] = position;
+    }
+
+    Mesh ordered = mesh;
+    ordered.points.resize(node_count);
+    for (int position = 0; position < node_count; ++position) {
+        ordered.points[position] = mesh.points[order[position]];
+    }
+    for (auto& triangle : ordered.triangles) {
+        for (int& node : triangle.nodes) node = new_id[node];
+    }
+    for (auto& prescription : ordered.prescriptions) prescription.node = new_id[prescription.node];
+    for (auto& boundary : ordered.boundary) {
+        boundary.a = new_id[boundary.a];
+        boundary.b = new_id[boundary.b];
+    }
+    std::vector<std::vector<int>>().swap(adjacency);
+    std::vector<int>().swap(order);
+    std::vector<unsigned char>().swap(seen);
+
+    auto edges = prepare(ordered);
+    const Graph graph(ordered);
+    Fields result;
+    if (ordered.mode != Elastic) result.heat = solve(ordered, edges, graph, true);
+    if (ordered.mode != Heat) {
+        const auto* temperature = ordered.mode == Thermo ? &result.heat.values : nullptr;
+        result.elastic = solve(ordered, edges, graph, false, temperature);
+    }
+
+    auto map_back = [&](Result& field, int width) {
+        if (field.values.empty()) return;
+        Vector values(field.values.size()), reactions(field.reactions.size());
+        for (int old_node = 0; old_node < node_count; ++old_node) {
+            const int new_node = new_id[old_node];
+            for (int c = 0; c < width; ++c) {
+                values[old_node * width + c] = field.values[new_node * width + c];
+                reactions[old_node * width + c] = field.reactions[new_node * width + c];
+            }
+        }
+        field.values.swap(values);
+        field.reactions.swap(reactions);
+    };
+    map_back(result.heat, 1);
+    map_back(result.elastic, 2);
     return result;
 }
 
