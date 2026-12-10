@@ -1,0 +1,27 @@
+{
+  "policies": [
+    {
+      "id": "hx-east-01",
+      "districtCode": "north-ring",
+      "boilerDispatchUrl": "https://dispatch.northheat.example/v2/boiler",
+      "outageNoticeUrl": "/notices/winter-maintenance",
+      "tempCurveUrl": "/curves/primary-supply",
+      "pipeLoop": "primary-water",
+      "supplyModes": [
+        "NORMAL",
+        "COLD_SNAP"
+      ],
+      "opsHeaders": {
+        "X-District-Unit": "north-ring"
+      },
+      "outageBodyHtml": "<p>Scheduled exchanger flush</p>",
+      "boardStyleCss": "color: #1e293b; font-weight: 600",
+      "stations": [
+        {
+          "stationTag": "HX-NORTH-01"
+        }
+      ],
+      "downstreamSubs": []
+    }
+  ]
+}

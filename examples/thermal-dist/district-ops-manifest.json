@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "panel": {
+      "file": "station-panel.mjs",
+      "integrity": "sha256-g9B6t2FsTFCHdKWoWATLoOtiy5PcXRhdS3ynbL/YjP0=",
+      "imports": []
+    }
+  }
+}
