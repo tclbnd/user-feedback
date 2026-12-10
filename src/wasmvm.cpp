@@ -303,6 +303,7 @@ class Validator {
     Type pop(Type expected) {
         const Control& ctrl = controls.back();
         if (stack.size() == ctrl.height) {
+            if (ctrl.dead) return Type::Any;
             throw InputError{line, "stack_underflow"};
         }
         Type actual = stack.back();
@@ -445,7 +446,8 @@ class Memory {
 
     uint32_t address(uint32_t base, uint64_t offset, uint32_t width) const {
         uint64_t start = static_cast<uint64_t>(base) + offset;
-        if (start + width >= pages.size() * static_cast<uint64_t>(page_size)) throw Trap{"memory_range"};
+        if (start > UINT32_MAX) throw Trap{"memory_overflow"};
+        if (start + width > pages.size() * static_cast<uint64_t>(page_size)) throw Trap{"memory_range"};
         if (start % width != 0) throw Trap{"memory_alignment"};
         return static_cast<uint32_t>(start);
     }
@@ -528,7 +530,7 @@ Value integer_math(Op op, Type type, U a, U b) {
     default:
         S left = signed_integer<S>(a), right = signed_integer<S>(b);
         if (right == 0) throw Trap{"div_zero"};
-        if (left == std::numeric_limits<S>::min() && right == -1) throw Trap{"div_zero"};
+        if (left == std::numeric_limits<S>::min() && right == -1) throw Trap{"div_overflow"};
         return {type, static_cast<U>(left / right)};
     }
 }
@@ -683,7 +685,7 @@ public:
                 if (result.gas == call.budget) throw Trap{"out_of_gas"};
                 auto& frame = frames.back();
                 const auto& ins = frame.function->code[frame.pc++];
-                if (++result.gas == call.budget) throw Trap{"out_of_gas"};
+                ++result.gas;
                 dispatch(frame, ins);
             }
             result.values = std::move(stack);
