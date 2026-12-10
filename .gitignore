@@ -1,3 +1,11 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp/
+build/
+*.o
+libdriftcore.dylib
+driftcore_asan
+driftcore_asan.dSYM/
+bench_ref.bin
+bench_cur.bin
