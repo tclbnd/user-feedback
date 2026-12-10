@@ -1,0 +1,27 @@
+{
+  "policies": [
+    {
+      "id": "lp-main",
+      "buildingCode": "plaza-a",
+      "rescueWebhookUrl": "https://rescue.elev-grid.example/v2/alert",
+      "inspectionGuideUrl": "/guides/traction-inspection",
+      "shaftNoticeUrl": "/notices/pit-safety",
+      "faultTier": "trapped-p0",
+      "serviceScopes": [
+        "ROUTINE",
+        "RESCUE"
+      ],
+      "gatewayHeaders": {
+        "X-Lift-Zone": "plaza-a"
+      },
+      "rescueTipHtml": "<p>Press emergency intercom and await technician arrival.</p>",
+      "maintenanceNoteHtml": "<p>Check brake shoe clearance during quarterly visit.</p>",
+      "cabinBannerCss": "color: #111827; font-weight: 600",
+      "elevators": [
+        {
+          "elevatorRegNo": "3110-BJ-0108"
+        }
+      ]
+    }
+  ]
+}
