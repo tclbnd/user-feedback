@@ -15,11 +15,14 @@ endif
 
 all: $(LIB)
 
-$(LIB): $(wildcard src/evt*.c) src/evt.h $(wildcard src/evt_internal.h)
-	$(CC) $(CSTD) $(CFLAGS) $(LIB_FLAGS) -fPIC -o $@ $(wildcard src/evt*.c) -lm
+$(LIB): src/evt.c src/evt.h
+	$(CC) $(CSTD) $(CFLAGS) -fPIC -c src/evt.c -o evt.o
+	$(CC) $(CSTD) $(CFLAGS) $(LIB_FLAGS) -o $@ evt.o -lm
 
-native_asan: $(wildcard src/evt*.c) src/evt.h $(wildcard src/evt_internal.h) src/asan_driver.c
-	$(CC) $(CSTD) $(SAN_FLAGS) -o $@ $(wildcard src/evt*.c) src/asan_driver.c -lm
+native_asan: src/evt.c src/evt.h src/asan_driver.c
+	$(CC) $(CSTD) $(SAN_FLAGS) -c src/evt.c -o asan_evt.o
+	$(CC) $(CSTD) $(SAN_FLAGS) -c src/asan_driver.c -o asan_drv.o
+	$(CC) $(CSTD) $(SAN_FLAGS) -o $@ asan_evt.o asan_drv.o -lm
 
 asan: native_asan
 	ASAN_OPTIONS=detect_leaks=$(ASAN_LEAKS):halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./native_asan
@@ -31,7 +34,7 @@ bench: all
 	$(PYTHON) -B evtstat.py bench
 
 clean:
-	rm -f $(LIB) native_asan
+	rm -f $(LIB) native_asan evt.o asan_evt.o asan_drv.o
 	rm -rf native_asan.dSYM
 
 .PHONY: all asan test bench clean

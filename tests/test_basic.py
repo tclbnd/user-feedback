@@ -6,6 +6,8 @@ import unittest
 
 from evtstat import audit, audit_file, generate
 
+WORK = Path(__file__).resolve().parents[1]
+
 
 class ReportTests(unittest.TestCase):
     def test_even_weights(self):
@@ -15,7 +17,7 @@ class ReportTests(unittest.TestCase):
         self.assertAlmostEqual(out['hill'], math.log(2) / 2)
 
     def test_generated_file(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=WORK) as temp:
             path = Path(temp) / 'peaks.bin'
             generate(path, 64, 114)
             out = audit_file(path)

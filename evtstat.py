@@ -23,14 +23,26 @@ lib = C.CDLL(str(Path(__file__).resolve().with_name("libevtcore.dylib" if sys.pl
 lib.evt_audit_buffer.argtypes = [C.POINTER(C.c_double), C.c_size_t, C.c_double, C.c_double, C.c_size_t, C.POINTER(Result)]
 
 def audit(flat_rows, *, tail_fraction=0.05, return_period=100.0, shard_rows=4096):
-    rows = array('d', flat_rows)
+    if isinstance(tail_fraction, bool) or not isinstance(tail_fraction, (int, float)):
+        raise ValueError("invalid tail_fraction")
+    if isinstance(return_period, bool) or not isinstance(return_period, (int, float)):
+        raise ValueError("invalid return_period")
+    if isinstance(shard_rows, bool) or not isinstance(shard_rows, int):
+        raise ValueError("invalid shard_rows")
+    if not math.isfinite(float(tail_fraction)) or not math.isfinite(float(return_period)):
+        raise ValueError("invalid parameters")
+    if shard_rows <= 0:
+        raise ValueError("invalid shard_rows")
+    try:
+        rows = array('d', flat_rows)
+    except (TypeError, OverflowError) as error:
+        raise ValueError("invalid observations or parameters") from error
     if not rows or len(rows) % 2:
         raise ValueError("expected value and weight pairs")
-    if not isinstance(shard_rows, int) or shard_rows <= 0:
-        raise ValueError("invalid shard_rows")
     buffer = (C.c_double * len(rows)).from_buffer(rows)
     result = Result()
-    if lib.evt_audit_buffer(buffer, len(rows) // 2, tail_fraction, return_period, shard_rows, C.byref(result)):
+    if lib.evt_audit_buffer(buffer, len(rows) // 2, float(tail_fraction),
+                            float(return_period), shard_rows, C.byref(result)):
         raise ValueError("invalid observations or parameters")
     output = {name: getattr(result, name) for name in FIELDS}
     return dict(ok=True, n=result.n, positive=result.positive,
@@ -81,7 +93,7 @@ def main():
         elif args.command == "audit":
             result = audit_file(args.path, tail_fraction=args.tail_fraction, return_period=args.return_period, shard_rows=args.shard_rows)
         else:
-            with tempfile.TemporaryDirectory() as temp:
+            with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent) as temp:
                 filename = Path(temp) / "peaks.bin"
                 generate(filename)
                 start = time.perf_counter()
