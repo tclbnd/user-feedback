@@ -1,0 +1,29 @@
+{
+  "policies": [
+    {
+      "id": "station-01",
+      "zoneCode": "wolong-core",
+      "cameraAlertUrl": "https://alerts.park-reserve.example/camera/v1",
+      "patrolNoticeUrl": "/notices/migration-2026-09",
+      "habitatMapUrl": "/maps/wolong-corridor",
+      "patrolTier": "Ranger-Dispatch",
+      "speciesTiers": [" national_class_i ", "KEYSTONE_PREDATOR", "NATIONAL_CLASS_I", "unlisted"],
+      "patrolBulletinHtml": "<p>卧龙核心区秋季红外巡护通告</p><script>alert(1)</script>",
+      "markerSignCss": "color: #1b4332; behavior: url(sign.htc)",
+      "cameras": [{ "cameraCode": "WL-CAM-01" }],
+      "relayRoutes": ["station-02"]
+    },
+    {
+      "id": "station-02",
+      "zoneCode": "wolong-core",
+      "cameraAlertUrl": "https://alerts.park-reserve.example/camera/v2",
+      "patrolNoticeUrl": "/notices/migration-2026-10",
+      "patrolTier": "routine-watch",
+      "speciesTiers": ["MIGRATORY_CORRIDOR"],
+      "habitatWarningHtml": "<p>夜间野生动物迁徙廊道限行警示</p>",
+      "markerSignCss": "color: #2d6a4f; padding: 6px",
+      "cameras": [{ "cameraCode": "WL-CAM-02" }],
+      "relayRoutes": []
+    }
+  ]
+}

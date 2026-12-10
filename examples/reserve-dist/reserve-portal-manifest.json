@@ -1,0 +1,10 @@
+{
+  "chunks": {
+    "trap-console": {
+      "file": "trap-console.mjs",
+      "integrity": "sha256-UOuohDZnGRUg/wuHHOkdXZL21pwyDwF82EdKZmv7zhE=",
+      "imports": [],
+      "assets": []
+    }
+  }
+}
