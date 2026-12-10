@@ -28,6 +28,8 @@ struct Sparse {
     std::vector<int> start, index;
     Vec value;
 
+    Sparse() : rows(0), cols(0), start(1, 0) {}
+
     Sparse(int rows, int cols, std::vector<Entry> entries)
         : rows(rows), cols(cols), start(static_cast<std::size_t>(rows) + 1) {
         std::stable_sort(entries.begin(), entries.end(), [](auto a, auto b) {
@@ -73,6 +75,10 @@ struct Sparse {
 
     void multiply(const Vec& x, Vec& out) const {
         for (int r = 0; r < rows; ++r) out[r] = dot(r, x);
+    }
+
+    void multiply_add(const Vec& x, Vec& out) const {
+        for (int r = 0; r < rows; ++r) out[r] += dot(r, x);
     }
 };
 
@@ -207,86 +213,455 @@ void assess(const Problem& problem, const Data& data, Result& result) {
     result.objective = static_cast<double>(objective);
 }
 
-class Solver {
-    const Problem& problem;
-    Vec factor, x, z, y;
+// Sparse LDL^T factorization without pivoting for the symmetric positive
+// definite system matrix M = P + sigma*I + A' diag(rho) A. The symbolic
+// pattern depends only on the sparsity of P and A, so it is computed once
+// and reused for every numeric refactorization.
+struct Ldl {
+    int n = 0;
+    bool have_symbolic = false;
+    std::vector<int> parent;
+    std::vector<std::vector<int>> children;
+    std::vector<int> Lp, Li, Rp, Rj;
+    Vec Lx, d;
 
-    void prepare() {
-        const auto n = static_cast<std::size_t>(problem.n);
-        const auto& p = problem.p;
-        const auto& a = problem.a;
-        factor.assign(n * n, 0.0);
-        ++counts.factorizations;
-        for (int row = 0; row < p.rows; ++row) {
-            for (int k = p.start[row]; k < p.start[row + 1]; ++k) {
-                factor[row * n + p.index[k]] += p.value[k];
-            }
-        }
-        for (int row = 0; row < a.rows; ++row) {
-            for (int k = a.start[row]; k < a.start[row + 1]; ++k) {
-                for (int j = a.start[row]; j < a.start[row + 1]; ++j) {
-                    factor[a.index[k] * n + a.index[j]] += a.value[k] * a.value[j];
+    // rows: lower triangle of M by rows (row k holds columns i <= k).
+    // cols: lower triangle of M by columns (column k holds rows i >= k).
+    void symbolic(const Sparse& rows, const Sparse& cols) {
+        n = rows.rows;
+        parent.assign(n, -1);
+        std::vector<int> ancestor(n, -1);
+        for (int k = 0; k < n; ++k) {
+            for (int p = rows.start[k]; p < rows.start[k + 1]; ++p) {
+                int i = rows.index[p];
+                if (i >= k) continue;
+                while (ancestor[i] != -1 && ancestor[i] != k) {
+                    const int next = ancestor[i];
+                    ancestor[i] = k;
+                    i = next;
+                }
+                if (ancestor[i] == -1) {
+                    ancestor[i] = k;
+                    parent[i] = k;
                 }
             }
         }
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = 0; j <= i; ++j) {
-                double pivot = factor[i * n + j];
-                for (std::size_t k = 0; k < j; ++k) {
-                    pivot -= factor[i * n + k] * factor[j * n + k];
-                }
-                if (i == j) {
-                    if (!(pivot > 0)) throw std::runtime_error("singular quadratic system");
-                    factor[i * n + i] = std::sqrt(pivot);
-                } else {
-                    factor[i * n + j] = pivot / factor[j * n + j];
+        children.assign(n, {});
+        for (int i = 0; i < n; ++i) {
+            if (parent[i] != -1) children[parent[i]].push_back(i);
+        }
+        std::vector<std::vector<int>> patterns(static_cast<std::size_t>(n));
+        std::vector<int> flag(n, -1);
+        Lp.assign(static_cast<std::size_t>(n) + 1, 0);
+        for (int k = 0; k < n; ++k) {
+            auto& pat = patterns[k];
+            for (int p = cols.start[k]; p < cols.start[k + 1]; ++p) {
+                const int i = cols.index[p];
+                if (i > k && flag[i] != k) {
+                    flag[i] = k;
+                    pat.push_back(i);
                 }
             }
+            for (const int child : children[k]) {
+                for (const int i : patterns[child]) {
+                    if (i > k && flag[i] != k) {
+                        flag[i] = k;
+                        pat.push_back(i);
+                    }
+                }
+            }
+            std::sort(pat.begin(), pat.end());
+            Lp[k + 1] = Lp[k] + static_cast<int>(pat.size());
         }
+        Li.assign(Lp[n], 0);
+        for (int k = 0; k < n; ++k) {
+            std::copy(patterns[k].begin(), patterns[k].end(), Li.begin() + Lp[k]);
+        }
+        Rp.assign(static_cast<std::size_t>(n) + 1, 0);
+        for (int j = 0; j < n; ++j) {
+            for (int p = Lp[j]; p < Lp[j + 1]; ++p) ++Rp[Li[p] + 1];
+        }
+        std::partial_sum(Rp.begin(), Rp.end(), Rp.begin());
+        Rj.assign(Rp[n], 0);
+        std::vector<int> pos(Rp.begin(), Rp.end() - 1);
+        for (int j = 0; j < n; ++j) {
+            for (int p = Lp[j]; p < Lp[j + 1]; ++p) Rj[pos[Li[p]]++] = j;
+        }
+        have_symbolic = true;
     }
 
-    void backsolve(Vec& rhs) const {
-        const auto n = static_cast<std::size_t>(problem.n);
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = 0; j < i; ++j) rhs[i] -= factor[i * n + j] * rhs[j];
-            rhs[i] /= factor[i * n + i];
+    bool numeric(const Sparse& cols) {
+        Lx.assign(Li.size(), 0.0);
+        d.assign(n, 0.0);
+        Vec w(n, 0.0);
+        for (int k = 0; k < n; ++k) {
+            for (int p = cols.start[k]; p < cols.start[k + 1]; ++p) {
+                const int i = cols.index[p];
+                if (i >= k) w[i] = cols.value[p];
+            }
+            for (int r = Rp[k]; r < Rp[k + 1]; ++r) {
+                const int j = Rj[r];
+                double lkj = 0;
+                for (int p = Lp[j]; p < Lp[j + 1]; ++p) {
+                    if (Li[p] == k) {
+                        lkj = Lx[p];
+                        break;
+                    }
+                }
+                const double dj = d[j];
+                w[k] -= lkj * lkj * dj;
+                const double f = lkj * dj;
+                for (int p = Lp[j]; p < Lp[j + 1]; ++p) {
+                    const int i = Li[p];
+                    if (i > k) w[i] -= f * Lx[p];
+                }
+            }
+            const double dk = w[k];
+            if (!(dk > 0)) return false;
+            d[k] = dk;
+            const double inv = 1.0 / dk;
+            for (int p = Lp[k]; p < Lp[k + 1]; ++p) {
+                Lx[p] = w[Li[p]] * inv;
+                w[Li[p]] = 0;
+            }
+            w[k] = 0;
         }
-        for (std::size_t i = n; i-- > 0;) {
-            for (std::size_t j = i + 1; j < n; ++j) rhs[i] -= factor[j * n + i] * rhs[j];
-            rhs[i] /= factor[i * n + i];
+        return true;
+    }
+
+    void solve(Vec& b) const {
+        for (int k = 0; k < n; ++k) {
+            const double bk = b[k];
+            for (int p = Lp[k]; p < Lp[k + 1]; ++p) b[Li[p]] -= Lx[p] * bk;
         }
+        for (int k = 0; k < n; ++k) b[k] /= d[k];
+        for (int k = n; k-- > 0;) {
+            double s = b[k];
+            for (int p = Lp[k]; p < Lp[k + 1]; ++p) s -= Lx[p] * b[Li[p]];
+            b[k] = s;
+        }
+    }
+};
+
+// OSQP-style ADMM with Ruiz equilibration. The problem is scaled once per
+// solver (P and A are shared across a sequence), so later solves reuse the
+// symbolic analysis, the numeric factorization and the previous iterate.
+class Solver {
+    const Problem& problem;
+    Sparse ps, as, ast;
+    Ldl ldl;
+    Vec D, E, mult, rho, qbar, lbar, ubar, xbar, ybar, zbar;
+    double c = 1, rho_bar = 1;
+    bool prepared = false, factor_valid = false, have_state = false;
+
+    static constexpr double sigma = 1e-6;
+    static constexpr int check_interval = 25;
+    static constexpr int max_iter = 5000;
+    double alpha_ = 1.7;
+    bool adapt_ = true;
+
+    void prepare(const Data& data) {
+        const int n = problem.n, m = problem.m;
+        D.assign(n, 1.0);
+        E.assign(m, 1.0);
+        ps = problem.p;
+        as = problem.a;
+        for (int it = 0; it < 10; ++it) {
+            Vec colnorm(n, 0.0);
+            for (int r = 0; r < n; ++r) {
+                for (int k = ps.start[r]; k < ps.start[r + 1]; ++k) {
+                    colnorm[ps.index[k]] =
+                        std::max(colnorm[ps.index[k]], std::abs(ps.value[k]));
+                }
+            }
+            for (int r = 0; r < m; ++r) {
+                for (int k = as.start[r]; k < as.start[r + 1]; ++k) {
+                    colnorm[as.index[k]] =
+                        std::max(colnorm[as.index[k]], std::abs(as.value[k]));
+                }
+            }
+            Vec scol(n, 1.0);
+            for (int i = 0; i < n; ++i) {
+                if (colnorm[i] > 0) scol[i] = 1.0 / std::sqrt(colnorm[i]);
+            }
+            for (int r = 0; r < n; ++r) {
+                const double sr = scol[r];
+                for (int k = ps.start[r]; k < ps.start[r + 1]; ++k) {
+                    ps.value[k] *= sr * scol[ps.index[k]];
+                }
+            }
+            for (int r = 0; r < m; ++r) {
+                for (int k = as.start[r]; k < as.start[r + 1]; ++k) {
+                    as.value[k] *= scol[as.index[k]];
+                }
+            }
+            for (int i = 0; i < n; ++i) D[i] *= scol[i];
+            for (int r = 0; r < m; ++r) {
+                double norm = 0;
+                for (int k = as.start[r]; k < as.start[r + 1]; ++k) {
+                    norm = std::max(norm, std::abs(as.value[k]));
+                }
+                if (norm > 0) {
+                    const double s = 1.0 / std::sqrt(norm);
+                    for (int k = as.start[r]; k < as.start[r + 1]; ++k) as.value[k] *= s;
+                    E[r] *= s;
+                }
+            }
+        }
+        // Cost scaling is a single step after the equilibration loop.
+        double normq = 0, meanp = 0;
+        Vec newcolp(n, 0.0);
+        for (int r = 0; r < n; ++r) {
+            for (int k = ps.start[r]; k < ps.start[r + 1]; ++k) {
+                newcolp[ps.index[k]] =
+                    std::max(newcolp[ps.index[k]], std::abs(ps.value[k]));
+            }
+        }
+        for (int i = 0; i < n; ++i) {
+            normq = std::max(normq, std::abs(D[i] * data.q[i]));
+            meanp += newcolp[i];
+        }
+        meanp /= n;
+        const double denom = std::max(meanp, normq);
+        if (denom > 0) {
+            c = 1.0 / denom;
+            for (auto& v : ps.value) v *= c;
+        }
+        ast = as.transpose();
+        prepared = true;
+    }
+
+    void factorize() {
+        const int n = problem.n, m = problem.m;
+        std::vector<Entry> lower;
+        for (int r = 0; r < n; ++r) {
+            for (int k = ps.start[r]; k < ps.start[r + 1]; ++k) {
+                const int i = ps.index[k];
+                if (i <= r) lower.push_back({r, i, ps.value[k]});
+            }
+        }
+        for (int i = 0; i < n; ++i) lower.push_back({i, i, sigma});
+        for (int r = 0; r < m; ++r) {
+            const int begin = as.start[r], end = as.start[r + 1];
+            const double w = rho[r];
+            for (int k1 = begin; k1 < end; ++k1) {
+                for (int k2 = k1; k2 < end; ++k2) {
+                    const int i1 = as.index[k1], i2 = as.index[k2];
+                    const double v = w * as.value[k1] * as.value[k2];
+                    if (i1 <= i2) lower.push_back({i2, i1, v});
+                    else lower.push_back({i1, i2, v});
+                }
+            }
+        }
+        std::vector<Entry> swapped;
+        swapped.reserve(lower.size());
+        for (const auto& e : lower) swapped.push_back({e.col, e.row, e.value});
+        Sparse cols(n, n, std::move(swapped));
+        if (!ldl.have_symbolic) {
+            Sparse rows(n, n, std::move(lower));
+            ldl.symbolic(rows, cols);
+            ++counts.symbolic;
+        }
+        if (!ldl.numeric(cols)) throw std::runtime_error("singular quadratic system");
+        ++counts.factorizations;
+        factor_valid = true;
+    }
+
+    void reset_state() {
+        std::fill(xbar.begin(), xbar.end(), 0.0);
+        std::fill(ybar.begin(), ybar.end(), 0.0);
+        std::fill(zbar.begin(), zbar.end(), 0.0);
     }
 
 public:
     Counts counts;
-    explicit Solver(const Problem& problem)
-        : problem(problem), x(problem.n), z(problem.m), y(problem.m) {}
+    explicit Solver(const Problem& problem) : problem(problem) {}
 
     Result solve(const Data& data) {
-        prepare();
-        Vec rhs(problem.n), target(problem.m), ax(problem.m);
-        Result result;
-        for (int iteration = 1; iteration <= 800; ++iteration) {
-            for (int r = 0; r < problem.m; ++r) target[r] = z[r] - y[r];
-            for (int i = 0; i < problem.n; ++i) {
-                rhs[i] = problem.at.dot(i, target) - data.q[i];
-            }
-            backsolve(rhs);
-            x = rhs;
-            problem.a.multiply(x, ax);
-            for (int r = 0; r < problem.m; ++r) {
-                const double trial = ax[r] + y[r];
-                z[r] = std::clamp(trial, data.lower[r], data.upper[r]);
-                y[r] = trial - z[r];
-            }
-            result.x = x;
-            result.z = z;
-            result.y = y;
-            assess(problem, data, result);
-            result.iterations = iteration;
-            if (std::max(result.primal, result.dual) <= tolerance) break;
+        if (!prepared) prepare(data);
+        const int n = problem.n, m = problem.m;
+        qbar.assign(n, 0);
+        for (int i = 0; i < n; ++i) qbar[i] = c * D[i] * data.q[i];
+        lbar.assign(m, 0);
+        ubar.assign(m, 0);
+        Vec mu(m);
+        for (int r = 0; r < m; ++r) {
+            lbar[r] = E[r] * data.lower[r];
+            ubar[r] = E[r] * data.upper[r];
+            const bool lo = std::isfinite(data.lower[r]);
+            const bool hi = std::isfinite(data.upper[r]);
+            mu[r] = (lo && hi && data.lower[r] == data.upper[r]) ? 1000.0
+                    : (!lo && !hi) ? 1e-3 : 1.0;
         }
-        result.status = "SOLVED";
+        if (!factor_valid || mu != mult) {
+            mult = mu;
+            rho.assign(m, 0);
+            for (int r = 0; r < m; ++r) rho[r] = rho_bar * mult[r];
+            factorize();
+        } else {
+            ++counts.warm_reuses;
+        }
+        if (!have_state) {
+            xbar.assign(n, 0);
+            ybar.assign(m, 0);
+            zbar.assign(m, 0);
+            for (int r = 0; r < m; ++r) zbar[r] = std::clamp(0.0, lbar[r], ubar[r]);
+            have_state = true;
+        }
+        Vec v(m), xi(n), axh(m);
+        Vec x(n), y(m), z(m), dx(n), axs(m), ad(m), px(n), aty(n), rd(n);
+        Vec pdx(n), atv(n), dxbar, dybar;
+        Result result;
+        int iter = 0;
+        for (iter = 1; iter <= max_iter; ++iter) {
+            for (int r = 0; r < m; ++r) v[r] = rho[r] * zbar[r] - ybar[r];
+            for (int i = 0; i < n; ++i) xi[i] = sigma * xbar[i] - qbar[i];
+            ast.multiply_add(v, xi);
+            ldl.solve(xi);
+            as.multiply(xi, axh);
+            const bool check = iter % check_interval == 0;
+            if (check) {
+                dxbar.assign(n, 0);
+                dybar.assign(m, 0);
+            }
+            for (int i = 0; i < n; ++i) {
+                const double xn = alpha_ * xi[i] + (1 - alpha_) * xbar[i];
+                if (check) dxbar[i] = xn - xbar[i];
+                xbar[i] = xn;
+            }
+            for (int r = 0; r < m; ++r) {
+                const double ur = alpha_ * axh[r] + (1 - alpha_) * zbar[r];
+                const double wr = ur + ybar[r] / rho[r];
+                const double zn = std::clamp(wr, lbar[r], ubar[r]);
+                // rho*(w - z) is exactly zero when w lies inside the bounds,
+                // so inactive rows carry no rounding-noise multipliers.
+                const double yn = rho[r] * (wr - zn);
+                if (check) dybar[r] = yn - ybar[r];
+                ybar[r] = yn;
+                zbar[r] = zn;
+            }
+            if (!check) continue;
+
+            for (int i = 0; i < n; ++i) x[i] = D[i] * xbar[i];
+            for (int r = 0; r < m; ++r) y[r] = E[r] * ybar[r] / c;
+            as.multiply(xbar, axs);
+            double pr = 0;
+            for (int r = 0; r < m; ++r) {
+                const double a = axs[r] / E[r];
+                double zr;
+                if (y[r] > 0) zr = data.upper[r];
+                else if (y[r] < 0) zr = data.lower[r];
+                else zr = std::clamp(a, data.lower[r], data.upper[r]);
+                z[r] = zr;
+                pr = std::max(pr, std::abs(a - zr));
+            }
+            problem.p.multiply(x, px);
+            problem.at.multiply(y, aty);
+            double dr = 0;
+            for (int i = 0; i < n; ++i) {
+                rd[i] = px[i] + data.q[i] + aty[i];
+                dr = std::max(dr, std::abs(rd[i]));
+            }
+            result.primal = pr;
+            result.dual = dr;
+            if (std::max(pr, dr) <= 0.9 * tolerance) {
+                result.status = "SOLVED";
+                result.x = x;
+                result.z = z;
+                result.y = y;
+                result.iterations = iter;
+                assess(problem, data, result);
+                break;
+            }
+            // Norms for the adaptive penalty update, computed before the
+            // certificate checks overwrite the workspaces.
+            double nrp = 0, m1 = 0, nrd = 0, m2 = 0;
+            for (int r = 0; r < m; ++r) {
+                nrp = std::max(nrp, std::abs(axs[r] - zbar[r]));
+                m1 = std::max(m1, std::max(std::abs(axs[r]), std::abs(zbar[r])));
+            }
+            for (int i = 0; i < n; ++i) {
+                const double s = c * D[i];
+                nrd = std::max(nrd, s * std::abs(rd[i]));
+                m2 = std::max(m2, std::max(s * std::abs(px[i]),
+                                           std::max(std::abs(qbar[i]), s * std::abs(aty[i]))));
+            }
+            // Primal infeasibility: the dual increment tends to a certificate.
+            double normv = 0;
+            for (int r = 0; r < m; ++r) {
+                v[r] = E[r] * dybar[r] / c;
+                normv = std::max(normv, std::abs(v[r]));
+            }
+            if (normv >= 1e-9) {
+                problem.at.multiply(v, atv);
+                double na = 0;
+                for (int i = 0; i < n; ++i) na = std::max(na, std::abs(atv[i]));
+                long double support = 0;
+                for (int r = 0; r < m; ++r) {
+                    if (v[r] > 0 && data.upper[r] < infinity) {
+                        support += data.upper[r] * v[r];
+                    } else if (v[r] < 0 && data.lower[r] > -infinity) {
+                        support += data.lower[r] * v[r];
+                    }
+                }
+                if (na <= 1e-9 * normv && support <= -1e-9 * normv) {
+                    result.status = "PRIMAL_INFEASIBLE";
+                    result.certificate = v;
+                    for (auto& t : result.certificate) t /= normv;
+                    result.iterations = iter;
+                    reset_state();
+                    break;
+                }
+            }
+            // Dual infeasibility: the primal increment tends to a certificate.
+            double normd = 0;
+            for (int i = 0; i < n; ++i) {
+                dx[i] = D[i] * dxbar[i];
+                normd = std::max(normd, std::abs(dx[i]));
+            }
+            if (normd >= 1e-9) {
+                problem.p.multiply(dx, pdx);
+                double np = 0;
+                for (int i = 0; i < n; ++i) np = std::max(np, std::abs(pdx[i]));
+                long double qs = 0;
+                for (int i = 0; i < n; ++i) {
+                    qs += static_cast<long double>(data.q[i]) * dx[i];
+                }
+                bool ok = np <= 1e-9 * normd && qs <= -1e-9 * normd;
+                if (ok) {
+                    problem.a.multiply(dx, ad);
+                    const double tol = 1e-9 * normd;
+                    for (int r = 0; r < m && ok; ++r) {
+                        const double a = ad[r];
+                        const bool lo = data.lower[r] > -infinity;
+                        const bool hi = data.upper[r] < infinity;
+                        if (lo && hi) ok = std::abs(a) <= tol;
+                        else if (lo) ok = a >= -tol;
+                        else if (hi) ok = a <= tol;
+                    }
+                }
+                if (ok) {
+                    result.status = "DUAL_INFEASIBLE";
+                    result.certificate = dx;
+                    for (auto& t : result.certificate) t /= normd;
+                    result.iterations = iter;
+                    reset_state();
+                    break;
+                }
+            }
+            if (nrp > 0 && nrd > 0 && m1 > 0 && m2 > 0) {
+                const double ratio = (nrp / m1) / (nrd / m2);
+                if (adapt_ && (ratio > 25 || ratio < 1.0 / 25)) {
+                    const double nb = std::clamp(rho_bar * std::sqrt(ratio), 1e-7, 1e7);
+                    if (nb != rho_bar) {
+                        rho_bar = nb;
+                        for (int r = 0; r < m; ++r) rho[r] = rho_bar * mult[r];
+                        factorize();
+                    }
+                }
+            }
+        }
+        if (result.status == "MAX_ITER") result.iterations = max_iter;
         return result;
     }
 };
