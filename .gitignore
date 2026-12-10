@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+*.o
+quiccong
+quiccong_asan
+quiccong_asan.dSYM/
