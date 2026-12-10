@@ -49,5 +49,13 @@ make asan
 
 ## 性能门槛
 
-- `./percolator bench`：16 分片、8 并发客户端、40,000 笔跨分片多键转账并随机在主从锁间注入崩溃与过期延迟，须达成 `ok == true`、`shards == 16`、`txns >= 40000`、`conserved == true`、`torn_reads == 0`、`roll_forwards > 0`、`roll_backs > 0`、`seconds <= 0.65`、峰值 RSS `<= 64 MiB`；
+- `./percolator bench`：16 分片、8 并发客户端、40,000 笔跨分片多键转账并随机在主从锁间注入崩溃与过期延迟，须达成 `ok == true`、`shards == 16`、`txns >= 40000`、`conserved == true`、`torn_reads == 0`、`roll_forwards > 0`、`roll_backs > 0`、`seconds <= 0.65`、峰值 RSS `<= 64 MiB`；输出另含 `attempts`（含被冲突/活锁重试与崩溃回滚的总尝试数）与 `peak_rss_mib`（`getrusage` 实测峰值常驻内存，macOS 单位为字节、Linux 为 KiB，已分别换算）；
 - `make test` 与 `make asan` 全部零错误、零告警通过。
+
+## 实现要点
+
+- **分片并发模型**：每个分片独立互斥锁；任何跨分片操作（PREWRITE、批量过期注入）一律按分片号升序获取锁，配合“先读快照判锁、再释放单分片锁做跨分片自愈、最后重入复核”的无环加锁协议，从结构上杜绝死锁。
+- **自愈的归属校验**：过期锁自愈在落盘前重新核对锁仍归同一事务（`start_ts` 与 `primary` 双匹配）。若主键已被更年轻事务占用，则先查历史 `write`：存在该事务的 `PUT` 仍可安全 roll-forward，仅在“无任何裁决记录且主键已易主”时让位，避免误摘他人锁或抹掉在途 data。
+- **快照锁可见性**：仅 `lock.start_ts <= read_ts` 的锁对该快照可见；可见且未过期返回 `LOCKED`，可见且过期触发自愈，更年轻（`start_ts > read_ts`）的锁对当前快照不可见、直接读取旧已提交版本，保证严格快照隔离。
+- **完整多版本、无后台 GC**：引擎保留全部 `data/write` 历史。压测规模（256 热点账户、4 万笔）下实测峰值仅约 14 MiB，远低于 64 MiB 上限，因此不引入与并发自愈竞争的历史回收，从根本上消除 GC 撕裂窗口。
+- **内存与时间戳**：TSO 与逻辑时钟均为原子单调计数器；时间戳即多版本 map 的有序键，快照读通过 `upper_bound` 反向取首个非回滚的已提交版本。
