@@ -1,0 +1,26 @@
+{
+  "forms": [
+    {
+      "id": "irb-main",
+      "facultyCode": "SOC",
+      "auditHookUrl": "https://irb.example.edu/audit/v3",
+      "consentDocUrl": "/consent/current",
+      "committeeGuideUrl": "/committee/guide",
+      "archiveLevel": "campus-only",
+      "reviewTracks": [
+        "EXPEDITED",
+        "ANNUAL"
+      ],
+      "portalHeaders": {
+        "X-Faculty": "SOC"
+      },
+      "consentTextHtml": "<p>Participation is voluntary</p>",
+      "reviewPrintCss": "color: #1f2937; font-weight: 600",
+      "agendaItems": [
+        {
+          "protocolNo": "IRB-2026-0144"
+        }
+      ]
+    }
+  ]
+}

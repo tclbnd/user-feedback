@@ -1,0 +1,9 @@
+{
+  "bundles": {
+    "main": {
+      "file": "portal.mjs",
+      "integrity": "sha256-YL/GOoudgHhnUsVkhUuYX8NXysEy6bNZQ2Z4v5DofjI=",
+      "imports": []
+    }
+  }
+}
