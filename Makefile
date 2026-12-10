@@ -12,9 +12,13 @@ bptwal_asan: src/bptwal.cpp
 
 test: bptwal
 	python3 -B tests/test_basic.py
+	python3 -B tests/test_edge.py
+	python3 -B tests/test_fuzz.py
 
 asan: bptwal_asan
 	python3 -B tests/test_asan.py
+	BPTWAL_BIN=bptwal_asan python3 -B tests/test_edge.py
+	BPTWAL_BIN=bptwal_asan python3 -B tests/test_fuzz.py
 
 clean:
 	rm -f bptwal bptwal_asan
