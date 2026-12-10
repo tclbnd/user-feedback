@@ -53,3 +53,11 @@ Each line of `<ops.jsonl>` is a JSON object:
 
 5. **Performance & Memory Envelope**:
    - Built-in `bench` (12,000 nodes + 4,000 mutations & queries) must complete in `<= 1.20s` and `<= 160 MiB` peak RSS via targeted dependency-based cache invalidation rather than full-tree recomputation.
+
+## Implementation & Checks
+
+- `src/engine.mjs` contains the scope-aware name/role/focus engine and built-in benchmark workload.
+- `src/accname.mjs` is the zero-dependency Node ESM CLI and also re-exports `AccEngine` and `benchmark`.
+- `node tests/test_basic.mjs` runs the original CLI smoke test.
+- `node tests/verify.mjs` runs additional regressions for hidden/chained/self `aria-labelledby`, scope isolation, embedded controls and pseudo text, whitespace/block separation, role conflict and table/list cascade, shadow/slot focus delegation, inert projection, and cache invalidation.
+- `make verify` runs the extended regression suite; `make all` syntax-checks both ESM entrypoints.
