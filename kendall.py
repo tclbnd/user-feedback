@@ -1,7 +1,8 @@
 from array import array
-import argparse, ctypes, json, os, resource, struct, sys, time
+import argparse, ctypes, json, math, os, resource, struct, sys, time
 
 H, R0, R1, M = struct.Struct("<8sQQ"), struct.Struct("<ddd"), struct.Struct("<ddQ"), b"KTAU01\0\0"
+
 class _R(ctypes.Structure):
     _fields_ = [("n", ctypes.c_uint64), ("positive", ctypes.c_uint64), ("unique_pairs", ctypes.c_uint64),
                 ("flags", ctypes.c_uint32), ("tau_b", ctypes.c_double), ("somers_d", ctypes.c_double),
@@ -9,6 +10,24 @@ class _R(ctypes.Structure):
 
 _L = ctypes.CDLL(os.path.join(os.path.dirname(os.path.realpath(__file__)), "libktau.dylib" if sys.platform == "darwin" else "libktau.so"))
 _L.ktau_flat.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(_R)]
+_L.ktau_flat.restype = ctypes.c_int
+_L.ktau_file.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(_R)]
+_L.ktau_file.restype = ctypes.c_int
+
+_SIZE_MAX = (1 << (8 * ctypes.sizeof(ctypes.c_size_t))) - 1
+
+def _shard_rows(v):
+    if isinstance(v, bool):
+        raise ValueError("invalid shard_rows")
+    if isinstance(v, int):
+        k = v
+    elif isinstance(v, float) and math.isfinite(v) and v.is_integer():
+        k = int(v)
+    else:
+        raise ValueError("invalid shard_rows")
+    if k < 1:
+        raise ValueError("invalid shard_rows")
+    return min(k, _SIZE_MAX)
 
 def _fmt(rc, r):
     if rc == 2: raise OSError("io")
@@ -17,17 +36,36 @@ def _fmt(rc, r):
                 tau_b=r.tau_b if (r.flags & 1) else None, somers_d=r.somers_d if (r.flags & 2) else None,
                 concordant_share=r.concordant_share, discordant_share=r.discordant_share)
 
+def _coerce(rows):
+    if isinstance(rows, array) and rows.typecode == "d":
+        return rows
+    a, chunk = array("d"), []
+    try:
+        for v in rows:
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                raise ValueError("invalid")
+            chunk.append(v)
+            if len(chunk) >= 16384:
+                a.extend(chunk)
+                del chunk[:]
+        a.extend(chunk)
+    except (TypeError, OverflowError):
+        raise ValueError("invalid") from None
+    return a
+
 def audit(rows, *, shard_rows=4096):
-    a = rows if isinstance(rows, array) and rows.typecode == "d" else array("d", rows)
+    sr = _shard_rows(shard_rows)
+    a = _coerce(rows)
+    if len(a) % 3 or not len(a):
+        raise ValueError("invalid")
     r = _R()
-    return _fmt(_L.ktau_flat((ctypes.c_double * len(a)).from_buffer(a), len(a) // 3, int(shard_rows), ctypes.byref(r)), r)
+    buf = (ctypes.c_double * len(a)).from_buffer(a)
+    return _fmt(_L.ktau_flat(buf, len(a) // 3, sr, ctypes.byref(r)), r)
 
 def audit_file(path, *, shard_rows=4096):
-    raw = open(path, "rb").read()
-    if len(raw) < 24 or raw[:8] != M: raise ValueError("invalid")
-    _, n, _ = H.unpack_from(raw, 0)
-    if len(raw) < 24 + 24 * n: raise ValueError("invalid")
-    return audit([v for i in range(n) for v in R0.unpack_from(raw, 24 + 24 * i)], shard_rows=shard_rows)
+    sr = _shard_rows(shard_rows)
+    r = _R()
+    return _fmt(_L.ktau_file(os.fsencode(path), sr, ctypes.byref(r)), r)
 
 def generate(path, count, layout=0):
     rec, s = (R0 if layout == 0 else R1), 167
