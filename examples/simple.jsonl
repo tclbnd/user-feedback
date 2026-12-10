@@ -1,0 +1,5 @@
+{"op": "LOAD", "doc": {"root": "r", "nodes": {"r": {"id": "r", "tag": "main", "children": ["b1", "b2"]}, "b1": {"id": "b1", "tag": "button", "attrs": {"aria-label": "Save"}, "children": []}, "b2": {"id": "b2", "tag": "button", "children": ["t2"]}, "t2": {"id": "t2", "tag": "#text", "text": "Cancel"}}}}
+{"op": "NAME", "id": "b1"}
+{"op": "NAME", "id": "b2"}
+{"op": "ROLE", "id": "b1"}
+{"op": "FOCUS"}
