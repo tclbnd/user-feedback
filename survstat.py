@@ -76,20 +76,26 @@ def audit(path):
 
 
 def timed_audit(spec):
-    import re
+    import resource
     import subprocess
     import time
 
-    darwin = sys.platform == "darwin"
-    command = ["/usr/bin/time", "-l" if darwin else "-v", sys.executable,
-               "-B", str(LOCAL / "survstat.py"), "audit", str(spec)]
+    command = [sys.executable, "-B", str(LOCAL / "survstat.py"), "audit", str(spec)]
     start = time.perf_counter()
-    process = subprocess.run(command, text=True, capture_output=True, check=True)
+    process = subprocess.run(command, text=True, capture_output=True)
     seconds = time.perf_counter() - start
-    label = (r"(\d+)\s+maximum resident set size" if darwin else
-             r"Maximum resident set size \(kbytes\):\s+(\d+)")
-    rss = int(re.search(label, process.stderr)[1]) * (1 if darwin else 1024)
-    return json.loads(process.stdout), seconds, rss / (1024 * 1024)
+    if process.returncode != 0:
+        raise subprocess.CalledProcessError(
+            process.returncode, command, output=process.stdout, stderr=process.stderr)
+
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    if sys.platform == "darwin":
+        # macOS reports ru_maxrss in bytes.
+        rss_mib = usage.ru_maxrss / (1024.0 * 1024.0)
+    else:
+        # Linux reports ru_maxrss in kilobytes.
+        rss_mib = usage.ru_maxrss / 1024.0
+    return json.loads(process.stdout), seconds, rss_mib
 
 
 def bench(rows):
