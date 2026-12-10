@@ -1,0 +1,14 @@
+{
+  "bulletinShards": {
+    "coast-strip": {
+      "entryScript": "panels/warnings.mjs",
+      "digests": "sha384-6nboCcZT9+nhrRHEz3DXONjVBhWMiDwNNAufZ5QgRR9yiPtalgya9Rp8y8jIQmbQ",
+      "supportFiles": [
+        "panels/refuge-map.css"
+      ],
+      "loadsShards": [
+        "coast-strip"
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "alertPolicies": [
+    {
+      "bureauCode": "COAST",
+      "bulletinId": " gale  8 ",
+      "capFeedWebhookUrl": "HTTPS://cap.wxrelay.net/feed",
+      "radarOverlayUrl": "/radar/coastal",
+      "signalColors": [" red ", "RED", "bronze"],
+      "hazardKind": " Typhoon ",
+      "defenseGuideHtml": "<p>远离海堤 &amp; 玻璃窗</p>",
+      "forwardBureaus": ["HARBOR"]
+    },
+    {
+      "bureauCode": "COAST",
+      "bulletinId": "GALE--8",
+      "capFeedWebhookUrl": "/feed",
+      "shelterMapUrl": "/refuge/%252e%252e/archive",
+      "bulletinNoteHtml": "<p>避险点已开放 &lt; 18:00</p>",
+      "alertRibbonCss": "color: #d23; behavior: none"
+    },
+    {"bureauCode": "HARBOR", "bulletinId": "GALE-8", "forwardBureaus": ["COAST"]}
+  ]
+}
