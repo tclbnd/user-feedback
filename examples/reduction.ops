@@ -1,0 +1,17 @@
+# Rows with a lost unit, full cancellation and an empty slice.
+CSR A 4 3 8
+0 3 5 5 8
+0 1 2 0 2 2 0 1
+1e16 1 -1e16 1e16 -1e16 -1e16 1e16 1
+CSR B 3 2 5
+0 2 3 5
+1 0 1 1 0
+1 2 1 1 2
+MUL One A B 1
+MUL Four A B 4
+TRANSPOSE T Four
+CSR W 2 1 2
+0 1 2
+0 0
+3 2
+CHAIN_MUL End A B W 4
