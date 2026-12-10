@@ -3,6 +3,7 @@ PYTHON ?= python3
 CFLAGS ?= -O3
 CSTD := -std=c11 -Wall -Wextra -Wpedantic
 SAN := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
+BUILD := build
 
 ifeq ($(shell uname -s),Darwin)
 LIB := librankcorr.dylib
@@ -16,11 +17,23 @@ endif
 
 all: $(LIB)
 
-$(LIB): src/rankcorr.c src/rankcorr.h
-	$(CC) $(CSTD) $(CFLAGS) $(LIB_FLAGS) -fPIC -o $@ src/rankcorr.c -lm
+$(BUILD):
+	mkdir -p $(BUILD)
 
-native_asan: src/rankcorr.c src/rankcorr.h tests/asan_driver.c
-	$(CC) $(CSTD) $(SAN) -o $@ src/rankcorr.c tests/asan_driver.c -lm
+$(BUILD)/rankcorr.o: src/rankcorr.c src/rankcorr.h | $(BUILD)
+	$(CC) $(CSTD) $(CFLAGS) -fPIC -c src/rankcorr.c -o $@
+
+$(LIB): $(BUILD)/rankcorr.o
+	$(CC) $(CSTD) $(CFLAGS) $(LIB_FLAGS) -fPIC -o $@ $(BUILD)/rankcorr.o -lm
+
+native_asan: $(BUILD)/asan_rankcorr.o $(BUILD)/asan_driver.o
+	$(CC) $(CSTD) $(SAN) -o $@ $(BUILD)/asan_rankcorr.o $(BUILD)/asan_driver.o -lm
+
+$(BUILD)/asan_rankcorr.o: src/rankcorr.c src/rankcorr.h | $(BUILD)
+	$(CC) $(CSTD) $(SAN) -c src/rankcorr.c -o $@
+
+$(BUILD)/asan_driver.o: tests/asan_driver.c src/rankcorr.h | $(BUILD)
+	$(CC) $(CSTD) $(SAN) -c tests/asan_driver.c -o $@
 
 asan: native_asan
 	ASAN_OPTIONS=detect_leaks=$(LEAKS):halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./native_asan
@@ -35,6 +48,6 @@ bench: all
 
 clean:
 	rm -f $(LIB) native_asan
-	rm -rf native_asan.dSYM
+	rm -rf $(BUILD) native_asan.dSYM
 
 .PHONY: all test asan bench clean

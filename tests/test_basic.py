@@ -1,6 +1,13 @@
-import struct, tempfile, unittest
+import os
+import struct
+import tempfile
+import unittest
 from pathlib import Path
+
 from rankcorr import audit, audit_file
+
+TMP = "/private/tmp/zq-single-pilot-oo26mm52/N188/tmp"
+os.makedirs(TMP, exist_ok=True)
 
 
 class BasicRankCorr(unittest.TestCase):
@@ -22,7 +29,7 @@ class BasicRankCorr(unittest.TestCase):
             3.0, 20.0, 1.0,
             4.0, 10.0, 1.0,
         )
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(dir=TMP) as td:
             fp = Path(td) / "sample.bin"
             fp.write_bytes(blob)
             rep = audit_file(fp)

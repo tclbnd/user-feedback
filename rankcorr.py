@@ -1,7 +1,20 @@
 from array import array
-import argparse, ctypes, json, os, resource, struct, sys, time
+import argparse
+import ctypes
+import json
+import os
+import resource
+import struct
+import sys
+import time
 
-H, R0, R1, M = struct.Struct("<8sQQ"), struct.Struct("<ddd"), struct.Struct("<ddQ"), b"RKCR01\0\0"
+H, R0, R1, M = (
+    struct.Struct("<8sQQ"),
+    struct.Struct("<ddd"),
+    struct.Struct("<ddQ"),
+    b"RKCR01\0\0",
+)
+U64_MAX = (1 << 64) - 1
 
 
 class _R(ctypes.Structure):
@@ -19,15 +32,34 @@ class _R(ctypes.Structure):
     ]
 
 
-_L = ctypes.CDLL(os.path.join(os.path.dirname(os.path.realpath(__file__)), "librankcorr.dylib" if sys.platform == "darwin" else "librankcorr.so"))
-_L.rankcorr_flat.argtypes = [ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.c_size_t, ctypes.POINTER(_R)]
+_L = ctypes.CDLL(
+    os.path.join(
+        os.path.dirname(os.path.realpath(__file__)),
+        "librankcorr.dylib" if sys.platform == "darwin" else "librankcorr.so",
+    )
+)
+_L.rankcorr_flat.argtypes = [
+    ctypes.POINTER(ctypes.c_double),
+    ctypes.c_size_t,
+    ctypes.c_size_t,
+    ctypes.POINTER(_R),
+]
+_L.rankcorr_flat.restype = ctypes.c_int
+_L.rankcorr_file.argtypes = [
+    ctypes.c_char_p,
+    ctypes.c_size_t,
+    ctypes.POINTER(_R),
+]
+_L.rankcorr_file.restype = ctypes.c_int
 
 
 def _fmt(rc, r):
     if rc == 2:
-        raise OSError("io")
+        raise OSError("io error while reading sample")
+    if rc == 3:
+        raise ValueError("numeric range exceeded (weight overflow or count > 2**53)")
     if rc:
-        raise ValueError("invalid")
+        raise ValueError("invalid sample input")
     return dict(
         ok=True,
         n=r.n,
@@ -41,24 +73,66 @@ def _fmt(rc, r):
     )
 
 
+def _check_shard(shard_rows):
+    if isinstance(shard_rows, bool) or not isinstance(shard_rows, int):
+        raise ValueError("shard_rows must be a positive int (bool and str rejected)")
+    if shard_rows <= 0:
+        raise ValueError("shard_rows must be a positive integer")
+    if shard_rows > U64_MAX:
+        return U64_MAX  # oversized shards clamp to the whole sample
+    return shard_rows
+
+
+def _to_double_array(rows):
+    if isinstance(rows, array):
+        if rows.typecode != "d":
+            raise ValueError("array input must use typecode 'd'")
+        a = rows
+    else:
+        if isinstance(rows, (str, bytes, bool)):
+            raise ValueError("rows must be a flat numeric sequence of (x, y, weight)")
+        if isinstance(rows, (list, tuple)) and any(isinstance(v, bool) for v in rows):
+            raise ValueError("bool values are not accepted")
+        try:
+            a = array("d", rows)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "rows must be a flat numeric sequence of (x, y, weight)"
+            ) from exc
+    if len(a) % 3 != 0:
+        raise ValueError("flat row sequence length must be a multiple of 3")
+    return a
+
+
 def audit(rows, *, shard_rows=4096):
-    a = rows if isinstance(rows, array) and rows.typecode == "d" else array("d", rows)
+    shard = _check_shard(shard_rows)
+    a = _to_double_array(rows)
+    if len(a) == 0:
+        raise ValueError("at least one record is required")
     r = _R()
-    return _fmt(_L.rankcorr_flat((ctypes.c_double * len(a)).from_buffer(a), len(a) // 3, int(shard_rows), ctypes.byref(r)), r)
+    buf = (ctypes.c_double * len(a)).from_buffer(a)
+    rc = _L.rankcorr_flat(buf, len(a) // 3, shard, ctypes.byref(r))
+    return _fmt(rc, r)
 
 
 def audit_file(path, *, shard_rows=4096):
-    with open(path, "rb") as f:
-        raw = f.read()
-    if len(raw) < 24 or raw[:8] != M:
-        raise ValueError("invalid")
-    _, n, _ = H.unpack_from(raw, 0)
-    if len(raw) < 24 + 24 * n:
-        raise ValueError("invalid")
-    return audit([v for i in range(n) for v in R0.unpack_from(raw, 24 + 24 * i)], shard_rows=shard_rows)
+    if isinstance(path, bytes):
+        p = path
+    elif isinstance(path, str) or hasattr(path, "__fspath__"):
+        p = os.fspath(path)
+        if isinstance(p, str):
+            p = os.fsencode(p)
+    else:
+        raise ValueError("path must be a path-like object")
+    shard = _check_shard(shard_rows)
+    r = _R()
+    rc = _L.rankcorr_file(p, shard, ctypes.byref(r))
+    return _fmt(rc, r)
 
 
 def generate(path, count, layout=0):
+    if layout not in (0, 1):
+        raise ValueError("layout must be 0 or 1")
     rec, s = (R0 if layout == 0 else R1), 188
     with open(path, "wb") as f:
         f.write(H.pack(M, count, layout))
@@ -89,11 +163,18 @@ def main():
             generate(a.path, a.rows, a.layout)
             out = {"ok": True, "n": a.rows}
         else:
+            try:
+                shard = int(a.shard_rows)
+            except (TypeError, ValueError):
+                raise ValueError("invalid --shard-rows")
             t0 = time.perf_counter()
-            out = audit_file(a.path, shard_rows=int(a.shard_rows))
+            out = audit_file(a.path, shard_rows=shard)
             if a.cmd == "bench":
                 rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-                out.update(seconds=time.perf_counter() - t0, rss_bytes=rss if sys.platform == "darwin" else rss * 1024)
+                out.update(
+                    seconds=time.perf_counter() - t0,
+                    rss_bytes=rss if sys.platform == "darwin" else rss * 1024,
+                )
         print(json.dumps(out))
         return 0
     except (ValueError, OSError) as e:
@@ -103,3 +184,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
