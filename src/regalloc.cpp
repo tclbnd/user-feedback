@@ -387,11 +387,21 @@ Liveness liveness(const Program& program) {
         }
     }
 
-    for (int b = count - 1; b >= 0; --b) {
-        for (int successor : program.blocks[b].successors) live.out[b].unite(live.in[successor]);
-        live.in[b] = live.out[b];
-        live.in[b].subtract(defs[b]);
-        live.in[b].unite(uses[b]);
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (int b = count - 1; b >= 0; --b) {
+            Bits out(size);
+            for (int successor : program.blocks[b].successors) out.unite(live.in[successor]);
+            Bits in = out;
+            in.subtract(defs[b]);
+            in.unite(uses[b]);
+            if (!(in == live.in[b]) || !(out == live.out[b])) {
+                live.in[b] = std::move(in);
+                live.out[b] = std::move(out);
+                changed = true;
+            }
+        }
     }
     return live;
 }
@@ -519,14 +529,15 @@ Graph build_graph(const Program& program, const Liveness& live, const std::vecto
             const auto& ins = *it;
             const bool move = ins.op == Op::Mov;
             if (move && ins.dst != ins.lhs) graph.add_move(ins.dst, ins.lhs);
-            if (ins.dst >= 0) {
-                const int n = ins.dst;
+            // Every definition interferes with the values live across it. CALL in
+            // particular invalidates each masked physical register, not only R0.
+            ins.defs([&](int n) {
                 charge(n);
                 now.each([&](int other) {
                     if (!move || other != ins.lhs) graph.add_edge(n, other);
                 });
                 now.reset(n);
-            }
+            });
             ins.uses([&](int n) {
                 charge(n);
                 now.set(n);
@@ -543,6 +554,10 @@ Graph build_graph(const Program& program, const Liveness& live, const std::vecto
         graph.present[input.index] = true;
         graph.cost[input.index] += 1;
     }
+    // Anything else live at the entry point coexists with the incoming bindings.
+    live.in.front().each([&](int other) {
+        for (int input : entry) graph.add_edge(input, other);
+    });
     return graph;
 }
 
@@ -654,6 +669,33 @@ private:
         place(u);
     }
 
+    // Conservative coalescing: George when one side is pinned to a physical
+    // register, Briggs otherwise. Merging without these checks can push the
+    // combined node to degree k and turn a colorable graph into spilling.
+    bool coalescible(int u, int v) {
+        if (precolored(u)) {
+            for (int t : graph_.edges[v]) {
+                if (removed_[t]) continue;
+                const int tr = representative(t);
+                if (tr == u || graph_.contains(tr, u)) continue;
+                if (precolored(tr) || degree_[tr] >= k_) return false;
+            }
+            return true;
+        }
+        Bits seen(size_);
+        int significant = 0;
+        for (int endpoint : {u, v}) {
+            for (int t : graph_.edges[endpoint]) {
+                if (removed_[t]) continue;
+                const int tr = representative(t);
+                if (tr == u || tr == v || seen.has(tr)) continue;
+                seen.set(tr);
+                if (precolored(tr) || degree_[tr] >= k_) ++significant;
+            }
+        }
+        return significant < k_;
+    }
+
     void coalesce(int id) {
         ready_.erase(id);
         auto& move = graph_.moves[id];
@@ -664,7 +706,8 @@ private:
         if (u == v) {
             place(u);
         } else if (precolored(v) || graph_.contains(u, v) ||
-                   program_.temporary[u] || program_.temporary[v]) {
+                   program_.temporary[u] || program_.temporary[v] ||
+                   !coalescible(u, v)) {
             place(u);
             place(v);
         } else {
@@ -838,12 +881,14 @@ Allocation allocate(Program program) {
             }
         }
 
-        if (spilled.empty() && !blocked_temp) {
+        if (spilled.empty()) {
+            if (blocked_temp) {
+                // Only short spill temporaries remain uncolored: one instruction
+                // and its pinned live values exceed the register file.
+                throw std::runtime_error("register pressure exceeds the register file");
+            }
             conflict_free = verify_colors(graph, program, colors);
             break;
-        }
-        if (stats.spill_rounds != 0 || blocked_temp) {
-            throw std::runtime_error("register pressure remains after spill lowering");
         }
         rewrite(program, spilled);
         ++stats.spill_rounds;
