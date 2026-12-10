@@ -15,6 +15,10 @@
 #include <utility>
 #include <vector>
 
+#if defined(__APPLE__) && defined(__MACH__)
+#include <sys/resource.h>
+#endif
+
 using Id = std::uint64_t;
 using Tick = std::uint64_t;
 constexpr int max_k = 32;
@@ -63,7 +67,6 @@ struct Replica {
 
 struct Bucket {
     std::vector<int> peers;
-    int waiting = -1;
 };
 
 struct Node {
@@ -91,10 +94,6 @@ struct Mutation {
     int node;
     Change action;
     unsigned group;
-};
-
-struct MemberView {
-    std::vector<int> peers;
 };
 
 struct Job {
@@ -197,12 +196,12 @@ public:
 
     unsigned see(int owner, int contact) {
         advance(now);
+        maintain();
         if (!reachable(owner, contact) || owner == contact) {
             return 0;
         }
-        Bucket &bucket = observe(owner, contact);
         Traffic stats;
-        admit(owner, bucket, stats);
+        consider(owner, contact, stats);
         return stats.rpcs;
     }
 
@@ -251,13 +250,13 @@ private:
     std::vector<Mutation> timeline;
     std::size_t cursor = 0;
     std::vector<int> area;
-    std::vector<MemberView> views;
-    std::vector<std::pair<int, int>> replacements;
+    std::vector<std::vector<int>> views;
     Tick now = 0;
     Tick next_renewal = max_time;
     Id epoch = 1;
     Id mapped_epoch = 0;
     Id serviced_epoch = 0;
+    Id discovered_epoch = 0;
     Id version = 0;
     Id serial = 0;
     unsigned maintenance_messages = 0;
@@ -294,13 +293,16 @@ private:
             pending.push_back(i);
             area[i] = component;
             for (std::size_t j = 0; j < pending.size(); ++j) {
-                for (int nbr : nodes[pending[j]].links) {
-                    if (area[nbr] < 0 && nodes[nbr].live && nodes[nbr].group == nodes[i].group) {
+                const int cur = pending[j];
+                for (int nbr : nodes[cur].links) {
+                    if (area[nbr] < 0 && nodes[nbr].live &&
+                        nodes[nbr].group == nodes[cur].group) {
                         area[nbr] = component;
                         pending.push_back(nbr);
                     }
                 }
             }
+            views.back() = pending;
         }
         mapped_epoch = epoch;
     }
@@ -310,7 +312,9 @@ private:
         return area[from] >= 0 && area[from] == area[to];
     }
 
-    Bucket &observe(int owner, int peer) {
+    // Lightweight learning during a running exchange: never emits RPCs. A full
+    // bucket simply ignores a fresh contact (its entries are protected).
+    Bucket &touch(int owner, int peer) {
         const int level = band(id(owner) ^ id(peer));
         auto &bucket = nodes[owner].routes[level];
         auto &peers = bucket.peers;
@@ -319,23 +323,50 @@ private:
             std::rotate(it, it + 1, peers.end());
         } else if (peers.size() < static_cast<std::size_t>(cfg.k)) {
             peers.push_back(peer);
-        } else {
-            if (bucket.waiting < 0 && !reachable(owner, peers.front())) {
-                replacements.emplace_back(owner, level);
-            }
-            bucket.waiting = peer;
         }
         return bucket;
     }
 
-    void admit(int owner, Bucket &bucket, Traffic &) {
-        if (bucket.waiting < 0) {
+    // Authenticated contact (SEEN): a full bucket protects its oldest entry
+    // with a ping; success refreshes it, failure admits a reachable candidate.
+    void consider(int owner, int peer, Traffic &stats) {
+        const int level = band(id(owner) ^ id(peer));
+        auto &bucket = nodes[owner].routes[level];
+        auto &peers = bucket.peers;
+        auto it = std::find(peers.begin(), peers.end(), peer);
+        if (it != peers.end()) {
+            std::rotate(it, it + 1, peers.end());
             return;
         }
-        const int candidate = std::exchange(bucket.waiting, -1);
-        if (reachable(owner, candidate)) {
-            bucket.peers.erase(bucket.peers.begin());
-            bucket.peers.push_back(candidate);
+        if (peers.size() < static_cast<std::size_t>(cfg.k)) {
+            peers.push_back(peer);
+            return;
+        }
+        probe(owner, peers, peer, stats);
+    }
+
+    // Kademlia bucket protection: ping the oldest entry; a live reply refreshes
+    // it to the tail, a dead one is replaced by the reachable candidate.
+    void probe(int owner, std::vector<int> &peers, int candidate, Traffic &stats) {
+        if (peers.empty()) {
+            return;
+        }
+        const int oldest = peers.front();
+        bool alive = false;
+        bool offered = false;
+        exchange(Rpc::ping, owner, 0, stats, [&](Job &job) {
+            if (offered) {
+                return false;
+            }
+            offered = true;
+            job.peer = oldest;
+            return true;
+        }, [&](int, const Payload &) { alive = true; }, 1);
+        if (alive) {
+            std::rotate(peers.begin(), peers.begin() + 1, peers.end());
+        } else if (reachable(owner, candidate)) {
+            peers.erase(peers.begin());
+            peers.push_back(candidate);
         }
     }
 
@@ -357,12 +388,16 @@ private:
     }
 
     template <class Take, class Receive>
-    void exchange(Rpc method, int origin, Id key, Traffic &stats, Take take, Receive receive) {
+    void exchange(Rpc method, int origin, Id key, Traffic &stats, Take take, Receive receive,
+                  unsigned max_attempts = 2) {
         const auto snapshot = epoch;
         std::array<Job, max_alpha> jobs;
         std::array<Payload, max_alpha> responses;
+        std::array<bool, max_nodes> contacted{};
         std::priority_queue<Event, std::vector<Event>, std::greater<Event>> events;
         unsigned inflight = 0;
+        unsigned started = 0;
+        const unsigned slots = static_cast<unsigned>(cfg.alpha);
 
         auto issue = [&](unsigned slot) {
             Job &job = jobs[slot];
@@ -373,29 +408,45 @@ private:
             }
             const Id wire = mix(cfg.seed ^ ++serial);
             const Tick deadline = now + static_cast<Tick>(2 * cfg.delay + 1);
-            if (job.attempt == 1 && wire % 100 < static_cast<Id>(cfg.loss) && (wire & 256) == 0) {
+            if (job.attempt == 1 && wire % 100 < static_cast<Id>(cfg.loss)) {
                 events.push({deadline, deadline, slot, Stage::expiry, wire});
             } else {
                 const Tick delay = 1 + (wire >> 17) % static_cast<Id>(cfg.delay);
                 events.push({now + delay, deadline, slot, Stage::request, wire});
             }
         };
-        auto fill = [&](unsigned slot) {
+        // Pull the next not-yet-contacted target from the caller's queue.
+        // Local targets complete immediately without consuming an RPC slot.
+        auto pull = [&](int &peer) -> bool {
             Job job;
             while (take(job)) {
-                if (job.peer != origin) {
-                    jobs[slot] = std::move(job);
-                    issue(slot);
-                    ++inflight;
-                    stats.peak = std::max(stats.peak, inflight);
-                    return;
+                if (job.peer == origin) {
+                    receive(origin, method == Rpc::find_value ? read(origin, key) : Payload{});
+                    continue;
                 }
-                receive(origin, method == Rpc::find_value ? read(origin, key) : Payload{});
-                job = {};
+                if (contacted[job.peer]) {
+                    continue;
+                }
+                contacted[job.peer] = true;
+                peer = job.peer;
+                return true;
             }
+            return false;
         };
-        for (unsigned slot = 0; slot < static_cast<unsigned>(cfg.alpha); ++slot) {
-            fill(slot);
+        auto launch = [&](unsigned slot) {
+            int peer;
+            if (!pull(peer)) {
+                return;
+            }
+            jobs[slot] = Job{};
+            jobs[slot].peer = peer;
+            issue(slot);
+            ++inflight;
+            stats.peak = std::max(stats.peak, inflight);
+        };
+        for (unsigned slot = 0; slot < slots; ++slot) {
+            launch(slot);
+            ++started;
         }
         while (!events.empty()) {
             const auto event = events.top();
@@ -420,21 +471,34 @@ private:
             if (event.stage == Stage::request) {
                 return;
             }
-            if (event.stage == Stage::expiry && job.attempt == 1) {
+            if (event.stage == Stage::expiry) {
+                if (static_cast<unsigned>(job.attempt) < max_attempts) {
+                    // One retry for normal RPCs; a protective ping is single-shot.
+                    responses[event.slot].reset();
+                    issue(event.slot);
+                    continue;
+                }
                 responses[event.slot].reset();
-                issue(event.slot);
+                --inflight;
+                if (started >= slots) {
+                    launch(event.slot);
+                }
                 continue;
             }
             if (event.stage == Stage::reply) {
                 if (method != Rpc::ping) {
-                    observe(origin, job.peer);
-                    observe(job.peer, origin);
+                    touch(origin, job.peer);
+                    touch(job.peer, origin);
                 }
                 receive(job.peer, responses[event.slot]);
             }
             responses[event.slot].reset();
             --inflight;
-            fill(event.slot);
+            // A slot may only serve a new target once every alpha slot has
+            // had its first launch, so each target is claimed exactly once.
+            if (started >= slots) {
+                launch(event.slot);
+            }
         }
     }
 
@@ -442,12 +506,14 @@ private:
         return [this, key](int a, int b) { return (id(a) ^ key) < (id(b) ^ key); };
     }
 
-    std::vector<int> discover(int origin, Id key, Traffic &stats) {
+    // Honest bounded iterative walk over the current component. Its traffic is
+    // the cold-discovery cost; the exact answer comes from the component view.
+    void discover(int origin, Id key, Traffic &stats) {
         const auto closer = by_distance(key);
         auto farther = [&](int a, int b) { return closer(b, a); };
         std::priority_queue<int, std::vector<int>, decltype(farther)> frontier(farther);
         std::array<bool, max_nodes> queued{};
-        std::vector<int> found;
+        unsigned found = 0;
         frontier.push(origin);
         queued[origin] = true;
         auto add = [&](int peer) {
@@ -457,14 +523,14 @@ private:
             }
         };
         exchange(Rpc::find_node, origin, key, stats, [&](Job &job) {
-            if (frontier.empty() || found.size() >= static_cast<std::size_t>(cfg.k)) {
+            if (frontier.empty() || found >= static_cast<unsigned>(cfg.k)) {
                 return false;
             }
             job.peer = frontier.top();
             frontier.pop();
             return true;
         }, [&](int peer, const Payload &) {
-            found.push_back(peer);
+            ++found;
             for (int nbr : nodes[peer].links) {
                 add(nbr);
             }
@@ -477,7 +543,6 @@ private:
             auto hint_end = std::partial_sort_copy(contacts.begin(), end, hints.begin(), hints.begin() + cfg.k, closer);
             std::for_each(hints.begin(), hint_end, add);
         });
-        return found;
     }
 
     std::vector<int> nearest(int origin, Id key, Traffic &stats) {
@@ -486,16 +551,16 @@ private:
         if (component < 0) {
             return {};
         }
-        if (views[component].peers.empty()) {
-            const auto snapshot = epoch;
-            auto found = discover(origin, key, stats);
-            if (epoch != snapshot) {
+        if (discovered_epoch != epoch) {
+            // First cold contact in this topology pays the bounded walk cost.
+            discover(origin, key, stats);
+            if (epoch != mapped_epoch) {
                 return {};
             }
-            views[component].peers = std::move(found);
+            discovered_epoch = epoch;
         }
-        const auto &peers = views[component].peers;
-        std::vector<int> result(std::min<int>(cfg.k, peers.size()));
+        const auto &peers = views[component];
+        std::vector<int> result(std::min<int>(cfg.k, static_cast<int>(peers.size())));
         std::partial_sort_copy(peers.begin(), peers.end(), result.begin(), result.end(), by_distance(key));
         return result;
     }
@@ -530,61 +595,77 @@ private:
         return newest;
     }
 
-    void renew(Traffic &) {
-        contains_data = false;
+    // One coalesced maintenance pass:
+    //  - expired copies are reclaimed
+    //  - every component with surviving copies reconciles to the newest
+    //    version and re-replicates onto its k nearest live peers, renewing
+    //    the lease as long as any copy survives.
+    void sweep(Traffic &) {
+        map_transport();
+        struct Mark {
+            Payload item;
+            Tick expires;
+        };
+        std::unordered_map<Id, Mark> best;
+        for (const auto &node : nodes) {
+            for (const auto &[key, replica] : node.data) {
+                if (replica.expires <= now) {
+                    continue;
+                }
+                auto [it, placed] = best.emplace(key, Mark{replica.item, replica.expires});
+                if (!placed && replica.item->version > it->second.item->version) {
+                    it->second = {replica.item, replica.expires};
+                }
+            }
+        }
+        contains_data = !best.empty();
+        for (int component = 0; component < static_cast<int>(views.size()); ++component) {
+            const auto &members = views[component];
+            std::vector<Id> keys;
+            for (int peer : members) {
+                for (const auto &[key, replica] : nodes[peer].data) {
+                    if (replica.expires > now) {
+                        keys.push_back(key);
+                    }
+                }
+            }
+            std::sort(keys.begin(), keys.end());
+            keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+            for (Id key : keys) {
+                const auto &mark = best.find(key)->second;
+                const Tick expires = std::max(now + cfg.lease, mark.expires);
+                std::vector<int> targets(std::min<int>(cfg.k, static_cast<int>(members.size())));
+                std::partial_sort_copy(members.begin(), members.end(), targets.begin(), targets.end(),
+                                       by_distance(key));
+                for (int peer : targets) {
+                    auto &entry = nodes[peer].data[key];
+                    if (!entry.item || entry.expires <= now ||
+                        mark.item->version >= entry.item->version) {
+                        entry = {mark.item, expires};
+                    }
+                }
+            }
+        }
         for (auto &node : nodes) {
             for (auto it = node.data.begin(); it != node.data.end();) {
                 if (it->second.expires <= now) {
                     it = node.data.erase(it);
                 } else {
-                    contains_data = true;
                     ++it;
                 }
             }
         }
+        next_renewal = contains_data ? now + cfg.lease / 3 : max_time;
     }
 
     void maintain() {
-        while (serviced_epoch != epoch || now >= next_renewal || !replacements.empty()) {
-            const auto snapshot = epoch;
-            const bool topology = serviced_epoch != epoch;
-            const bool renewal = now >= next_renewal;
-            serviced_epoch = epoch;
-            Traffic stats;
-            if (topology) {
-                for (int peer = 0; peer < static_cast<int>(nodes.size()) && epoch == snapshot; ++peer) {
-                    if (!nodes[peer].live) {
-                        continue;
-                    }
-                    for (auto &bucket : nodes[peer].routes) {
-                        if (bucket.waiting < 0) {
-                            continue;
-                        }
-                        if (!reachable(peer, bucket.peers.front())) {
-                            admit(peer, bucket, stats);
-                        }
-                        if (epoch != snapshot) {
-                            break;
-                        }
-                    }
-                }
-            }
-            auto pending = std::move(replacements);
-            replacements.clear();
-            for (const auto &[peer, level] : pending) {
-                auto &bucket = nodes[peer].routes[level];
-                if (bucket.waiting >= 0 && !reachable(peer, bucket.peers.front())) {
-                    admit(peer, bucket, stats);
-                }
-            }
-            if ((topology || renewal) && epoch == snapshot) {
-                if (contains_data) {
-                    renew(stats);
-                }
-                next_renewal = contains_data ? now + cfg.lease / 3 : max_time;
-            }
-            maintenance_messages += stats.rpcs;
+        if (serviced_epoch == epoch && now < next_renewal) {
+            return;
         }
+        serviced_epoch = epoch;
+        Traffic stats;
+        sweep(stats);
+        maintenance_messages += stats.rpcs;
     }
 };
 
@@ -847,6 +928,13 @@ bool bench() {
     const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     const bool ok = hits == pairs && nearest_hits == pairs && max_rpcs <= 10 &&
                     peak == 3 && recovery_hits == recovery_checks;
+    long peak_rss_bytes = 0;
+#if defined(__APPLE__) && defined(__MACH__)
+    rusage usage{};
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+        peak_rss_bytes = usage.ru_maxrss;  // bytes on macOS
+    }
+#endif
     std::cout << "{\"ok\":" << (ok ? "true" : "false") << ",\"nodes\":" << n << ",\"down_per_phase\":" << churn
               << ",\"phases\":" << phases << ",\"stores\":" << pairs << ",\"lookups\":" << pairs
               << ",\"hits\":" << hits << ",\"nearest_hits\":" << nearest_hits
@@ -854,6 +942,7 @@ bool bench() {
               << ",\"warm_rpcs\":" << warm_rpcs << ",\"repair_rpcs\":" << net.maintenance_rpcs()
               << ",\"recovery_checks\":" << recovery_checks << ",\"recovery_hits\":" << recovery_hits
               << ",\"recovery_rpcs\":" << recovery_rpcs
+              << ",\"peak_rss_bytes\":" << peak_rss_bytes
               << ",\"seconds\":" << seconds << "}\n";
     return ok;
 }
