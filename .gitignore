@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
+*.o
+*.dSYM/
+tdigest
+tdigest_asan
+tmp/
 .DS_Store
