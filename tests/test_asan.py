@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "crdttext_asan"
+TMP = ROOT / ".tmp"
 
 
 def main():
@@ -21,7 +22,8 @@ def main():
     lines.append("SYNC_ALL REV")
     lines.append("CONVERGED")
 
-    with tempfile.TemporaryDirectory() as td:
+    TMP.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as td:
         p = Path(td) / "asan_case.txt"
         p.write_text("\n".join(lines) + "\n", encoding="ascii")
         r = subprocess.run([str(BIN), "run", str(p)], cwd=str(ROOT), capture_output=True, text=True, timeout=60)

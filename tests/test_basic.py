@@ -8,10 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "crdttext"
+TMP = ROOT / ".tmp"
 
 
 def run_case(lines, expect_rc=0):
-    with tempfile.TemporaryDirectory() as td:
+    TMP.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP) as td:
         p = Path(td) / "case.txt"
         p.write_text("\n".join(lines) + "\n", encoding="ascii")
         r = subprocess.run([str(BIN), "run", str(p)], cwd=str(ROOT), capture_output=True, text=True, timeout=30)
