@@ -1,0 +1,1 @@
+{"version":3,"sourceRoot":"../portal","sources":["transfer-source.ts"],"sourcesContent":["export const receipt = 'FUND_SIG_4S7V1Y5B8E2H6K9N';"],"mappings":"wBAAwB"}
