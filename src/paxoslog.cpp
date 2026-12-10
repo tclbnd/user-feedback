@@ -234,7 +234,8 @@ public:
     void restart(int id) {
         Node& node = nodes_[id];
         if (node.up) return;
-        node.promised = 0;
+        // promised, issued and the lease grant are durable: a restart must not
+        // let a stale message from an old ballot overwrite newer decisions.
         node.up = true;
         ++metrics_.restarts;
     }
@@ -257,7 +258,14 @@ public:
             read_result(id, read, false);
             return;
         }
-        read_result(id, read, true);
+        // A leader may only serve a read with a current majority lease and a
+        // fully recovered log. Queue until then; the deadline bounds the wait.
+        const bool first = node.reads.empty();
+        node.reads.push_back(std::move(read));
+        // Kick off lease acquisition immediately so the first queued read does
+        // not have to wait for the next periodic heartbeat (or lease expiry).
+        if (first && now_ >= node.read_until) heartbeat(id, true);
+        finish_reads(id);
     }
 
     void sync(int id) {
@@ -497,10 +505,11 @@ private:
     void apply(int id) {
         Node& node = nodes_[id];
         while (true) {
-            auto entry = node.log.upper_bound(node.applied.through);
-            while (entry != node.log.end() && !entry->second.learned.ballot) ++entry;
-            if (entry == node.log.end()) break;
-            node.applied.through = entry->first - 1;
+            // Only the consecutive next slot may be applied. A gap means an
+            // in-flight decision is still missing; skipping it would apply a
+            // later command at the wrong position and diverge the state machine.
+            auto entry = node.log.find(node.applied.through + 1);
+            if (entry == node.log.end() || !entry->second.learned.ballot) break;
             node.applied.apply(entry->second.learned.cmd);
             node.proposals.erase(node.applied.through);
             if (compact_every_ && node.applied.through % compact_every_ == 0) compact(id);
@@ -510,7 +519,10 @@ private:
 
     void install(int id, const Image& image) {
         Node& node = nodes_[id];
-        if (image.through != node.applied.through + 1) return;
+        // Snapshots advance the compaction frontier monotonically. A follower
+        // that is many slots behind must be able to jump straight to the
+        // leader's snapshot instead of waiting for an impossible applied+1.
+        if (image.through <= node.applied.through) return;
         node.applied = image;
         replace_snapshot(node, image);
         node.proposals.erase(node.proposals.begin(), node.proposals.upper_bound(image.through));
@@ -539,7 +551,12 @@ private:
         if (node.floor() > msg.slot) recovery->snapshot = node.snapshot;
         for (auto it = node.log.upper_bound(msg.slot); it != node.log.end(); ++it) {
             const auto& [slot, entry] = *it;
-            const Record& record = entry.learned;
+            // Phase 1 must report the highest-ballot accepted record, whether
+            // or not it has been learned. A value accepted by a quorum can
+            // already be chosen; reporting only learned records lets a new
+            // leader overwrite a chosen value with a NOOP or another command.
+            const Record& record =
+                entry.learned.ballot >= entry.accepted.ballot ? entry.learned : entry.accepted;
             if (record.ballot) recovery->records.emplace_back(slot, record);
         }
         Message reply{Kind::Promise, msg.to, msg.from, msg.ballot};
@@ -565,9 +582,22 @@ private:
         }
         if (!majority(node.promises)) return;
 
+        // The candidate's own log participates in recovery: its accepted
+        // records may be the highest-ballot value for an open slot even if no
+        // other voter still holds them.
+        for (const auto& [slot, entry] : node.log) {
+            if (slot <= node.applied.through) continue;
+            const Record& record =
+                entry.learned.ballot >= entry.accepted.ballot ? entry.learned : entry.accepted;
+            if (!record.ballot) continue;
+            auto& best = node.recovered[slot];
+            if (record.ballot > best.ballot) best = record;
+        }
+
         if (node.recovered_snapshot) install(msg.to, *node.recovered_snapshot);
         node.recovered_snapshot.reset();
         node.role = Role::Leader;
+        node.campaigning = false;
         node.attempts = 0;
         ++metrics_.elected;
         node.recovery_through = node.recovered.empty() ? node.applied.through : node.recovered.rbegin()->first;
@@ -603,8 +633,12 @@ private:
             return;
         }
         Entry& entry = node.log[msg.slot];
+        // Never let an older ballot overwrite a newer accepted record, and
+        // never accept a different value once the slot is learned.
         if ((entry.learned.ballot && !(entry.learned.cmd == msg.cmd)) ||
-            (entry.accepted.ballot == msg.ballot && !(entry.accepted.cmd == msg.cmd))) {
+            (entry.accepted.ballot &&
+             (msg.ballot < entry.accepted.ballot ||
+              (msg.ballot == entry.accepted.ballot && !(entry.accepted.cmd == msg.cmd))))) {
             ++metrics_.rejected;
             return;
         }
@@ -647,8 +681,11 @@ private:
     void ping(const Message& msg) {
         if (!authority(msg)) return;
         Node& node = nodes_[msg.to];
-        if (msg.from != msg.to && node.campaigning) {
-            node.retry_at = now_ + retry_delay(msg.to, 0);
+        if (msg.from != msg.to && node.role == Role::Follower && node.campaigning) {
+            // A heartbeat from a ballot this node has now acknowledged means a
+            // leader exists for this term: stop campaigning instead of clearing
+            // the backoff and immediately starting another preemption round.
+            node.campaigning = false;
             node.attempts = 0;
         }
         if (msg.until > now_) {

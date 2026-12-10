@@ -1,0 +1,35 @@
+CLUSTER 3 16 0
+# Leader 0 chooses slot 1 = SET key0 100
+ELECT 0
+STEP 6
+SET 0 1 0 100
+STEP 6
+SLOT 1 1
+# Isolate node 1, elect node 2 with the remaining majority, choose slot 2
+CUT 1 0
+CUT 1 2
+ELECT 2
+STEP 12
+SET 2 2 0 7
+STEP 6
+SLOT 2 2
+# Node 1 still cannot talk; restart it, then heal only 2->1 (one direction).
+# Stale in-flight messages from the old ballot must not overwrite slot 1.
+RESTART 1
+LINK 2 1 UP
+LINK 1 2 DOWN
+SYNC 2
+STEP 12
+STATE 1
+SLOT 1 1
+# Fully heal and let everything converge; balances must match everywhere.
+LINK 1 2 UP
+LINK 1 0 UP
+HEAL 0 1
+HEAL 0 2
+SYNC 2
+STEP 16
+STATE 0
+STATE 1
+STATE 2
+METRICS

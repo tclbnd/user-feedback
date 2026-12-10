@@ -1,0 +1,25 @@
+CLUSTER 5 16 0
+# Node 0 becomes leader of the whole cluster.
+ELECT 0
+STEP 8
+# Partition node 0 from everyone; node 1 wins the new term among the majority.
+CUT 0 1
+CUT 0 2
+CUT 0 3
+CUT 0 4
+ELECT 1
+STEP 12
+# Node 1 makes progress while node 0's stale heartbeats are still in flight.
+SET 1 1 0 3
+STEP 8
+# Heal. Stale Pings/Pongs from ballot 9 must not make node 1 abandon its
+# leadership and start a cascade of higher ballots.
+HEAL 0 1
+HEAL 0 2
+HEAL 0 3
+HEAL 0 4
+SYNC 1
+STEP 24
+STATE 0
+STATE 1
+METRICS

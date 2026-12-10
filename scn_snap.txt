@@ -1,0 +1,29 @@
+CLUSTER 3 32 4
+ELECT 0
+STEP 6
+# Node 2 goes down before any writes; the other two keep a majority and
+# compact aggressively, advancing the snapshot frontier far past node 2.
+CRASH 2
+SET 0 1 0 10
+ADD 0 2 0 1
+ADD 0 3 0 1
+SET 0 4 0 100
+STEP 8
+ADD 0 5 0 1
+ADD 0 6 0 1
+SET 0 7 0 7
+SET 0 8 0 70
+STEP 8
+ADD 0 9 0 1
+ADD 0 10 0 1
+ADD 0 11 0 1
+SET 0 12 0 12
+STEP 8
+STATE 0
+# Node 2 restarts far behind. It can never receive applied+1 snapshots, so it
+# must jump straight to the leader's current snapshot and then tail the log.
+RESTART 2
+SYNC 0
+STEP 20
+STATE 2
+METRICS

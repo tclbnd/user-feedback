@@ -1,0 +1,18 @@
+CLUSTER 3 32 0
+ELECT 0
+STEP 6
+# Hold back COMMITs for slot 1 to follower 1 while slot 2's flow normally:
+# node 1 must learn slot 2 first (a hole at 1) without applying it, then fill
+# slot 1 and apply both in slot order with a single balance result.
+WIRE 0 1 COMMIT 1 4 0
+SET 0 1 0 100
+STEP 2
+ADD 0 2 0 5
+STEP 24
+STATE 1
+SLOT 1 1
+SLOT 1 2
+# A second follower and the leader must already show the identical balance.
+STATE 0
+STATE 2
+METRICS

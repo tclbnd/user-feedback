@@ -1,0 +1,45 @@
+CLUSTER 5 16 0
+ELECT 0
+STEP 6
+# Drop two acceptors' ACCEPTED replies so node 0 never reaches a quorum of
+# ACCEPTED for slot 1, and drop node 0's outgoing COMMITs as a belt-and-braces
+# guard: SET 100 is accepted by a majority (0,1,2) yet never committed.
+WIRE 1 0 ACCEPTED 1 1 0
+WIRE 2 0 ACCEPTED 1 1 0
+WIRE 0 1 COMMIT 1 1 0
+WIRE 0 2 COMMIT 1 1 0
+WIRE 0 3 COMMIT 1 1 0
+WIRE 0 4 COMMIT 1 1 0
+SET 0 1 0 100
+STEP 4
+WIRE 1 0 ACCEPTED 1 0 0
+WIRE 2 0 ACCEPTED 1 0 0
+SLOT 0 1
+SLOT 1 1
+# Now partition old leader 0 and elect node 3 with the live majority.
+# Recovery must re-propose the accepted value 100 at slot 1, not a NOOP/new value.
+CRASH 0
+CUT 0 1
+CUT 0 2
+CUT 0 3
+CUT 0 4
+ELECT 3
+STEP 14
+SLOT 3 1
+ADD 3 2 0 5
+STEP 8
+STATE 3
+# Bring node 0 back and verify every replica converges to the same balance 105.
+RESTART 0
+HEAL 0 1
+HEAL 0 2
+HEAL 0 3
+HEAL 0 4
+SYNC 3
+STEP 16
+STATE 0
+STATE 1
+STATE 2
+STATE 3
+STATE 4
+METRICS
