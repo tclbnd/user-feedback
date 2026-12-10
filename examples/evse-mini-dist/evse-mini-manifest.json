@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "main": {
+      "file": "charger-panel.mjs",
+      "integrity": "sha256-RTj58n1QoRjsbrW5z9D6sb98GJdvelRLCvh1SQ4THR4=",
+      "imports": []
+    }
+  }
+}

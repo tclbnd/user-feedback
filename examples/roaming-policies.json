@@ -1,0 +1,27 @@
+{
+  "policies": [
+    {
+      "id": "rp-metro-01",
+      "operatorId": "op-voltgrid",
+      "roamingPushUrl": "https://ocpi.voltgrid.example/v2/sessions",
+      "tariffTableUrl": "/tariffs/metro-2026",
+      "stationGuideUrl": "/stations/metro-guide",
+      "billingRule": "tou-tier",
+      "connectorTypes": [
+        "GBT_DC",
+        "CCS2"
+      ],
+      "ocpiHeaders": {
+        "X-OCPI-Operator": "op-voltgrid"
+      },
+      "tariffNoteHtml": "<p>Peak and off-peak energy billing</p>",
+      "safetyTipHtml": "<p>Confirm gun lock before charging</p>",
+      "chargerCardCss": "color: #0f172a; font-weight: 600",
+      "chargers": [
+        {
+          "evseCode": "CN-VG-001"
+        }
+      ]
+    }
+  ]
+}
