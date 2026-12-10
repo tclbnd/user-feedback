@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+http2frame
+http2frame_asan
+*.o
+*.dSYM/
