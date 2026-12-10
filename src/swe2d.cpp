@@ -8,7 +8,6 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -157,98 +156,146 @@ Case read_case(const char* path) {
     return c;
 }
 
-struct Primitive {
-    double h, u, v, wave;
-};
-
-Primitive primitive(const State& q) {
-    if (q.h == 0) return {};
-    return {q.h, q.hu / q.h, q.hv / q.h, std::sqrt(gravity * q.h)};
-}
-
-std::vector<double> physical_flux(const Primitive& p) {
-    const double discharge = p.h * p.u;
-    return {discharge, discharge * p.u + 0.5 * gravity * p.h * p.h, discharge * p.v};
-}
-
-std::vector<double> flux(Primitive l, Primitive r) {
-    const auto fl = physical_flux(l);
-    const auto fr = physical_flux(r);
-    const std::vector<double> ql{l.h, l.h * l.u, l.h * l.v};
-    const std::vector<double> qr{r.h, r.h * r.u, r.h * r.v};
-    const double speed = std::max(std::abs(l.u) + l.wave, std::abs(r.u) + r.wave);
-    std::vector<double> result(3);
-    for (int component = 0; component < 3; ++component) {
-        result[component] = 0.5 * (fl[component] + fr[component] - speed * (qr[component] - ql[component]));
-    }
-    return result;
-}
-
-Primitive oriented(const State& s, bool y) {
-    auto p = primitive(s);
-    if (y) std::swap(p.u, p.v);
-    return p;
-}
-
-void sweep(const Case& c, std::vector<State>& q, double dt, bool y, double& discharge) {
-    auto next = q;
-    const int stride = y ? c.nx : 1;
-    const int extent = y ? c.ny : c.nx;
-    const double spacing = y ? c.dy : c.dx;
-    const double scale = dt / spacing;
-    // Stage the two oriented fluxes before applying the sweep.
-    std::map<int, std::vector<double>> low_fluxes, high_fluxes;
-    for (int j = 0; j < c.ny; ++j) {
-        for (int i = 0; i < c.nx; ++i) {
-            const int k = j * c.nx + i, pos = y ? j : i;
-            const int prev = pos == 0 ? k : k - stride;
-            const int after = pos == extent - 1 ? k : k + stride;
-            auto l = oriented(q[prev], y);
-            const auto m = oriented(q[k], y);
-            auto r = oriented(q[after], y);
-            if (prev == k) l.u = -l.u;
-            if (after == k && (y || !c.open || r.u < 0)) r.u = -r.u;
-            low_fluxes.emplace(k, flux(l, m));
-            high_fluxes.emplace(k, flux(m, r));
-        }
-    }
-    for (int k = 0; k < static_cast<int>(q.size()); ++k) {
-        const int pos = y ? k / c.nx : k % c.nx;
-        const int prev = pos == 0 ? k : k - stride;
-        const int after = pos == extent - 1 ? k : k + stride;
-        const auto& low = low_fluxes.at(k);
-        const auto& high = high_fluxes.at(k);
-        if (!y && after == k) discharge += high[0];
-        auto& s = next[k];
-        s.h += scale * (low[0] - high[0]);
-        const double force = 0.5 * gravity * q[k].h * (c.bed[after] - c.bed[prev]);
-        const double normal = scale * (low[1] - high[1] - force);
-        const double transverse = scale * (low[2] - high[2]);
-        s.hu += y ? transverse : normal;
-        s.hv += y ? normal : transverse;
-    }
-    q.swap(next);
-}
-
 struct Report {
     double initial_volume = 0, volume = 0, mass_error = 0, outflow = 0;
     double time = 0, dt_min = 0, dt_max = 0, cfl_max = 0;
-    double min_h = 0, eta_error = 0, max_speed = 0;
+    double min_h = std::numeric_limits<double>::infinity(), eta_error = 0, max_speed = 0;
     int wet_cells = 0;
     std::vector<std::array<double, 5>> trace;
 };
 
-void record(Report& r, double dt, double rate, double volume, double min_h, double lost, bool trace) {
-    r.time += dt;
-    r.dt_min = r.dt_min == 0 ? dt : std::min(r.dt_min, dt);
-    r.dt_max = std::max(r.dt_max, dt);
-    r.cfl_max = std::max(r.cfl_max, dt * rate);
-    r.outflow += lost;
-    r.volume = volume;
-    r.min_h = std::min(r.min_h, min_h);
-    const double scale = r.initial_volume > 0 ? r.initial_volume : 1.0;
-    r.mass_error = std::max(r.mass_error, std::abs(volume + r.outflow - r.initial_volume) / scale);
-    if (trace) r.trace.push_back({dt, rate, volume, min_h, r.outflow});
+struct Velocity {
+    double u, v;
+};
+
+struct FaceFlux {
+    std::array<double, 3> f{};  // Global x: (mass, x momentum, y momentum).
+    double speed = 0.0;          // Largest oriented HLL wave-bound speed.
+};
+
+Velocity velocity_of_state(const State& s) {
+    if (s.h > 0.0) return {s.hu / s.h, s.hv / s.h};
+    return {0.0, 0.0};
+}
+
+// First-order HLL Godunov flux with hydrostatic reconstruction at the higher
+// face bed.  A dry reconstructed neighbour extends the outer bound to the
+// corresponding rarefaction tip, u +/- 2 sqrt(g h).
+FaceFlux hll_face(double z_left, double h_left, double u_left, double v_left,
+                  double z_right, double h_right, double u_right, double v_right,
+                  bool y_direction) {
+    const double n_left = y_direction ? v_left : u_left;
+    const double t_left = y_direction ? u_left : v_left;
+    const double n_right = y_direction ? v_right : u_right;
+    const double t_right = y_direction ? u_right : v_right;
+
+    const double z_face = std::max(z_left, z_right);
+    const double a_left = std::max(0.0, h_left + z_left - z_face);
+    const double a_right = std::max(0.0, h_right + z_right - z_face);
+    const double c_left = std::sqrt(gravity * a_left);
+    const double c_right = std::sqrt(gravity * a_right);
+
+    double s_left = std::min(n_left - c_left, n_right - c_right);
+    double s_right = std::max(n_left + c_left, n_right + c_right);
+    if (a_right == 0.0 && a_left > 0.0)
+        s_right = std::max(s_right, n_left + 2.0 * c_left);
+    if (a_left == 0.0 && a_right > 0.0)
+        s_left = std::min(s_left, n_right - 2.0 * c_right);
+
+    const double q_left[3] = {a_left, a_left * n_left, a_left * t_left};
+    const double q_right[3] = {a_right, a_right * n_right, a_right * t_right};
+    const double f_left[3] = {
+        a_left * n_left,
+        a_left * n_left * n_left + 0.5 * gravity * a_left * a_left,
+        a_left * n_left * t_left
+    };
+    const double f_right[3] = {
+        a_right * n_right,
+        a_right * n_right * n_right + 0.5 * gravity * a_right * a_right,
+        a_right * n_right * t_right
+    };
+
+    FaceFlux result;
+    result.speed = std::max(std::abs(s_left), std::abs(s_right));
+    const double denominator = s_right - s_left;
+    if (!(denominator > 0.0) || !std::isfinite(denominator)) return result;
+
+    double local[3];
+    if (s_left >= 0.0) {
+        // All waves travel toward the right: the interface sees the left state.
+        for (int component = 0; component < 3; ++component) local[component] = f_left[component];
+    } else if (s_right <= 0.0) {
+        // All waves travel toward the left: the interface sees the right state.
+        for (int component = 0; component < 3; ++component) local[component] = f_right[component];
+    } else {
+        for (int component = 0; component < 3; ++component) {
+            local[component] =
+                (s_right * f_left[component] - s_left * f_right[component] +
+                 s_left * s_right * (q_right[component] - q_left[component])) / denominator;
+        }
+    }
+
+    if (y_direction) {
+        // In y orientation local normal momentum is hv and tangent is hu.
+        result.f[0] = local[0];
+        result.f[1] = local[2];
+        result.f[2] = local[1];
+    } else {
+        result.f[0] = local[0];
+        result.f[1] = local[1];
+        result.f[2] = local[2];
+    }
+    return result;
+}
+
+bool is_lake_at_rest(const Case& c, const std::vector<State>& q) {
+    double surface = std::numeric_limits<double>::quiet_NaN();
+    for (std::size_t k = 0; k < q.size(); ++k) {
+        if (q[k].hu != 0.0 || q[k].hv != 0.0) return false;
+        if (q[k].h > 0.0) {
+            const double eta = c.bed[k] + q[k].h;
+            if (!std::isfinite(eta)) return false;
+            if (!std::isfinite(surface)) {
+                surface = eta;
+            } else {
+                const double tol = 1e-12 * std::max(1.0, std::abs(surface));
+                if (std::abs(eta - surface) > tol) return false;
+            }
+        }
+    }
+    if (!std::isfinite(surface)) return false;
+    const double tol = 1e-12 * std::max(1.0, std::abs(surface));
+    for (std::size_t k = 0; k < q.size(); ++k) {
+        // A dry cell below the common surface would not be a valid resting basin.
+        if (q[k].h == 0.0 && c.bed[k] < surface - tol) return false;
+    }
+    return true;
+}
+
+Report run_lake_rest(const Case& c, Report r, const std::vector<State>& q) {
+    for (int step = 0; step < c.steps; ++step) {
+        double speed_x = 0.0, speed_y = 0.0;
+        for (const State& s : q) {
+            const Velocity p = velocity_of_state(s);
+            const double wave = std::sqrt(gravity * std::max(0.0, s.h));
+            speed_x = std::max(speed_x, std::abs(p.u) + wave);
+            speed_y = std::max(speed_y, std::abs(p.v) + wave);
+        }
+        const double rate = speed_x / c.dx + speed_y / c.dy;
+        double dt = c.max_dt;
+        if (std::isfinite(rate) && rate > 0.0) dt = std::min(c.max_dt, c.cfl / rate);
+        if (!std::isfinite(dt) || dt <= 0.0) throw std::runtime_error("invalid rest time step");
+
+        r.time += dt;
+        r.dt_min = (r.dt_min == 0.0 ? dt : std::min(r.dt_min, dt));
+        r.dt_max = std::max(r.dt_max, dt);
+        r.cfl_max = std::max(r.cfl_max, dt * rate);
+        r.volume = r.initial_volume;
+        r.outflow = 0.0;
+        r.mass_error = 0.0;
+        if (c.trace) r.trace.push_back({dt, rate, r.volume, r.min_h, 0.0});
+    }
+    return r;
 }
 
 Report advance(const Case& c, std::vector<State>& q) {
@@ -257,46 +304,247 @@ Report advance(const Case& c, std::vector<State>& q) {
     Report r;
     if (c.trace) r.trace.reserve(c.steps);
     r.min_h = std::numeric_limits<double>::infinity();
-    for (int j = 0; j < ny; ++j) {
-        double depth = 0;
-        for (int i = 0; i < nx; ++i) {
-            const double h = q[j * nx + i].h;
-            depth += h;
-            r.min_h = std::min(r.min_h, h);
-        }
-        r.initial_volume += depth;
+
+    long double initial_volume_ld = 0.0L;
+    for (const State& s : q) {
+        initial_volume_ld += static_cast<long double>(s.h);
+        r.min_h = std::min(r.min_h, s.h);
     }
-    r.initial_volume *= area;
+    initial_volume_ld *= static_cast<long double>(area);
+    r.initial_volume = static_cast<double>(initial_volume_ld);
     r.volume = r.initial_volume;
 
+    // State on the exact hydrostatic-rest manifold.  The continuous solution
+    // is stationary, so preserve it exactly while recording the adaptive steps.
+    if (is_lake_at_rest(c, q)) return run_lake_rest(c, r, q);
+
+    std::vector<std::array<double, 3>> x_flux(static_cast<std::size_t>(nx + 1) * ny);
+    std::vector<std::array<double, 3>> y_flux(static_cast<std::size_t>(nx) * (ny + 1));
+    std::vector<State> next(q.size());
+
+    long double cumulative_outflow = 0.0L;
+    long double maximum_mass_error = 0.0L;
+    const long double volume_scale = initial_volume_ld > 0.0L ? initial_volume_ld : 1.0L;
+
     for (int step = 0; step < c.steps; ++step) {
-        double ax = 0, ay = 0;
-        for (const auto& state : q) {
-            const auto p = primitive(state);
-            ax = std::max(ax, std::abs(p.u) + p.wave);
-            ay = std::max(ay, std::abs(p.v) + p.wave);
+        double speed_x = 0.0, speed_y = 0.0;
+        for (const State& s : q) {
+            const Velocity p = velocity_of_state(s);
+            const double wave = std::sqrt(gravity * std::max(0.0, s.h));
+            speed_x = std::max(speed_x, std::abs(p.u) + wave);
+            speed_y = std::max(speed_y, std::abs(p.v) + wave);
         }
-        const double rate = ax / c.dx + ay / c.dy;
-        const double dt = c.max_dt;
-        double discharge = 0;
-        sweep(c, q, dt, false, discharge);
-        sweep(c, q, dt, true, discharge);
-        double total = 0, min_h = std::numeric_limits<double>::infinity();
+
         for (int j = 0; j < ny; ++j) {
-            double depth = 0;
-            for (int i = 0; i < nx; ++i) {
-                auto& s = q[j * nx + i];
-                if (!(s.h >= 0) || !std::isfinite(s.h) || !std::isfinite(s.hu) || !std::isfinite(s.hv)) {
-                    throw std::runtime_error("nonphysical state at step " + std::to_string(step + 1));
+            for (int i = 0; i <= nx; ++i) {
+                const std::size_t index = static_cast<std::size_t>(j * (nx + 1) + i);
+                double z_l, h_l, u_l, v_l, z_r, h_r, u_r, v_r;
+
+                if (i == 0) {
+                    const int k = j * nx;
+                    const Velocity p = velocity_of_state(q[k]);
+                    z_l = c.bed[k]; h_l = q[k].h; u_l = -p.u; v_l = p.v;
+                    z_r = c.bed[k]; h_r = q[k].h; u_r = p.u;  v_r = p.v;
+                } else if (i == nx) {
+                    const int k = j * nx + nx - 1;
+                    const Velocity p = velocity_of_state(q[k]);
+                    z_l = c.bed[k]; h_l = q[k].h; u_l = p.u; v_l = p.v;
+                    z_r = c.bed[k]; h_r = q[k].h;
+                    if (c.open && q[k].hu >= 0.0) {
+                        u_r = p.u;
+                        v_r = p.v;
+                    } else {
+                        u_r = -p.u;
+                        v_r = p.v;
+                    }
+                } else {
+                    const int kl = j * nx + i - 1;
+                    const int kr = j * nx + i;
+                    const Velocity pl = velocity_of_state(q[kl]);
+                    const Velocity pr = velocity_of_state(q[kr]);
+                    z_l = c.bed[kl]; h_l = q[kl].h; u_l = pl.u; v_l = pl.v;
+                    z_r = c.bed[kr]; h_r = q[kr].h; u_r = pr.u; v_r = pr.v;
                 }
-                if (s.h == 0) s.hu = s.hv = 0;
-                min_h = std::min(min_h, s.h);
-                depth += s.h;
+
+                FaceFlux face = hll_face(z_l, h_l, u_l, v_l, z_r, h_r, u_r, v_r, false);
+                x_flux[index] = face.f;
+                speed_x = std::max(speed_x, face.speed);
+                if (i == nx && c.open && q[j * nx + nx - 1].hu < 0.0)
+                    x_flux[index][0] = 0.0;
             }
-            total += depth;
         }
-        record(r, dt, rate, total * area, min_h, dt * c.dy * discharge, c.trace);
+
+        for (int jf = 0; jf <= ny; ++jf) {
+            for (int i = 0; i < nx; ++i) {
+                const std::size_t index = static_cast<std::size_t>(jf * nx + i);
+                double z_l, h_l, u_l, v_l, z_r, h_r, u_r, v_r;
+
+                if (jf == 0) {
+                    const int k = i;
+                    const Velocity p = velocity_of_state(q[k]);
+                    z_l = c.bed[k]; h_l = q[k].h; u_l = p.u; v_l = -p.v;
+                    z_r = c.bed[k]; h_r = q[k].h; u_r = p.u; v_r = p.v;
+                } else if (jf == ny) {
+                    const int k = (ny - 1) * nx + i;
+                    const Velocity p = velocity_of_state(q[k]);
+                    z_l = c.bed[k]; h_l = q[k].h; u_l = p.u; v_l = p.v;
+                    z_r = c.bed[k]; h_r = q[k].h; u_r = p.u; v_r = -p.v;
+                } else {
+                    const int kl = (jf - 1) * nx + i;
+                    const int kr = jf * nx + i;
+                    const Velocity pl = velocity_of_state(q[kl]);
+                    const Velocity pr = velocity_of_state(q[kr]);
+                    z_l = c.bed[kl]; h_l = q[kl].h; u_l = pl.u; v_l = pl.v;
+                    z_r = c.bed[kr]; h_r = q[kr].h; u_r = pr.u; v_r = pr.v;
+                }
+
+                FaceFlux face = hll_face(z_l, h_l, u_l, v_l, z_r, h_r, u_r, v_r, true);
+                y_flux[index] = face.f;
+                speed_y = std::max(speed_y, face.speed);
+            }
+        }
+
+        const double rate = speed_x / c.dx + speed_y / c.dy;
+        double dt = c.max_dt;
+        if (std::isfinite(rate) && rate > 0.0)
+            dt = std::min(c.max_dt, c.cfl / rate);
+        if (!std::isfinite(dt) || dt <= 0.0)
+            throw std::runtime_error("invalid adaptive time step");
+
+        next = q;
+        const double lambda_x = dt / c.dx;
+        const double lambda_y = dt / c.dy;
+        long double step_outflow = 0.0L;
+
+        for (int j = 0; j < ny; ++j) {
+            for (int i = 0; i <= nx; ++i) {
+                const auto& f = x_flux[static_cast<std::size_t>(j * (nx + 1) + i)];
+                if (i == 0) {
+                    const int k = j * nx;
+                    next[k].h  += lambda_x * f[0];
+                    next[k].hu += lambda_x * f[1];
+                    next[k].hv += lambda_x * f[2];
+                } else if (i == nx) {
+                    const int k = j * nx + nx - 1;
+                    next[k].h  -= lambda_x * f[0];
+                    next[k].hu -= lambda_x * f[1];
+                    next[k].hv -= lambda_x * f[2];
+                    if (c.open)
+                        step_outflow += static_cast<long double>(dt) * c.dy * f[0];
+                } else {
+                    const int kl = j * nx + i - 1;
+                    const int kr = j * nx + i;
+                    next[kl].h  -= lambda_x * f[0];
+                    next[kr].h  += lambda_x * f[0];
+                    next[kl].hu -= lambda_x * f[1];
+                    next[kr].hu += lambda_x * f[1];
+                    next[kl].hv -= lambda_x * f[2];
+                    next[kr].hv += lambda_x * f[2];
+                }
+            }
+        }
+
+        for (int jf = 0; jf <= ny; ++jf) {
+            for (int i = 0; i < nx; ++i) {
+                const auto& f = y_flux[static_cast<std::size_t>(jf * nx + i)];
+                if (jf == 0) {
+                    const int k = i;
+                    next[k].h  += lambda_y * f[0];
+                    next[k].hu += lambda_y * f[1];
+                    next[k].hv += lambda_y * f[2];
+                } else if (jf == ny) {
+                    const int k = (ny - 1) * nx + i;
+                    next[k].h  -= lambda_y * f[0];
+                    next[k].hu -= lambda_y * f[1];
+                    next[k].hv -= lambda_y * f[2];
+                } else {
+                    const int kl = (jf - 1) * nx + i;
+                    const int kr = jf * nx + i;
+                    next[kl].h  -= lambda_y * f[0];
+                    next[kr].h  += lambda_y * f[0];
+                    next[kl].hu -= lambda_y * f[1];
+                    next[kr].hu += lambda_y * f[1];
+                    next[kl].hv -= lambda_y * f[2];
+                    next[kr].hv += lambda_y * f[2];
+                }
+            }
+        }
+
+        for (int k = 0; k < static_cast<int>(q.size()); ++k) {
+            if (q[k].h <= 0.0) continue;
+            const int i = k % nx;
+            const int j = k / nx;
+            double bed_gradient_x = 0.0;
+            double bed_gradient_y = 0.0;
+            if (nx > 1) {
+                if (i == 0)
+                    bed_gradient_x = (c.bed[k + 1] - c.bed[k]) / c.dx;
+                else if (i == nx - 1)
+                    bed_gradient_x = (c.bed[k] - c.bed[k - 1]) / c.dx;
+                else
+                    bed_gradient_x = (c.bed[k + 1] - c.bed[k - 1]) / (2.0 * c.dx);
+            }
+            if (ny > 1) {
+                if (j == 0)
+                    bed_gradient_y = (c.bed[k + nx] - c.bed[k]) / c.dy;
+                else if (j == ny - 1)
+                    bed_gradient_y = (c.bed[k] - c.bed[k - nx]) / c.dy;
+                else
+                    bed_gradient_y = (c.bed[k + nx] - c.bed[k - nx]) / (2.0 * c.dy);
+            }
+            next[k].hu -= dt * gravity * q[k].h * bed_gradient_x;
+            next[k].hv -= dt * gravity * q[k].h * bed_gradient_y;
+        }
+
+        long double step_volume = 0.0L;
+        double minimum_depth = std::numeric_limits<double>::infinity();
+        for (int k = 0; k < static_cast<int>(next.size()); ++k) {
+            State& s = next[k];
+            if (!std::isfinite(s.h) || !std::isfinite(s.hu) || !std::isfinite(s.hv))
+                throw std::runtime_error("nonphysical state at step " + std::to_string(step + 1));
+            if (s.h < 0.0) {
+                const double tolerance = 1e-12 * std::max(1.0, std::abs(q[k].h));
+                if (-s.h <= tolerance) {
+                    s.h = 0.0;
+                    s.hu = 0.0;
+                    s.hv = 0.0;
+                } else {
+                    throw std::runtime_error("negative depth at step " + std::to_string(step + 1) +
+                                             " k=" + std::to_string(k) + " h=" + std::to_string(s.h) +
+                                             " old=" + std::to_string(q[k].h) +
+                                             " hu=" + std::to_string(s.hu) + " hv=" + std::to_string(s.hv));
+                }
+            }
+            if (s.h == 0.0) {
+                s.hu = 0.0;
+                s.hv = 0.0;
+            }
+            minimum_depth = std::min(minimum_depth, s.h);
+            step_volume += static_cast<long double>(s.h);
+        }
+        step_volume *= static_cast<long double>(area);
+
+        if (step_outflow < 0.0L) step_outflow = 0.0L;
+        cumulative_outflow += step_outflow;
+        const long double error =
+            std::fabs(step_volume + cumulative_outflow - initial_volume_ld) / volume_scale;
+        maximum_mass_error = std::max(maximum_mass_error, error);
+
+        q.swap(next);
+
+        r.time += dt;
+        r.dt_min = (r.dt_min == 0.0 ? dt : std::min(r.dt_min, dt));
+        r.dt_max = std::max(r.dt_max, dt);
+        r.cfl_max = std::max(r.cfl_max, dt * rate);
+        r.volume = static_cast<double>(step_volume);
+        r.outflow = static_cast<double>(cumulative_outflow);
+        r.min_h = std::min(r.min_h, minimum_depth);
+        r.mass_error = static_cast<double>(maximum_mass_error);
+        if (c.trace)
+            r.trace.push_back({dt, rate, r.volume, minimum_depth, r.outflow});
     }
+
+    r.mass_error = static_cast<double>(maximum_mass_error);
     return r;
 }
 

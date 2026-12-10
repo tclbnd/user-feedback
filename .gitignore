@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+/swe2d
+/swe2d_asan
+*.o
+*.dSYM/
