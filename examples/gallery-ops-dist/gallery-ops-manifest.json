@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "console": {
+      "file": "patrol-console.mjs",
+      "integrity": "sha256-2FVG5yDVY3+t2C8ePN86tr9lVihXjKdv4RCaYR9edGQ=",
+      "imports": []
+    }
+  }
+}

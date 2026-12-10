@@ -1,0 +1,26 @@
+{
+  "policies": [
+    {
+      "id": "tg-north-01",
+      "zoneCode": "zone-north-1",
+      "robotTelemetryUrl": "https://telemetry.metro-gallery.example/robot/v2",
+      "workOrderGuideUrl": "/gallery/guides/patrol-sop-2026.html",
+      "cabinMapUrl": "/gallery/maps/north-zone-1.svg",
+      "admissionMode": "rail-autonomous",
+      "cabinTypes": [
+        "POWER_CABLE",
+        "THERMAL_PIPE"
+      ],
+      "controlHeaders": {
+        "X-Gallery-Zone": "NORTH-01"
+      },
+      "workNoticeHtml": "<p>Verify methane sensor calibration before entering Cabin A.</p>",
+      "patrolPanelCss": "color: #0f172a; opacity: 0.92",
+      "compartments": [
+        {
+          "compartmentNo": "N1-FC-01"
+        }
+      ]
+    }
+  ]
+}
