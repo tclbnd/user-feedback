@@ -262,13 +262,21 @@ export function namespaceUse(wiped, names) {
     if (names.has(word) && !afterMemberDot(wiped, at)) {
       const slot = report.get(word);
       const after = nextVisible(wiped, end);
+      let dotAt = -1;
       if (after.ch === '.') {
-        const tail = nextVisible(wiped, after.at + 1);
+        dotAt = after.at;
+      } else if (after.ch === '?' && wiped[after.at + 1] === '.') {
+        dotAt = after.at + 1;
+      }
+      if (dotAt >= 0) {
+        const tail = nextVisible(wiped, dotAt + 1);
         if (IDENT_HEAD.test(tail.ch)) {
           let stop = tail.at + 1;
           while (stop < total && IDENT_BODY.test(wiped[stop])) stop += 1;
           slot.props.add(wiped.slice(tail.at, stop));
         } else {
+          // `ns.` followed by something that is not a plain identifier is
+          // dynamic (for example `ns?.[key]` or malformed source).
           slot.dynamic = true;
         }
       } else {
@@ -346,6 +354,106 @@ function declaredNames(kind, rest) {
 export function wipedOf(record) {
   if (record.wiped === null) record.wiped = wipeText(record.text);
   return record.wiped;
+}
+
+const CALL_KEYWORD_PREV = new Set(['function', 'class', 'if', 'for', 'while', 'switch', 'catch', 'with']);
+
+// 轻量判断声明初始化文本里是否出现真正的调用括号。参数列表（包括 function
+// 名称后的参数表）不会被当成调用；嵌套函数体内的调用仍按保守的副作用扫描处理。
+export function declarationHasCall(record) {
+  if (!record || record.kind !== 'decl') return false;
+  const kind = record.initKind || '';
+  if (kind === 'function' || kind === 'class' || /(?:async\s+)?(?:function|class)/.test(kind)) {
+    return false;
+  }
+  const text = wipedOf(record);
+  const tokens = [];
+  let at = 0;
+  while (at < text.length) {
+    const ch = text[at];
+    if (/\s/.test(ch)) {
+      at += 1;
+      continue;
+    }
+    if (IDENT_HEAD.test(ch)) {
+      let end = at + 1;
+      while (end < text.length && IDENT_BODY.test(text[end])) end += 1;
+      tokens.push({ type: 'ident', text: text.slice(at, end) });
+      at = end;
+      continue;
+    }
+    if (ch === '/' && text[at + 1] === '/') {
+      const end = text.indexOf('\n', at);
+      at = end < 0 ? text.length : end;
+      continue;
+    }
+    if (ch === '/' && text[at + 1] === '*') {
+      const end = text.indexOf('*/', at + 2);
+      at = end < 0 ? text.length : end + 2;
+      continue;
+    }
+    tokens.push({ type: 'punct', text: ch });
+    at += 1;
+  }
+
+  const bracketStack = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token.text === '{' ) {
+      const previous = tokens[i - 1];
+      const afterValue = previous && (
+        previous.text === '=' || previous.text === '(' || previous.text === ','
+        || previous.text === '[' || previous.text === ':' || previous.text === '?'
+        || previous.text === '=>' || previous.text === 'return'
+      );
+      bracketStack.push({ kind: '{', context: afterValue ? 'object' : 'block' });
+    } else if (token.text === '}') {
+      if (bracketStack.length && bracketStack.at(-1).kind === '{') bracketStack.pop();
+    } else if (token.text === '(') {
+      const previous = tokens[i - 1];
+      const before = tokens[i - 2];
+      const top = bracketStack.at(-1);
+      const propertyKeyPosition = previous
+        && previous.type === 'ident'
+        && before
+        && before.type === 'punct'
+        && (before.text === '{' || before.text === ',')
+        && top
+        && top.kind === '{'
+        && top.context === 'object';
+      const methodModifier = before
+        && before.type === 'ident'
+        && ['async', 'get', 'set'].includes(before.text)
+        && top
+        && top.kind === '{';
+      if (propertyKeyPosition || methodModifier) {
+        bracketStack.push({ kind: '(' });
+        continue;
+      }
+      if (previous && previous.type === 'punct' && (previous.text === ')' || previous.text === ']' || previous.text === '.')) {
+        return true;
+      }
+      if (previous && previous.type === 'ident') {
+        if (CALL_KEYWORD_PREV.has(previous.text)) {
+          bracketStack.push({ kind: '(' });
+          continue;
+        }
+        if (before && before.type === 'ident' && before.text === 'function') {
+          bracketStack.push({ kind: '(' });
+          continue;
+        }
+        return true;
+      }
+      bracketStack.push({ kind: '(' });
+    } else if (token.text === ')') {
+      if (bracketStack.length && bracketStack.at(-1).kind === '(') bracketStack.pop();
+    } else if (token.text === '[') {
+      bracketStack.push({ kind: '[' });
+    } else if (token.text === ']') {
+      if (bracketStack.length && bracketStack.at(-1).kind === '[') bracketStack.pop();
+    }
+  }
+  return false;
 }
 
 // 把一条顶层语句归类成导入、重导出、声明或副作用语句。

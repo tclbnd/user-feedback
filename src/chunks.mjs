@@ -1,6 +1,4 @@
-// 按入口归属分块：公共模块独立成块以减少冗余字节，块内按确定性拓扑序排列。
-
-import { createHash } from 'node:crypto';
+// 按入口归属分块：公共模块独立成块，块内使用确定性拓扑序。
 
 export function keptGraph(graph, shaker) {
   const kept = new Set();
@@ -18,19 +16,41 @@ export function keptGraph(graph, shaker) {
   return { kept, links };
 }
 
+// Iterative deterministic post-order DFS.  Neighbor lists are already sorted.
+// A back edge into an active frame is a cycle edge; the first-discovered
+// frame remains the cycle anchor and the finite post-order still converges.
 export function topoOrder(entries, links) {
   const order = [];
-  const state = new Map();
-  const visit = (path) => {
-    if (state.get(path)) return;
-    state.set(path, 1);
-    for (const next of links.get(path) || []) visit(next);
-    order.push(path);
+  const state = new Map(); // 0 = unvisited, 1 = active, 2 = finished
+
+  const visitRoot = (root) => {
+    if (state.get(root) === 2) return;
+    const stack = [{ path: root, next: 0 }];
+    state.set(root, 1);
+    while (stack.length) {
+      const frame = stack[stack.length - 1];
+      const neighbors = links.get(frame.path) || [];
+      if (frame.next < neighbors.length) {
+        const path = neighbors[frame.next];
+        frame.next += 1;
+        const status = state.get(path);
+        if (status === 2 || status === 1) continue;
+        state.set(path, 1);
+        stack.push({ path, next: 0 });
+      } else {
+        state.set(frame.path, 2);
+        order.push(frame.path);
+        stack.pop();
+      }
+    }
   };
+
   for (const path of [...entries].sort()) {
-    if (links.has(path)) visit(path);
+    if (links.has(path)) visitRoot(path);
   }
-  for (const path of [...links.keys()].sort()) visit(path);
+  for (const path of [...links.keys()].sort()) {
+    if (!state.has(path)) visitRoot(path);
+  }
   return order;
 }
 
@@ -46,7 +66,11 @@ export function assignChunks(entries, links) {
       seen.add(path);
       if (!masks.has(path)) masks.set(path, new Set());
       masks.get(path).add(entry);
-      for (const next of links.get(path) || []) stack.push(next);
+      const neighbors = links.get(path) || [];
+      // Push in reverse so the sorted traversal is stable for debugging.
+      for (let i = neighbors.length - 1; i >= 0; i -= 1) {
+        stack.push(neighbors[i]);
+      }
     }
   }
   return masks;
@@ -60,10 +84,13 @@ export function buildChunks(entries, links, masks, order, bytesOf) {
     if (!groups.has(key)) groups.set(key, { owners, modules: [] });
     groups.get(key).modules.push(path);
   }
+
   const chunks = [];
   for (const group of groups.values()) {
     const single = group.owners.length === 1;
-    const name = single ? `entry:${group.owners[0]}` : `shared:${group.owners.join('+')}`;
+    const name = single
+      ? `entry:${group.owners[0]}`
+      : `shared:${group.owners.join('+')}`;
     const bytes = group.modules.reduce((sum, path) => sum + bytesOf(path), 0);
     chunks.push({ name, entries: group.owners, modules: group.modules, bytes });
   }
@@ -71,7 +98,4 @@ export function buildChunks(entries, links, masks, order, bytesOf) {
   return chunks;
 }
 
-export function digestOf(payload) {
-  const canonical = JSON.stringify(payload);
-  return createHash('sha256').update(canonical).digest('hex').slice(0, 16);
-}
+export { digestOf } from './digest.mjs';

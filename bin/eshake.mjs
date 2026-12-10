@@ -4,22 +4,34 @@
 import { analyze, analyzeDirectory } from '../src/index.mjs';
 import { buildProject } from '../src/bench.mjs';
 
-function flagValue(args, name) {
-  const at = args.indexOf(name);
-  if (at < 0) return null;
-  return args[at + 1] || null;
+function parseAnalyzeArgs(args) {
+  let root = null;
+  let rawEntries = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === '--entries') {
+      rawEntries = args[index + 1] ?? null;
+      index += 1;
+    } else if (arg.startsWith('--entries=')) {
+      rawEntries = arg.slice('--entries='.length);
+    } else if (!arg.startsWith('--') && root === null) {
+      root = arg;
+    }
+  }
+  const entries = rawEntries
+    ? rawEntries.split(',').map((item) => item.trim()).filter(Boolean)
+    : [];
+  return { root, entries };
 }
 
 function main(argv) {
   const [command, ...rest] = argv;
   if (command === 'analyze') {
-    const root = rest.find((item) => !item.startsWith('--'));
-    const raw = flagValue(rest, '--entries');
-    if (!root || !raw) {
+    const { root, entries } = parseAnalyzeArgs(rest);
+    if (!root || entries.length === 0) {
       process.stderr.write('usage: eshake analyze <project_dir> --entries e1,e2\n');
       return 2;
     }
-    const entries = raw.split(',').map((item) => item.trim()).filter(Boolean);
     process.stdout.write(`${JSON.stringify(analyzeDirectory(root, entries))}\n`);
     return 0;
   }

@@ -1,6 +1,11 @@
-// 活跃符号标记与顶层副作用语句保留。
+// 活跃符号标记、命名空间使用分析与顶层副作用语句保留。
 
-import { freeNames, namespaceUse, wipedOf } from './parse.mjs';
+import {
+  declarationHasCall,
+  freeNames,
+  namespaceUse,
+  wipedOf,
+} from './parse.mjs';
 
 const SEP = '\u0000';
 
@@ -11,9 +16,13 @@ export class Shaker {
     this.live = new Set();
     this.nsFull = new Set();
     this.scanned = new Set();
-    this.keptEffects = new Map();
     this.queue = [];
     this.reached = new Set();
+    this.effectRoots = new Map();
+    this.callDeclRoots = new Map();
+    this.sideEffectPaths = new Set();
+    // Retained for compatibility with callers that inspected the old count map.
+    this.keptEffects = new Map();
   }
 
   reach() {
@@ -33,8 +42,8 @@ export class Shaker {
 
   markTarget(found) {
     if (!found) return;
-    if (found.kind === 'binding') this.markLocal(found.module, found.name);
-    else if (found.kind === 'namespace') this.markNamespace(found.module);
+    if (found.status === 'binding') this.markLocal(found.module, found.name);
+    else if (found.status === 'namespace') this.markNamespace(found.module);
   }
 
   markNamespace(path) {
@@ -42,8 +51,8 @@ export class Shaker {
     const mod = this.graph.modules.get(path);
     if (!mod) return;
     this.nsFull.add(path);
-    for (const name of this.graph.exportedNames(mod)) {
-      this.markTarget(this.graph.resolveExport(mod, name));
+    for (const entry of this.graph.exportEntries(mod)) {
+      this.markTarget(entry.resolution);
     }
   }
 
@@ -52,41 +61,51 @@ export class Shaker {
     if (this.live.has(mark)) return;
     const mod = this.graph.modules.get(path);
     if (!mod) return;
+
     if (mod.imports.has(local)) {
       this.live.add(mark);
-      const entry = mod.imports.get(local);
-      const next = this.graph.target(mod, entry.source);
+      const binding = mod.imports.get(local);
+      const next = this.graph.target(mod, binding.source);
       if (!next) return;
-      if (entry.imported === '*') this.markNamespace(next.path);
-      else this.markTarget(this.graph.resolveExport(next, entry.imported));
+      if (binding.imported === '*') this.markNamespace(next.path);
+      else this.markTarget(this.graph.resolveExport(next, binding.imported));
       return;
     }
+
     if (!mod.locals.has(local)) return;
     this.live.add(mark);
     this.queue.push([path, mod.declarations[mod.locals.get(local)]]);
   }
 
   scan(mod, record) {
-    const tag = mod.path + SEP + 'S' + record.span.start;
+    const tag = `${mod.path}${SEP}S${record.span.start}`;
     if (this.scanned.has(tag)) return;
     this.scanned.add(tag);
+
     const body = wipedOf(record);
     const names = freeNames(body);
-    const spaces = new Set();
+    const namespaceNames = new Set();
     for (const name of names) {
-      if (mod.namespaces.has(name)) spaces.add(name);
+      if (mod.namespaces.has(name)) namespaceNames.add(name);
     }
-    const usage = namespaceUse(body, spaces);
+
+    const usage = namespaceUse(body, namespaceNames);
     for (const [name, info] of usage) {
-      const next = this.graph.target(mod, mod.namespaces.get(name));
+      const source = mod.namespaces.get(name);
+      const next = source ? this.graph.target(mod, source) : null;
       if (!next) continue;
-      for (const prop of info.props) {
-        this.markTarget(this.graph.resolveExport(next, prop));
+      if (info.dynamic) {
+        this.markNamespace(next.path);
+      } else {
+        for (const property of info.props) {
+          this.markTarget(this.graph.resolveExport(next, property));
+        }
       }
     }
+
     const bound = new Set(record.names || []);
     for (const name of names) {
-      if (spaces.has(name) || bound.has(name)) continue;
+      if (namespaceNames.has(name) || bound.has(name)) continue;
       this.markLocal(mod.path, name);
     }
   }
@@ -99,56 +118,92 @@ export class Shaker {
     }
   }
 
-  isLive(path, local) {
-    return this.live.has(path + SEP + local);
+  addRoot(map, path, record) {
+    let records = map.get(path);
+    if (!records) {
+      records = new Set();
+      map.set(path, records);
+    }
+    records.add(record);
   }
 
-  effectsOf(mod) {
-    if (!this.graph.hasSideEffects(mod.path)) return [];
-    return [...mod.effects];
+  selectSideEffectRoots() {
+    for (const path of this.reached) {
+      const mod = this.graph.modules.get(path);
+      if (!mod || !this.graph.hasSideEffects(path)) continue;
+
+      for (const record of mod.effects) {
+        if (!record.pure) this.addRoot(this.effectRoots, path, record);
+      }
+      for (const record of mod.declarations) {
+        const activeDeclaration = record.names.some((name) => this.isLive(path, name));
+        if (!record.pure && !activeDeclaration && declarationHasCall(record)) {
+          this.addRoot(this.callDeclRoots, path, record);
+        }
+      }
+    }
+  }
+
+  collectSideEffectOrder() {
+    this.sideEffectPaths.clear();
+    this.keptEffects.clear();
+    const paths = new Set([...this.effectRoots.keys(), ...this.callDeclRoots.keys()]);
+    for (const path of paths) {
+      const count = (this.effectRoots.get(path)?.size || 0)
+        + (this.callDeclRoots.get(path)?.size || 0);
+      if (count > 0) {
+        this.sideEffectPaths.add(path);
+        this.keptEffects.set(path, count);
+      }
+    }
   }
 
   run() {
     this.reach();
-    const roots = [...this.entries].sort();
-    for (const path of roots) {
+
+    for (const path of [...this.entries].sort()) {
       const mod = this.graph.modules.get(path);
       if (!mod) continue;
-      for (const name of this.graph.exportedNames(mod)) {
-        this.markTarget(this.graph.resolveExport(mod, name));
+      for (const entry of this.graph.exportEntries(mod)) {
+        this.markTarget(entry.resolution);
       }
     }
     this.drain();
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const path of [...this.reached].sort()) {
-        const mod = this.graph.modules.get(path);
-        const kept = this.effectsOf(mod);
-        const before = this.live.size + this.scanned.size;
-        for (const record of kept) this.scan(mod, record);
-        this.drain();
-        this.keptEffects.set(path, kept.length);
-        if (this.live.size + this.scanned.size !== before) changed = true;
-      }
-    }
-    for (const path of this.reached) {
+
+    this.selectSideEffectRoots();
+    for (const [path, records] of this.effectRoots) {
       const mod = this.graph.modules.get(path);
-      this.keptEffects.set(path, this.effectsOf(mod).length);
+      if (!mod) continue;
+      for (const record of records) this.scan(mod, record);
     }
+    for (const [path, records] of this.callDeclRoots) {
+      const mod = this.graph.modules.get(path);
+      if (!mod) continue;
+      for (const record of records) this.scan(mod, record);
+    }
+    this.drain();
+    this.collectSideEffectOrder();
+  }
+
+  isLive(path, local) {
+    return this.live.has(path + SEP + local);
+  }
+
+  isRecordKept(mod, record) {
+    if (record.kind === 'decl') {
+      if (record.names.some((name) => this.isLive(mod.path, name))) return true;
+      return this.callDeclRoots.get(mod.path)?.has(record) === true;
+    }
+    if (record.kind === 'effect') {
+      return this.effectRoots.get(mod.path)?.has(record) === true;
+    }
+    return false;
   }
 
   keptBytes(mod) {
     let bytes = 0;
-    const seen = new Set();
-    for (const record of mod.declarations) {
-      if (record.names.some((name) => this.isLive(mod.path, name))) {
-        seen.add(record.span.start);
-      }
-    }
-    for (const record of this.effectsOf(mod)) seen.add(record.span.start);
     for (const record of mod.statements()) {
-      if (!seen.has(record.span.start)) continue;
+      if (!this.isRecordKept(mod, record)) continue;
       bytes += Buffer.byteLength(record.text.trim(), 'utf8') + 1;
     }
     return bytes;
@@ -156,7 +211,8 @@ export class Shaker {
 
   isKept(mod) {
     if (this.entries.includes(mod.path)) return true;
-    if (this.keptEffects.get(mod.path)) return true;
+    if (this.effectRoots.get(mod.path)?.size) return true;
+    if (this.callDeclRoots.get(mod.path)?.size) return true;
     for (const name of mod.locals.keys()) {
       if (this.isLive(mod.path, name)) return true;
     }
