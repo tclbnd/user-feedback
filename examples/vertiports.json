@@ -1,0 +1,27 @@
+{
+  "vertiports": [
+    {
+      "id": "vp-east-01",
+      "citySector": "east-river",
+      "utmClearanceUrl": "https://utm.skygrid-logistics.example/clearance/v2",
+      "corridorMapUrl": "/corridors/east-river",
+      "padNoticeUrl": "/notices/pad-e01",
+      "linkProto": "5g-a-utm",
+      "padClasses": [
+        "ROOFTOP",
+        "HUB_CARGO"
+      ],
+      "towerHeaders": {
+        "X-Sector-Code": "east-river"
+      },
+      "airspaceTipHtml": "<p>Low-altitude corridor active</p>",
+      "padRuleHtml": "<p>Max hover weight 45kg</p>",
+      "padPanelCss": "color: #0f172a; font-weight: 600",
+      "pads": [
+        {
+          "padCode": "PAD-ER-01"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "chunks": {
+    "console": {
+      "file": "console.mjs",
+      "integrity": "sha256-yvHt8MTPoenMp2noHK3zrn4GF2ll01wKo6waiLzdbpI=",
+      "imports": []
+    }
+  }
+}
