@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/test_basic.mjs"
+    "test": "node --test tests/test_basic.mjs",
+    "test:kernel": "node --test tests/test_kernel.mjs",
+    "bench": "node bin/cspaudit.mjs bench",
+    "evaluate": "node bin/cspaudit.mjs evaluate"
   }
 }
