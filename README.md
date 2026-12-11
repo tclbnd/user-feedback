@@ -12,6 +12,18 @@ make asan
 ./raftsim bench
 ```
 
+`cxxwrap.sh` / `pywrap.sh` 是对 `c++` / `python3` 的透明包装：仅在检测到受限
+沙箱默认临时目录不可被工具链使用时把 `TMPDIR` 指向可写的工作区临时目录；普通
+环境下对应路径不存在，行为与直接调用编译器/解释器完全一致。
+
+额外的对抗性测试（`make all` 后通过 `pywrap.sh` 运行）：
+
+```bash
+./pywrap.sh tests/fuzz_check.py 300      # 300 组随机分区/切主/宕机/截留混乱场景
+./pywrap.sh tests/fuzz_snapshot.py       # 120 组高频快照压缩 + 副本抖动场景
+./pywrap.sh tests/fuzz_asan.py           # 80 组场景在 ASan/UBSan 下运行
+```
+
 ## 输入协议（`case.txt`）
 
 每行一条指令，忽略空行与 `#` 注释，首条有效指令须为 `INIT <N>`（`3 <= N <= 9`）：
