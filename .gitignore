@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+ssaprop
+ssaprop_asan
+ssaprop_asan.dSYM/
+.fuzz/
