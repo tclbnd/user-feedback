@@ -14,6 +14,8 @@ make test
 make asan
 ```
 
+`make test` 运行基础功能、128 位精确计数/作用域、错误脚本处理与随机语义交叉验证（对照暴力求值）四组测试；`make asan` 在 AddressSanitizer/UBSan 构建下重新执行脚本协议与基准验证。
+
 ## 脚本协议（`./bddsat run <script.bdd>`）
 
 每行一条指令（忽略空行和 `#` 注释），首条有效指令必须为 `VARS <num_vars>`（`1 <= num_vars <= 120`），变量编号为 `0..num_vars-1`（按编号升序作为决策图变量顺序）。

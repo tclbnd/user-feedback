@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+bddsat
+bddsat_asan
+bddsat_asan.dSYM/
+build/
