@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+/datalog
+/datalog_asan
+/*.o
+/datalog_asan.dSYM/
+/.tmp-test/
