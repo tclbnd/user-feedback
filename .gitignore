@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+/.tmp/
+/cssflex
+/cssflex_asan
+/cssflex_asan.dSYM/
+/obj.o

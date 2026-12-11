@@ -14,6 +14,10 @@ make test
 make asan
 ```
 
+> 若运行环境的系统 `TMPDIR` 不可写，可用 `./build.sh <target>` 代替 `make <target>`：
+> 它会把编译器临时目录指向仓库内的 `.tmp/`，并可执行 `./build.sh test` / `./build.sh asan`。
+```
+
 ## 命令行协议
 
 ### 1. `./cssflex layout <case.txt>`
