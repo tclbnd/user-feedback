@@ -1,63 +1,72 @@
 import fs from 'node:fs';
-import http from 'node:http';
+import { parseScenarioText, InvalidInput } from './protocol.mjs';
+import { runScenario, runBench } from './runtime.mjs';
 
-function invalid() {
-  process.stdout.write('{"ok":false,"error":"INVALID"}\n');
+const INVALID_PAYLOAD = '{"ok":false,"error":"INVALID"}';
+
+function emitInvalid() {
+  process.stdout.write(`${INVALID_PAYLOAD}\n`);
   return 1;
 }
 
-export async function runCli(argv) {
-  if (argv.length === 1 && argv[0] === 'bench') {
-    process.stdout.write('{"ok":false,"error":"NOT_IMPLEMENTED"}\n');
-    return 1;
-  }
-  if (argv.length === 2 && argv[0] === 'simulate') {
-    let cfg;
-    try {
-      cfg = JSON.parse(fs.readFileSync(argv[1], 'utf8'));
-    } catch {
-      return invalid();
-    }
-    if (!cfg || !Array.isArray(cfg.upstreams) || cfg.upstreams.length === 0) return invalid();
-    // Minimal single-upstream echo placeholder without real cutover/drain/rollback/retry
-    const srv = http.createServer((req, res) => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end('{"ok":true}');
-    });
-    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
-    const { port } = srv.address();
-    let okCount = 0;
-    const total = Number.isInteger(cfg.requests) ? cfg.requests : 1;
-    for (let i = 0; i < total; i++) {
-      await new Promise((resolve) => {
-        const req = http.request({ host: '127.0.0.1', port, path: '/req', method: 'GET' }, (res) => {
-          res.resume();
-          res.on('end', () => {
-            if (res.statusCode === 200) okCount += 1;
-            resolve();
-          });
-        });
-        req.on('error', () => resolve());
-        req.end();
-      });
-    }
-    await new Promise((resolve) => srv.close(resolve));
-    process.stdout.write(JSON.stringify({
-      op: 'simulate',
-      ok: true,
-      total_requests: total,
-      succeeded: okCount,
-      failed_5xx: 0,
-      dropped: total - okCount,
-      retried_recovered: 0,
-      rolled_back: false,
-      drained_cleanly: false,
-      post_drain_routed: 0,
-      upstream_hits: {},
-      version_hits: {},
-      checksum: '0000000000000000',
-    }) + '\n');
-    return 0;
-  }
-  return invalid();
+function emitJson(value) {
+  process.stdout.write(`${JSON.stringify(value)}\n`);
 }
+
+async function runSimulateCommand(filePath) {
+  let text;
+  try {
+    text = fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return emitInvalid();
+  }
+  let cfg;
+  try {
+    cfg = parseScenarioText(text);
+  } catch (err) {
+    if (err instanceof InvalidInput || err instanceof SyntaxError) return emitInvalid();
+    return emitInvalid();
+  }
+  try {
+    const { result } = await runScenario(cfg);
+    emitJson(result);
+    return 0;
+  } catch (err) {
+    // Defensive: never leak a non-contract payload for a runnable scenario.
+    if (process.env.TRAFFICMESH_DEBUG) console.error('[simulate]', err);
+    return emitInvalid();
+  }
+}
+
+async function runBenchCommand() {
+  try {
+    const result = await runBench();
+    emitJson(result);
+    return 0;
+  } catch (err) {
+    if (process.env.TRAFFICMESH_DEBUG) console.error('[bench]', err);
+    return emitInvalid();
+  }
+}
+
+/**
+ * CLI contract:
+ *   trafficmesh simulate <scenario.json>
+ *   trafficmesh bench
+ * Anything else (missing/extra args, unknown directive) -> INVALID, exit 1.
+ */
+export async function runCli(argv) {
+  try {
+    if (argv.length === 1 && argv[0] === 'bench') {
+      return await runBenchCommand();
+    }
+    if (argv.length === 2 && argv[0] === 'simulate') {
+      return await runSimulateCommand(argv[1]);
+    }
+    return emitInvalid();
+  } catch (err) {
+    if (process.env.TRAFFICMESH_DEBUG) console.error('[cli]', err);
+    return emitInvalid();
+  }
+}
+
