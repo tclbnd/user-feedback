@@ -7,10 +7,12 @@ ASANFLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-poin
 all: satcdcl
 
 satcdcl: src/satcdcl.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+	$(CXX) $(CXXFLAGS) -c $< -o satcdcl.o
+	$(CXX) $(CXXFLAGS) satcdcl.o -o $@
 
 satcdcl_asan: src/satcdcl.cpp
-	$(CXX) $(ASANFLAGS) -o $@ $<
+	$(CXX) $(ASANFLAGS) -c $< -o satcdcl_asan.o
+	$(CXX) $(ASANFLAGS) satcdcl_asan.o -o $@
 
 test: satcdcl
 	python3 tests/test_basic.py
