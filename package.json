@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "node tests/test_basic.mjs"
+    "test": "node --test tests/test_basic.mjs tests/test_engine.mjs",
+    "bench": "node bin/streamjson.mjs bench"
   }
 }

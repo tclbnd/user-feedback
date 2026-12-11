@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +13,7 @@ function run(args) {
 }
 
 test('basic single-line sse and invalid cli handling', () => {
-  const td = fs.mkdtempSync(path.join(os.tmpdir(), 'streamjson-basic-'));
+  const td = fs.mkdtempSync(path.join(ROOT, '.tmp-basic-'));
   try {
     const sseFile = path.join(td, 'sample.sse');
     fs.writeFileSync(sseFile, 'data: {"id":"tc1","text":"ok"}\n\ndata: [DONE]\n\n', 'utf8');
@@ -29,6 +28,6 @@ test('basic single-line sse and invalid cli handling', () => {
     assert.equal(bad.status, 1);
     assert.deepEqual(JSON.parse(bad.stdout.trim()), { ok: false, error: 'INVALID' });
   } finally {
-    fs.rmSync(td, { recursive: true, force: true });
+    try { fs.rmSync(td, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
   }
 });
