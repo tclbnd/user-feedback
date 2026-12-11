@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 .DS_Store
+/earley
+/earley_asan
+*.o
+earley_asan.dSYM/
+.testtmp/
