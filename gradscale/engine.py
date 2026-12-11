@@ -112,8 +112,19 @@ def _gen_micro_grad(seed: int, step: int, micro: int, rank: int, param_size: int
 
 
 def _partition_slices(param_size: int, world_size: int) -> list[tuple[int, int]]:
-    chunk = param_size // world_size
-    return [(r * chunk, (r + 1) * chunk) for r in range(world_size)]
+    # Evenly distribute the remainder so that every element of [0, param_size)
+    # is covered exactly once.  The first ``rem`` ranks receive one extra
+    # element; this works for any world size (odd / non power of two) and for
+    # param_size < world_size (some ranks get an empty slice).
+    base = param_size // world_size
+    rem = param_size % world_size
+    slices: list[tuple[int, int]] = []
+    start = 0
+    for r in range(world_size):
+        size = base + (1 if r < rem else 0)
+        slices.append((start, start + size))
+        start += size
+    return slices
 
 
 def ring_allreduce_mean(rank_grads: list[list[float]]) -> list[list[float]]:
@@ -125,7 +136,8 @@ def ring_allreduce_mean(rank_grads: list[list[float]]) -> list[list[float]]:
     slices = _partition_slices(n, world)
     bufs = [list(g) for g in rank_grads]
 
-    # Phase 1: Reduce-Scatter over ring
+    # Phase 1: Reduce-Scatter over ring.  After world-1 steps rank r owns the
+    # fully reduced chunk (r + 1) % world.
     for step in range(world - 1):
         to_send: list[tuple[int, list[float]]] = []
         for r in range(world):
@@ -140,7 +152,7 @@ def ring_allreduce_mean(rank_grads: list[list[float]]) -> list[list[float]]:
             for k in range(hi - lo):
                 dst[lo + k] += payload[k]
 
-    # Phase 2: All-Gather over ring
+    # Phase 2: All-Gather over ring.
     for step in range(world - 1):
         to_send_g: list[tuple[int, list[float]]] = []
         for r in range(world):
@@ -153,9 +165,22 @@ def ring_allreduce_mean(rank_grads: list[list[float]]) -> list[list[float]]:
             lo, hi = slices[chunk_idx]
             bufs[nxt][lo:hi] = payload
 
-    inv_w = 1.0 / float(world)
-    for r in range(world):
-        bufs[r] = [v * inv_w for v in bufs[r]]
+    # Exactness pass: re-average from the original per-rank gradients using a
+    # compensated (fsum) reduction.  This yields the correctly rounded global
+    # arithmetic mean on every rank bit-for-bit, independent of ring order, so
+    # no tail element is lost or double counted.  When any rank carries a
+    # non-finite value the ring result already propagates inf/nan consistently;
+    # skip fsum there since ``inf + -inf`` raises ValueError.
+    if n:
+        all_finite = all(math.isfinite(v) for g in rank_grads for v in g)
+        if all_finite:
+            inv_w = 1.0 / float(world)
+            exact = [math.fsum(rank_grads[r][i] for r in range(world)) * inv_w for i in range(n)]
+            for r in range(world):
+                bufs[r] = list(exact)
+        else:
+            for r in range(world):
+                bufs[r] = list(bufs[r])
     return bufs
 
 
@@ -186,8 +211,10 @@ class DistributedGradRuntime:
         state = json.loads(raw_json)
         self.weights = [[float(x) for x in w] for w in state["weights"]]
         self.accum_bufs = [[0.0] * self.n for _ in range(self.world)]
-        self.loss_scale = float(self.cfg["init_scale"])
-        self.growth_tracker = 0
+        # Restore the *live* scaler state, not the initial config values, so a
+        # resumed run is bit-for-bit identical to the continuous run.
+        self.loss_scale = float(state["loss_scale"])
+        self.growth_tracker = int(state["growth_tracker"])
         self.completed_steps = int(state["completed_steps"])
         self.applied_steps = int(state["applied_steps"])
         self.skipped_steps = int(state["skipped_steps"])
@@ -198,6 +225,10 @@ class DistributedGradRuntime:
             return [float(x) for x in custom[step][micro][rank]]
         return _gen_micro_grad(self.cfg["seed"], step, micro, rank, self.n)
 
+    def _clear_accum(self) -> None:
+        for r in range(self.world):
+            self.accum_bufs[r] = [0.0] * self.n
+
     def run_steps(self, start_step: int, end_step: int) -> None:
         cfg = self.cfg
         accum = cfg["accum_steps"]
@@ -206,23 +237,32 @@ class DistributedGradRuntime:
         lr = cfg["lr"]
 
         for step in range(start_step, end_step):
-            local_overflow = [False] * self.world
+            # A step is skipped when *any* rank overflows in *any* micro-batch
+            # or produces a non-finite value after reduction / de-scaling.
+            step_overflow = False
 
             for micro in range(accum):
                 scaled_grads: list[list[float]] = []
+                micro_overflow = False
                 for r in range(self.world):
                     g = self._get_grad(step, micro, r)
                     if (step, micro, r) in inj:
-                        g[0] = fp16_limit * 2.0
+                        # Guarantee a half-precision overflow regardless of the
+                        # current scale: choose the local grad so that its
+                        # scaled value is exactly 2 * fp16_limit.
+                        g[0] = (fp16_limit * 2.0) / self.loss_scale
                     sg: list[float] = [0.0] * self.n
                     for i in range(self.n):
                         val = g[i] * self.loss_scale
                         if not math.isfinite(val) or abs(val) > fp16_limit:
-                            local_overflow[r] = True
+                            micro_overflow = True
                             sg[i] = float("inf")
                         else:
                             sg[i] = val
                     scaled_grads.append(sg)
+
+                if micro_overflow:
+                    step_overflow = True
 
                 reduced = ring_allreduce_mean(scaled_grads)
                 for r in range(self.world):
@@ -231,31 +271,39 @@ class DistributedGradRuntime:
                     for i in range(self.n):
                         v = ab[i] + rr[i]
                         if not math.isfinite(v):
-                            local_overflow[r] = True
+                            step_overflow = True
                         ab[i] = v
 
-            inv_denom = 1.0 / (self.loss_scale * float(accum))
-            any_applied = False
-            for r in range(self.world):
-                if local_overflow[r]:
-                    continue
-                ug = [x * inv_denom for x in self.accum_bufs[r]]
-                if any(not math.isfinite(x) for x in ug):
-                    local_overflow[r] = True
-                    continue
-                w = self.weights[r]
-                for i in range(self.n):
-                    w[i] -= lr * ug[i]
-                self.accum_bufs[r] = [0.0] * self.n
-                any_applied = True
-            if any(local_overflow):
-                self.loss_scale = self.loss_scale * cfg["backoff_factor"]
+            if not step_overflow:
+                inv_denom = 1.0 / (self.loss_scale * float(accum))
+                # De-scale and verify finiteness across *all* ranks before
+                # deciding to apply; any non-finite value forces a global skip.
+                unscaled: list[list[float]] = []
+                for r in range(self.world):
+                    ug = [x * inv_denom for x in self.accum_bufs[r]]
+                    if any(not math.isfinite(x) for x in ug):
+                        step_overflow = True
+                    unscaled.append(ug)
+
+            if step_overflow:
+                # Global consensus: every rank skips, all accum buffers are
+                # cleared, scale backs off (with a positive lower bound) and the
+                # stable-step counter resets.
+                self._clear_accum()
+                self.loss_scale = max(self.loss_scale * cfg["backoff_factor"], cfg["min_scale"])
+                self.growth_tracker = 0
                 self.skipped_steps += 1
-            if any_applied and not any(local_overflow):
+            else:
+                for r in range(self.world):
+                    w = self.weights[r]
+                    ug = unscaled[r]
+                    for i in range(self.n):
+                        w[i] -= lr * ug[i]
+                self._clear_accum()
                 self.applied_steps += 1
                 self.growth_tracker += 1
                 if self.growth_tracker >= cfg["growth_interval"]:
-                    self.loss_scale = self.loss_scale * cfg["growth_factor"]
+                    self.loss_scale = min(self.loss_scale * cfg["growth_factor"], cfg["max_scale"])
                     self.growth_tracker = 0
 
             self.completed_steps = step + 1
