@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.tmp-tests/
+*.o
+ebpfver
+ebpfver_asan

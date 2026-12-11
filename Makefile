@@ -6,10 +6,16 @@ ASANFLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-poin
 
 all: ebpfver
 
-ebpfver: src/ebpfver.cpp
+ebpfver.o: src/ebpfver.cpp
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+ebpfver: ebpfver.o
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
-ebpfver_asan: src/ebpfver.cpp
+ebpfver_asan.o: src/ebpfver.cpp
+	$(CXX) $(ASANFLAGS) -c -o $@ $<
+
+ebpfver_asan: ebpfver_asan.o
 	$(CXX) $(ASANFLAGS) -o $@ $<
 
 test: ebpfver
