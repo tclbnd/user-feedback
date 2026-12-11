@@ -7,10 +7,12 @@ ASANFLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-poin
 all: deflatez
 
 deflatez: src/deflatez.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+	$(CXX) $(CXXFLAGS) -c $< -o deflatez.o
+	$(CXX) deflatez.o -o $@
 
 deflatez_asan: src/deflatez.cpp
-	$(CXX) $(ASANFLAGS) -o $@ $<
+	$(CXX) $(ASANFLAGS) -c $< -o deflatez_asan.o
+	$(CXX) $(ASANFLAGS) deflatez_asan.o -o $@
 
 test: deflatez
 	python3 tests/test_basic.py
