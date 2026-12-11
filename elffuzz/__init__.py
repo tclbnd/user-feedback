@@ -1,3 +1,3 @@
-from .analyzer import run_cli
+from .analyzer import InvalidELF, analyze, run_bench, run_cli
 
-__all__ = ["run_cli"]
+__all__ = ["InvalidELF", "analyze", "run_bench", "run_cli"]

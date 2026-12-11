@@ -71,3 +71,14 @@ python3 -m unittest discover -s tests
    `{"ok":true,"samples":800,"rejected_malformed":12,"checksum":"<16hex>","seconds":SEC,"peak_rss_bytes":RSS}`
    - 性能与质量目标：`ok == true`、`samples == 800`、`rejected_malformed == 12`、连续执行 `checksum` 一致、`seconds <= 0.45`、峰值 RSS `<= 96 MiB`。
 3. 任何非法参数、缺失文件或畸形 ELF64 输入：退出码 `1`，向 `stdout` 输出 `{"ok":false,"error":"INVALID"}`。
+
+## 实现约定
+
+### `checksum` 定义
+`inspect` 的 `checksum` 是对“除 `checksum` 外的全部结果字段”按 `sort_keys=True`、无空白分隔符序列化为 JSON（ASCII、`ensure_ascii=True`）后，取 64 位 FNV-1a 摘要并输出 16 位小写十六进制。
+
+### 压测语料
+`bench` 在内存中以外科式确定性方式合成 800 份样本，覆盖：双端序（`lsb`/`msb`）、`ET_EXEC`/`ET_DYN`、有无节表、`DT_GNU_HASH`/`DT_HASH`、`relro` 三档、`NX` 开关、`RWX` 段、依赖库数量、导入/定义符号数量、`Build-ID` 有无以及不同长度的 `FORENSIC` 加密载荷；每份样本的全量取证字段均与独立计算的期望值逐项核对。随后对 12 类畸形样本（截断、损坏标识、非法 `e_phoff`、程序头表越界、`PT_LOAD` 越界、`p_filesz > p_memsz`、非法对齐、非法节表项大小、缺失 `DT_NULL`、`DT_STRTAB` 不可映射、损坏 Note 长度、越界重定位符号索引）逐一验证必须被拒绝。压测 `checksum` 由各样本 `checksum` 与畸形样本判定结果按固定顺序聚合，连续运行完全一致。
+
+### 稳健性
+所有解析均基于带边界检查的原生读取；`inspect` 对任何意外异常统一收敛为 `INVALID`，绝不向 `stdout` 泄漏回溯信息。
