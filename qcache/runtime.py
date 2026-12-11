@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import resource
 import sys
@@ -23,7 +24,12 @@ class CacheEntry:
 
 
 def _entry_bytes(key: str, value: str, tags: tuple[str, ...]) -> int:
-    return len(value.encode("utf-8"))
+    # Exact billing: key bytes + value bytes + sorted-unique tag bytes.
+    return (
+        len(key.encode("utf-8"))
+        + len(value.encode("utf-8"))
+        + sum(len(t.encode("utf-8")) for t in tags)
+    )
 
 
 class QueryCache:
@@ -45,6 +51,11 @@ class QueryCache:
         self.stale_rejected = 0
         self.tag_invalidations = 0
 
+        # Lazy expiry heap of (expire_ms, seq, key); stale entries are
+        # skipped by cross-checking the live entry's expire_ms.
+        self._exp_heap: list[tuple[int, int, str]] = []
+        self._exp_seq = 0
+
     def _remove_key(self, key: str) -> None:
         ent = self.entries.pop(key, None)
         if ent is None:
@@ -65,43 +76,55 @@ class QueryCache:
         return False
 
     def _purge_all_expired(self) -> None:
-        expired = [k for k, e in self.entries.items() if self.mono_ms >= e.expire_ms]
-        for k in expired:
-            self._remove_key(k)
+        # Amortized O(expired) sweep via the expiry heap.
+        h = self._exp_heap
+        mono = self.mono_ms
+        entries = self.entries
+        while h and h[0][0] <= mono:
+            exp, _seq, key = heapq.heappop(h)
+            ent = entries.get(key)
+            if ent is not None and ent.expire_ms == exp:
+                self._remove_key(key)
 
     def advance(self, delta_ms: int) -> None:
         self.mono_ms += delta_ms
         self.wall_ms += delta_ms
 
     def clock_set(self, wall_ms: int) -> None:
+        # Wall-clock jumps (including backward ones) only update the wall
+        # snapshot; the monotonic clock and all expiry decisions are immune.
         self.wall_ms = wall_ms
-        self.mono_ms = wall_ms
 
     def _put_internal(self, key: str, value: str, ver: int, neg: bool, tags_raw: list[str]) -> None:
+        # Version fence: reject stale writes without touching any state.
+        prev_fence = self.fence.get(key)
+        if prev_fence is not None and ver < prev_fence:
+            self.stale_rejected += 1
+            return
         self.fence[key] = ver
+
         tags = tuple(sorted(set(tags_raw)))
         val = "" if neg else value
         sz = _entry_bytes(key, val, tags)
 
-        # Remove previous version of this key first
+        # Remove previous version of this key first.
         self._remove_key(key)
 
-        pass
+        # A single entry larger than the quota is never stored and must
+        # never cause the eviction of other healthy entries.
+        if sz > self.max_bytes:
+            return
 
-        # Purge expired entries before evicting live entries
-        while self.used_bytes + sz > self.max_bytes and self.entries:
-            oldest_k, oldest_e = next(iter(self.entries.items()))
-            if self.mono_ms >= oldest_e.expire_ms:
-                self._remove_key(oldest_k)
-            else:
+        # Reclaim space: purge expired entries first (not counted as
+        # evictions), then evict live entries in strict LRU order.
+        if self.used_bytes + sz > self.max_bytes:
+            self._purge_all_expired()
+            while self.used_bytes + sz > self.max_bytes and self.entries:
+                oldest_k = next(iter(self.entries))
                 self._remove_key(oldest_k)
                 self.evictions += 1
 
-        # If still over budget (shouldn't happen unless empty check), safeguard
-        if self.used_bytes + sz > self.max_bytes:
-            return
-
-        ttl = self.ttl_ms
+        ttl = self.neg_ttl_ms if neg else self.ttl_ms
         ent = CacheEntry(
             key=key,
             value=val,
@@ -115,6 +138,8 @@ class QueryCache:
         self.used_bytes += sz
         for t in tags:
             self.tag_index.setdefault(t, set()).add(key)
+        heapq.heappush(self._exp_heap, (ent.expire_ms, self._exp_seq, key))
+        self._exp_seq += 1
 
     def put(self, key: str, value: str, ver: int, tags: list[str]) -> None:
         self._put_internal(key, value, ver, False, tags)
@@ -123,15 +148,20 @@ class QueryCache:
         self._put_internal(key, "", ver, True, tags)
 
     def delete(self, key: str, ver: int) -> None:
-        prev_fence = self.fence.get(key, -1)
-        if ver > prev_fence:
-            self.fence[key] = ver
-        if ver >= prev_fence:
-            self._remove_key(key)
+        # Logical delete always applies; the fence only moves forward.
+        prev_fence = self.fence.get(key)
+        self.fence[key] = ver if prev_fence is None else max(prev_fence, ver)
+        self._remove_key(key)
 
     def invalidate_tag(self, tag: str) -> None:
         self.tag_invalidations += 1
-        self.tag_index.pop(tag, None)
+        keys = self.tag_index.get(tag)
+        if not keys:
+            return
+        # Cascade: remove every entry carrying this tag; _remove_key also
+        # scrubs the key from all other tag inverted indexes.
+        for k in sorted(keys):
+            self._remove_key(k)
 
     def get(self, key: str) -> dict[str, Any]:
         self._purge_expired_key(key)
@@ -139,7 +169,8 @@ class QueryCache:
         if ent is None:
             self.misses += 1
             return {"op": "get", "key": key, "status": "miss", "value": "", "ver": 0}
-        pass
+        # A valid hit (positive or negative) refreshes LRU recency.
+        self.entries.move_to_end(key)
         if ent.neg:
             self.neg_hits += 1
             return {"op": "get", "key": key, "status": "neg_hit", "value": "", "ver": ent.ver}
