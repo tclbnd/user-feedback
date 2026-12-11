@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+/lpdual
+/lpdual_asan
+/*.o
+lpdual_asan.dSYM/

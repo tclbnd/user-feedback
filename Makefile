@@ -1,6 +1,6 @@
 CXX ?= c++
-CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic
-ASAN_FLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Wpedantic
+CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -ffp-contract=off
+ASAN_FLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Wpedantic -ffp-contract=off
 
 .PHONY: all test asan clean
 
