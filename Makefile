@@ -6,11 +6,17 @@ ASANFLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-poin
 
 all: wasminterp
 
-wasminterp: src/wasminterp.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+wasminterp.o: src/wasminterp.cpp
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-wasminterp_asan: src/wasminterp.cpp
-	$(CXX) $(ASANFLAGS) -o $@ $<
+wasminterp: wasminterp.o
+	$(CXX) -o $@ $<
+
+wasminterp_asan.o: src/wasminterp.cpp
+	$(CXX) $(ASANFLAGS) -c -o $@ $<
+
+wasminterp_asan: wasminterp_asan.o
+	$(CXX) -fsanitize=address,undefined -o $@ $<
 
 test: wasminterp
 	python3 tests/test_basic.py
@@ -19,4 +25,4 @@ asan: wasminterp_asan
 	python3 tests/test_asan.py
 
 clean:
-	rm -f wasminterp wasminterp_asan *.o
+	rm -f wasminterp wasminterp_asan wasminterp.o wasminterp_asan.o *.o
