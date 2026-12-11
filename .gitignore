@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+/edmonds
+/edmonds_asan
+*.o
+*.dSYM/
