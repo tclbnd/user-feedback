@@ -33,31 +33,6 @@ std::string hex64(uint64_t v) {
     return std::string(buf);
 }
 
-std::string jsonEscape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size() + 4);
-    for (unsigned char c : s) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\b': out += "\\b"; break;
-            case '\f': out += "\\f"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default:
-                if (c < 0x20) {
-                    char buf[8];
-                    std::snprintf(buf, sizeof(buf), "\\u%04x", c);
-                    out += buf;
-                } else {
-                    out.push_back(static_cast<char>(c));
-                }
-        }
-    }
-    return out;
-}
-
 size_t getPeakRssBytes() {
     struct rusage ru {};
     if (getrusage(RUSAGE_SELF, &ru) != 0) return 0;
@@ -457,6 +432,8 @@ struct Cluster {
     void stepDown(Node& nd, int64_t new_term) {
         nd.current_term = new_term;
         nd.role = Role::Follower;
+        // Persistent state: a higher term invalidates any vote cast in an older term.
+        nd.voted_for = -1;
         nd.votes_granted.clear();
     }
 
@@ -542,8 +519,12 @@ struct Cluster {
 
     void advanceLeaderCommit(Node& nd) {
         if (nd.role != Role::Leader) return;
+        // Raft current-term rule: commit_index may only advance through an entry
+        // whose term equals the leader's current term. Older-term entries get
+        // committed indirectly once a current-term entry is committed.
         for (int64_t idx = nd.lastLogIndex(); idx > nd.commit_index; --idx) {
             if (idx <= nd.snapshot_index) break;
+            if (nd.termAt(idx) != nd.current_term) continue;
             int cnt = 0;
             for (int p = 0; p < n; ++p) {
                 if (nd.match_index[static_cast<size_t>(p)] >= idx) ++cnt;
@@ -565,9 +546,12 @@ struct Cluster {
             bool can_vote = (nd.voted_for == -1 || nd.voted_for == m.from);
             int64_t my_term = nd.lastLogTerm();
             int64_t my_idx = nd.lastLogIndex();
-            (void)my_term;
-            bool up_to_date = (m.last_log_index >= my_idx);
+            // Raft up-to-date rule: higher last term wins; on equal term the
+            // longer (>=) log wins. A stale candidate must never get a vote.
+            bool up_to_date = (m.last_log_term > my_term) ||
+                              (m.last_log_term == my_term && m.last_log_index >= my_idx);
             if (can_vote && up_to_date) {
+                // voted_for is persistent and must be recorded before granting.
                 nd.voted_for = m.from;
                 grant = true;
             }
@@ -595,6 +579,27 @@ struct Cluster {
         }
     }
 
+    // Merge incoming entries into the local log. The log is truncated only at
+    // the first existing entry whose term differs from the incoming one;
+    // identical entries are left untouched, so delayed/duplicated historical
+    // packets never erase later valid log.
+    void mergeEntries(Node& nd, const std::vector<LogEntry>& entries, size_t begin_k) {
+        for (size_t k = begin_k; k < entries.size(); ++k) {
+            const LogEntry& e = entries[k];
+            int64_t idx = e.index;
+            if (idx <= nd.snapshot_index) continue; // covered by local snapshot
+            if (idx <= nd.lastLogIndex()) {
+                if (nd.termAt(idx) == e.term) {
+                    // Same index+term => identical command (Log Matching); keep local.
+                    continue;
+                }
+                // First genuine conflict at this index: drop it and everything after.
+                nd.log.resize(static_cast<size_t>(idx - nd.snapshot_index));
+            }
+            nd.log.push_back(e);
+        }
+    }
+
     void handleAppendEntriesReq(Node& nd, const Message& m) {
         if (m.term < nd.current_term) {
             Message resp;
@@ -611,6 +616,7 @@ struct Cluster {
             stepDown(nd, m.term);
         } else if (nd.role == Role::Candidate) {
             nd.role = Role::Follower;
+            nd.votes_granted.clear();
         }
 
         Message resp;
@@ -621,43 +627,39 @@ struct Cluster {
 
         int64_t last_new_index = m.prev_log_index + static_cast<int64_t>(m.entries.size());
 
-        // Handle AppendEntries whose prev_log_index falls behind our snapshot_index
+        // AppendEntries whose prev_log_index falls behind our local snapshot.
         if (m.prev_log_index < nd.snapshot_index) {
+            // Entire request is already contained in the snapshot.
             if (last_new_index <= nd.snapshot_index) {
+                if (m.leader_commit > nd.commit_index) {
+                    nd.commit_index = std::max(nd.commit_index, nd.snapshot_index);
+                    recordCommittedFromNode(nd);
+                }
                 resp.success = true;
                 resp.match_index = nd.snapshot_index;
                 net.push_back(std::move(resp));
                 return;
             }
             size_t skip = static_cast<size_t>(nd.snapshot_index - m.prev_log_index);
-            if (m.entries[skip - 1].term != nd.snapshot_term) {
+            // entries[skip-1] is the entry at snapshot_index; its term must match.
+            if (skip - 1 >= m.entries.size() || m.entries[skip - 1].term != nd.snapshot_term) {
                 resp.success = false;
                 resp.match_index = nd.snapshot_index;
                 net.push_back(std::move(resp));
                 return;
             }
-            for (size_t k = skip; k < m.entries.size(); ++k) {
-                int64_t idx = m.entries[k].index;
-                if (idx <= nd.lastLogIndex()) {
-                    if (nd.termAt(idx) != m.entries[k].term) {
-                        nd.log.resize(static_cast<size_t>(idx - nd.snapshot_index));
-                        nd.log.push_back(m.entries[k]);
-                    }
-                } else {
-                    nd.log.push_back(m.entries[k]);
-                }
-            }
+            mergeEntries(nd, m.entries, skip);
             if (m.leader_commit > nd.commit_index) {
                 nd.commit_index = std::max(nd.commit_index, std::min(m.leader_commit, last_new_index));
                 recordCommittedFromNode(nd);
             }
             resp.success = true;
-            resp.match_index = last_new_index;
+            resp.match_index = std::min(last_new_index, nd.lastLogIndex());
             net.push_back(std::move(resp));
             return;
         }
 
-        // Standard prev_log check
+        // Standard prev_log check: entry at prev_log_index must exist with the same term.
         if (m.prev_log_index > nd.lastLogIndex() || nd.termAt(m.prev_log_index) != m.prev_log_term) {
             resp.success = false;
             resp.match_index = std::min(nd.lastLogIndex(), m.prev_log_index - 1);
@@ -665,10 +667,8 @@ struct Cluster {
             return;
         }
 
-        nd.log.resize(static_cast<size_t>(m.prev_log_index + 1 - nd.snapshot_index));
-        for (size_t k = 0; k < m.entries.size(); ++k) {
-            nd.log.push_back(m.entries[k]);
-        }
+        // Conflict-aware merge: never blindly truncate the local suffix.
+        mergeEntries(nd, m.entries, 0);
 
         if (m.leader_commit > nd.commit_index) {
             nd.commit_index = std::max(nd.commit_index, std::min(m.leader_commit, last_new_index));
@@ -676,7 +676,7 @@ struct Cluster {
         }
 
         resp.success = true;
-        resp.match_index = last_new_index;
+        resp.match_index = std::min(last_new_index, nd.lastLogIndex());
         net.push_back(std::move(resp));
     }
 
@@ -721,17 +721,50 @@ struct Cluster {
             stepDown(nd, m.term);
         } else if (nd.role == Role::Candidate) {
             nd.role = Role::Follower;
+            nd.votes_granted.clear();
         }
 
-        std::vector<LogEntry> new_log;
-        new_log.push_back(LogEntry{m.last_included_index, m.last_included_term, ""});
-        nd.log = std::move(new_log);
+        // Stale / duplicate snapshot: never roll back any durable progress.
+        if (m.last_included_index <= nd.snapshot_index ||
+            m.last_included_index <= nd.commit_index) {
+            Message resp;
+            resp.type = MsgType::InstallSnapshotResp;
+            resp.from = nd.id;
+            resp.to = m.from;
+            resp.term = nd.current_term;
+            resp.success = true;
+            resp.last_included_index = nd.snapshot_index;
+            net.push_back(std::move(resp));
+            return;
+        }
+
+        // Retain the local suffix when the log at the snapshot boundary matches;
+        // otherwise discard the old log and start from a fresh snapshot sentinel.
+        bool retain_suffix = false;
+        if (nd.hasEntry(m.last_included_index) && nd.termAt(m.last_included_index) == m.last_included_term) {
+            retain_suffix = true;
+        }
+
+        if (retain_suffix) {
+            size_t cut = static_cast<size_t>(m.last_included_index - nd.snapshot_index);
+            std::vector<LogEntry> new_log;
+            new_log.push_back(LogEntry{m.last_included_index, m.last_included_term, ""});
+            for (size_t k = cut + 1; k < nd.log.size(); ++k) {
+                new_log.push_back(nd.log[k]);
+            }
+            nd.log = std::move(new_log);
+        } else {
+            std::vector<LogEntry> new_log;
+            new_log.push_back(LogEntry{m.last_included_index, m.last_included_term, ""});
+            nd.log = std::move(new_log);
+        }
+
         nd.snapshot_index = m.last_included_index;
         nd.snapshot_term = m.last_included_term;
         nd.snapshot_kv = m.snapshot_kv;
         nd.kv = m.snapshot_kv;
-        nd.commit_index = m.last_included_index;
-        nd.last_applied = m.last_included_index;
+        nd.commit_index = std::max(nd.commit_index, m.last_included_index);
+        nd.last_applied = std::max(nd.last_applied, m.last_included_index);
 
         Message resp;
         resp.type = MsgType::InstallSnapshotResp;
@@ -821,8 +854,9 @@ struct Cluster {
         if (nd.alive) return;
         nd.alive = true;
         nd.role = Role::Follower;
-        nd.voted_for = -1;
-        nd.kv.clear();
+        // current_term and voted_for are PERSISTENT: they must survive a crash,
+        // otherwise the node could cast a second vote in the same term.
+        nd.kv = nd.snapshot_kv;
         nd.commit_index = nd.snapshot_index;
         nd.last_applied = nd.snapshot_index;
         nd.next_index.clear();
