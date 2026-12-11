@@ -2,5 +2,12 @@
   "name": "bundlegraph",
   "version": "1.0.0",
   "type": "module",
-  "private": true
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/test_basic.mjs",
+    "bench": "node bin/bundlegraph.mjs bench"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

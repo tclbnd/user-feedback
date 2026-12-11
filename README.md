@@ -4,6 +4,22 @@
 
 `bundlegraph` 是纯 Node.js ESM 实现的零外部依赖前端模块依赖图分析、符号级 Tree-Shaking、多入口公共 Chunk 拆分、异步懒加载去重与标准 SourceMap v3 Base64-VLQ 映射生成引擎。
 
+## 代码结构
+
+```
+src/
+  index.mjs           CLI 入口（bundle / bench），严格错误处理
+  lib/
+    validate.mjs      输入协议结构化校验与跨引用完整性检查
+    graph.mjs         模块图、符号可达性 worklist、副作用保留、确定性 DFS 后序
+    bundle.mjs        编排：摇树 -> shared/entry/async 分包 -> 校验和
+    codegen.mjs       chunk 代码发射与 SourceMap v3 mappings 生成
+    vlq.mjs           标准 Base64-VLQ 编码/解码器（含完整 mappings 反解）
+    checksum.mjs      64 位 FNV-1a（BigInt，16 位小写 hex）
+    bench.mjs         3000 模块内置压测图与全量自检
+tests/test_basic.mjs  语义、CLI、SourceMap 与压测目标单测
+```
+
 ## 运行命令
 
 ```bash
@@ -58,3 +74,12 @@ JSON 对象包含：
    - 构建 `3000` 模块、4 同步入口、8 个异步懒加载边界、含环依赖与死代码的大规模前端模块图，完成全量摇树拆包并对每个 chunk 的每行 SourceMap 执行独立 VLQ 反解校验与零重复共享模块校验，输出单行 JSON：
      `{"ok":true,"modules":3000,"total_symbols":T,"kept_symbols":K,"shaken_ratio":SR,"shared_modules":SM,"duplicate_shared":0,"sourcemap_checked":SC,"sourcemap_errors":0,"checksum":"<16位小写hex>","seconds":S,"peak_rss_bytes":RSS}`
    - 性能与质量目标：`ok == true`、`modules == 3000`、`shaken_ratio >= 0.45`、`duplicate_shared == 0`、`sourcemap_checked >= 1000`、`sourcemap_errors == 0`、`seconds <= 0.45`、峰值 RSS `<= 128 MiB`。
+
+## 实现要点（与协议语义一一对应）
+
+- **可达性 worklist**：以入口/异步边界的请求导出为种子，迭代传播三类请求——具名导出 `req`、本地符号 `loc`、裸副作用 `se`；具名请求经 `resolveExport` 解析本地符号或逐层重导出（显式导出遮蔽 `exportAll`，`exportAll` 按声明顺序回退），环路由 `seen` 集合稳定收束；`imported: "*"` 激活命名空间全部导出。
+- **副作用保留**：模块首次可达时，`sideEffects: true` 模块即使零符号引用也整体保留（有 `sideEffectCode` 则连同其 `deps`/`imports` 激活）；`sideEffects: false` 且零存活符号的模块被彻底剔除；`sideEffectImports` 仅在宿主模块可达时生效。
+- **确定性初始化顺序**：chunk 内模块采用迭代式 DFS 后序（子依赖按模块路径字典序），天然兼容任意环；shared 包以全部模块名（字典序）为虚拟根，entry/async 以各自根模块出发。
+- **分包去重**：shared 仅收录非入口、被至少 `minChunks` 个同步入口可达且摇树后字节数达 `minSize` 的模块；entry 包剔除 shared 模块；async 包剔除 shared 与全部 entry 包已收录模块，保证同一模块不会在任何分包重复出现。
+- **SourceMap v3**：每条生成行对应单段 4 元组 VLQ（genCol=0、sourceIdx、origLine0Based、origCol），跨行以 `;` 分隔且 source/orig 状态连续累加、genCol 按规范在行首复位；`vlq.mjs` 内置标准解码器，压测逐行反解并与原始 `(source,line,col)` 精确比对。
+- **严格失败**：文件缺失、JSON 损坏、空 `entries`/`modules`、未知模块或内部符号、非法阈值、解析不到的请求导出、chunk 命名冲突等一律以退出码 `1` 输出 `{"ok":false,"error":"INVALID"}`。
