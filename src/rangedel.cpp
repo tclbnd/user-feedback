@@ -179,7 +179,9 @@ public:
                 fr.start = bounds[i];
                 fr.end = bounds[i + 1];
                 fr.seqs.reserve(active.size());
-                fr.seqs.push_back(*active.rbegin());
+                // Keep ALL covering tombstone seqs in strictly descending order so that
+                // historical snapshot reads can find the max tomb seq <= read_seq.
+                fr.seqs.assign(active.rbegin(), active.rend());
                 // Coalesce adjacent fragments with identical seq sets
                 if (!frags.empty() && frags.back().end == fr.start && frags.back().seqs == fr.seqs) {
                     frags.back().end = fr.end;
@@ -198,7 +200,8 @@ public:
             [](const std::string& k, const FragRange& f) { return k < f.start; });
         if (it == frags.begin()) return 0;
         --it;
-        if (!(it->start <= key && key <= it->end)) return 0;
+        // Half-open interval [start, end): a key exactly at `end` is NOT covered.
+        if (!(it->start <= key && key < it->end)) return 0;
         for (uint64_t ts : it->seqs) {
             if (ts <= read_seq) return ts;
         }
@@ -218,7 +221,9 @@ public:
         }
         if (latest == nullptr || latest->op == OP_DEL) return false;
         uint64_t tomb_seq = maxTombSeqAt(key, read_seq);
-        if (tomb_seq > 0) return false;
+        // A tombstone only shadows point versions with a strictly smaller seq;
+        // writes newer than the tombstone must remain visible.
+        if (latest->seq < tomb_seq) return false;
         out_val = latest->val;
         return true;
     }
@@ -241,7 +246,7 @@ public:
             }
             if (latest == nullptr || latest->op == OP_DEL) continue;
             uint64_t tomb_seq = maxTombSeqAt(it->first, read_seq);
-            if (tomb_seq > 0) continue;
+            if (latest->seq < tomb_seq) continue;
             out.emplace_back(it->first, latest->val);
         }
         if (reverse) {
@@ -252,8 +257,11 @@ public:
 
     void compact() {
         rebuildFragments();
+        // Barriers: the current seq PLUS every active snapshot seq, so that
+        // compaction preserves the view of every live snapshot exactly.
         std::vector<uint64_t> barriers;
         barriers.push_back(seq);
+        for (const auto& kv : snaps) barriers.push_back(kv.second);
         std::sort(barriers.begin(), barriers.end());
         barriers.erase(std::unique(barriers.begin(), barriers.end()), barriers.end());
 
@@ -312,7 +320,14 @@ public:
 
         points = std::move(next_points);
 
-        raw_tombs.clear();
+        // Retain only the tombstones that still shadow a retained version at some
+        // barrier (current view or an active snapshot); drop all the dead ones.
+        std::vector<RangeTomb> kept_tombs;
+        kept_tombs.reserve(raw_tombs.size());
+        for (const auto& t : raw_tombs) {
+            if (needed_tomb_seqs.count(t.seq)) kept_tombs.push_back(t);
+        }
+        raw_tombs = std::move(kept_tombs);
         rebuildFragments();
     }
 

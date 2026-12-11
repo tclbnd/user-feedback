@@ -5,10 +5,12 @@ ASANFLAGS := -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-poin
 all: rangedel
 
 rangedel: src/rangedel.cpp
-	$(CXX) $(CXXFLAGS) -o rangedel src/rangedel.cpp
+	$(CXX) $(CXXFLAGS) -c -o rangedel.o src/rangedel.cpp
+	$(CXX) $(CXXFLAGS) -o rangedel rangedel.o
 
 asan: src/rangedel.cpp
-	$(CXX) $(ASANFLAGS) -o rangedel_asan src/rangedel.cpp
+	$(CXX) $(ASANFLAGS) -c -o rangedel_asan.o src/rangedel.cpp
+	$(CXX) $(ASANFLAGS) -o rangedel_asan rangedel_asan.o
 	python3 tests/test_asan.py
 
 test: rangedel
